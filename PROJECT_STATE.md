@@ -1,7 +1,14 @@
 # PROJECT_STATE — RetailVision
 
-> Single source of truth for where the project stands.
-> Updated at the end of every phase.
+> Human-readable phase report, required by the brief and updated at the end of
+> every phase.
+>
+> **Authority:** for machine-checkable status — current phase, plan counts,
+> progress — `.planning/STATE.md` wins; GSD tooling writes it, so it cannot drift
+> from what the tools believe. This file explains *why* things stand where they
+> do, in prose no tool generates. Where the two disagree about a fact,
+> `.planning/STATE.md` is correct and this file needs updating.
+> (Known problem #6 below; these two drifted apart once already on 2026-09-06.)
 
 **Last updated:** 2026-09-06
 

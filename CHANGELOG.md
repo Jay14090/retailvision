@@ -16,7 +16,13 @@ All meaningful project changes. Newest first.
 - `src/retailvision/config.py` — the single door between `config/*.yaml` and the
   package. Rejects unknown keys, anchors relative paths to the project root, and
   enforces the 4 GiB VRAM ceiling from D-004.
-- `tests/test_schemas.py`, `tests/test_config.py` — 85 tests pass, ruff clean.
+- `src/retailvision/utils/logging.py` — structured logging with two sinks: a quiet
+  human console and a machine-readable JSONL file carrying run_id, camera, stage
+  and duration_ms. `stage()` times a block and logs `duration_ms` even when it
+  raises (then re-raises); `log_every(n)` rate-limits hot-loop lines, since a
+  well-meant log line in a frame loop can cost more than the work it describes.
+- `tests/test_schemas.py`, `tests/test_config.py`, `tests/test_logging.py` —
+  103 tests pass, ruff clean.
 - `docs/MASTER_BRIEF.md` — the project brief, version-controlled as source material.
 - `ingest-manifest.yaml` + `.planning/` — GSD planning structure bootstrapped from
   the existing docs rather than re-derived.
@@ -26,6 +32,14 @@ All meaningful project changes. Newest first.
   Some sentences must name the banned concept in order to prohibit it; exempting a
   whole file for one such line would blind the guard to everything else in it.
 - Package installed editable, so `pytest` and imports no longer need `PYTHONPATH=src`.
+- `PROJECT_STATE.md` and `.planning/STATE.md` given explicit, non-overlapping roles
+  after they drifted apart: STATE.md is authoritative for machine-checkable status,
+  PROJECT_STATE.md explains why. `retailvision status` now reads the former.
+
+**Fixed**
+- `retailvision status` crashed with UnicodeEncodeError on Windows: the console
+  defaults to cp1252 and our documents contain em-dashes. stdout/stderr are now
+  reconfigured to UTF-8 at the CLI entry point.
 
 **Decisions**
 - D-007 — Phase 08's re-ID embedding is chosen by measurement (spike three
