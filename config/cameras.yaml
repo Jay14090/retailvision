@@ -1,0 +1,42 @@
+# Camera definitions. Phase 03.
+#
+# Video paths are relative to the project root. Nothing here is hard-coded in
+# Python: adding a third camera is an edit to this file, not to the pipeline.
+#
+# `fps` is what you believe the file to be. If it disagrees with the container,
+# the loader warns and prefers the container unless an override is passed —
+# a disagreement is a fact worth surfacing, not one to resolve silently.
+#
+# `neighbours` is the camera transition graph used by Phase 08 to reject
+# physically impossible re-ID matches. `min_travel_seconds` is the fastest a
+# person could plausibly get from this camera's field of view to that one.
+# Deliberately conservative: too small merely fails to reject an impossible
+# match, while too large rejects real ones.
+
+cameras:
+  - camera_id: cam01
+    video_path: data/videos/camera_01.mp4
+    fps: 25.0
+    width: 1920
+    height: 1080
+    description: Entrance and main aisle
+    neighbours:
+      cam02: 4.0
+
+  - camera_id: cam02
+    video_path: data/videos/camera_02.mp4
+    fps: 25.0
+    width: 1920
+    height: 1080
+    description: Checkout area
+    neighbours:
+      cam01: 4.0
+
+# Per-camera start offsets in seconds, when known. A camera that started 2.5s
+# after the first gets 2.5.
+#
+# Leave this out and the loader assumes zero and WARNS. That assumption is the
+# one most likely to be wrong and least likely to be noticed: get it wrong and
+# Phase 08 judges every transition against the wrong clock, either rejecting
+# real matches or accepting impossible ones.
+offsets: {}

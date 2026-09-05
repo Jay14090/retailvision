@@ -4,6 +4,44 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 03 — Video Ingestion (COMPLETE)
+
+**Added**
+- `ingestion/video_loader.py` — `probe_video()` reads container metadata without
+  decoding; `VideoStream` yields `VideoFrame`s as a context manager. Timestamps
+  come from `frame_index / fps`, never the system clock, so a run is reproducible
+  and a processing pause cannot open a hole in someone's dwell time. `stride`
+  skips frames while keeping indices absolute — numbering yielded frames instead
+  would make a 30 s dwell look like 10 s.
+- `ingestion/synchronizer.py` — `check_synchronisation()` validates that cameras
+  can share a timeline. It does not silently assume they started together: with
+  no offsets supplied it says so, because that assumption is the one most likely
+  to be wrong and least likely to be noticed, and Phase 08 judges every transition
+  against it.
+- `config/cameras.yaml` and `config.load_cameras()` — cameras are configuration.
+  Duplicate ids are rejected (track ids are scoped per camera, so a shared id
+  would merge two people into one), as are transition-graph edges to cameras that
+  do not exist.
+- `tests/test_ingestion.py` — 26 tests against **real generated video files**, not
+  mocks: the failures worth catching (fps reported as 0, corrupt files, frame
+  counts that are only estimates) are exactly the ones a mock would paper over.
+
+### Phase 02 — Dataset Research (research COMPLETE; acquisition pending)
+
+**Added**
+- `docs/dataset.md` and `data/dataset_manifest.yaml` — every entry checked against
+  a primary source, with unconfirmed fields marked `unverified` rather than filled
+  with a plausible number.
+
+**Decisions**
+- **DukeMTMC rejected outright.** Withdrawn by its own authors over consent and
+  privacy failings; still circulating via mirrors. Availability is not permission.
+- The demo must be **assembled** — no public dataset combines multi-camera retail
+  footage with cross-camera identities, employee labels, demographics, journeys
+  and POS data. Every seam is documented.
+- **MSMT17 images may not be reproduced in any publication**, which constrains the
+  demo video, README and report.
+
 ### Phase 01 — Architecture Foundation (COMPLETE)
 
 **Added**

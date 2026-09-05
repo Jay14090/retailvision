@@ -16,7 +16,8 @@
 
 ## Current Phase
 
-**Phase 02 — Dataset Acquisition** · IN PROGRESS
+**Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition blocked on human steps
+**Phase 03 — Video Ingestion** · COMPLETE (code + tests; awaiting real footage)
 
 ## Completed Phases
 
@@ -24,13 +25,12 @@
 |-------|--------|------|
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
 | 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
+| 03 — Video Ingestion | **COMPLETE** | `VideoStream`, `probe_video`, `check_synchronisation`, `config/cameras.yaml`. 182 tests. Verified against generated clips; not yet against real footage. |
 
 ## Current Objective
 
-Research public multi-camera datasets from primary sources and record what is
-actually available, with licences. Nothing is downloaded before the manifest is
-reviewed. Per D-008 the scope is acquiring benchmark sets — not running an
-annotation programme.
+Phase 02 acquisition is blocked on two steps only a human can take (see Next
+Action). Phase 04 — person detection — is the next thing buildable without them.
 
 ## Known Problems
 
@@ -96,11 +96,20 @@ This says nothing about detector or end-to-end throughput.
 
 ## Next Action
 
-Phase 02 — dataset research. For each candidate: source, URL, licence, camera
-count, resolution, synchronisation, and which annotations actually exist. Record
-in `docs/dataset.md` and `data/dataset_manifest.yaml`.
+**Two items need Jay; everything else can proceed without them.**
 
-The brief's Rule 3 governs this phase: **never invent dataset facts.** No dataset
-is listed as available because another model said it exists — every entry is
-checked against its primary source, and one that cannot be verified is recorded
-as unverified rather than dropped or assumed.
+1. **Sign and email the MMPTrack terms of use** —
+   <https://iccv2021-mmp.github.io/subpage/dataset.html>, email
+   `iccv2021mmp@outlook.com`. Do this first: the reply time is outside our
+   control, and MMPTrack's retail environment is the only candidate with real
+   cross-camera identity ground truth, which is the only way Phase 08's global
+   IDs get checked against truth rather than eyeballed.
+2. **Confirm CAVIAR's terms of use** on the Edinburgh page before downloading —
+   it is described as freely available but no explicit licence text was found.
+
+Meanwhile, buildable with no dataset: **Phase 04 (person detection)** against
+generated clips and stills, then **Phase 13 (synthetic POS generator)**, which
+depends on nothing external at all.
+
+Remember when downloading anything large: this network drops big transfers, and
+the resumable procedure is in `docs/troubleshooting.md`.

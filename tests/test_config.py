@@ -6,6 +6,8 @@ rather than thirty minutes into a processing run.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -121,3 +123,82 @@ class TestAwsConfig:
             assert cfg.deferred is True  # absent config must not imply "AWS is live"
         finally:
             load_aws_config.cache_clear()
+
+
+class TestLoadCameras:
+    """`config/cameras.yaml` — the config that decides who is who."""
+
+    def test_the_real_config_file_loads(self) -> None:
+        from retailvision.config import load_cameras
+
+        cameras, offsets = load_cameras()
+        assert [c.camera_id for c in cameras] == ["cam01", "cam02"]
+        assert offsets == {}
+
+    def test_video_paths_are_root_anchored(self) -> None:
+        from retailvision.config import load_cameras, project_root
+
+        cameras, _ = load_cameras()
+        for camera in cameras:
+            assert Path(camera.video_path).is_absolute()
+            assert Path(camera.video_path).is_relative_to(project_root())
+
+    def _write(self, tmp_path, monkeypatch, body: str):
+        cfg = tmp_path / "config"
+        cfg.mkdir(exist_ok=True)
+        (cfg / "cameras.yaml").write_text(body, encoding="utf-8")
+        monkeypatch.setenv("RETAILVISION_ROOT", str(tmp_path))
+        from retailvision.config import load_cameras
+
+        return load_cameras
+
+    def test_duplicate_camera_ids_are_rejected(self, tmp_path, monkeypatch) -> None:
+        # Track ids are scoped per camera; a shared id merges two people into one.
+        load_cameras = self._write(tmp_path, monkeypatch, """
+cameras:
+  - camera_id: cam01
+    video_path: a.mp4
+  - camera_id: cam01
+    video_path: b.mp4
+""")
+        with pytest.raises(ConfigError, match="duplicate camera_id"):
+            load_cameras()
+
+    def test_neighbour_pointing_at_an_unknown_camera_is_rejected(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        # A transition graph edge to a camera that does not exist would never
+        # match, and would look like a re-ID failure rather than a typo.
+        load_cameras = self._write(tmp_path, monkeypatch, """
+cameras:
+  - camera_id: cam01
+    video_path: a.mp4
+    neighbours:
+      cam99: 4.0
+""")
+        with pytest.raises(ConfigError, match="unknown neighbour"):
+            load_cameras()
+
+    def test_offset_for_an_unknown_camera_is_rejected(self, tmp_path, monkeypatch) -> None:
+        load_cameras = self._write(tmp_path, monkeypatch, """
+cameras:
+  - camera_id: cam01
+    video_path: a.mp4
+offsets:
+  cam99: 2.5
+""")
+        with pytest.raises(ConfigError, match="offsets given for unknown"):
+            load_cameras()
+
+    def test_missing_required_field_names_the_camera(self, tmp_path, monkeypatch) -> None:
+        load_cameras = self._write(tmp_path, monkeypatch, """
+cameras:
+  - camera_id: cam01
+""")
+        with pytest.raises(ConfigError, match="missing"):
+            load_cameras()
+
+    def test_empty_camera_list_is_rejected(self, tmp_path, monkeypatch) -> None:
+        load_cameras = self._write(tmp_path, monkeypatch, "cameras: []\n")
+        with pytest.raises(ConfigError, match="defines no cameras"):
+            load_cameras()

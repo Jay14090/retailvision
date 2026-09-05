@@ -18,14 +18,15 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 02 — Dataset Acquisition
+**Current focus:** Phase 04 — Person Detection (Phase 02 acquisition blocked on human steps)
 
 ## Current Position
 
-Phase: 02 of 32 (Dataset Acquisition) — **IN PROGRESS**
+Phase: 04 of 32 (Person Detection) — **NEXT**
+Phases 00, 01, 03 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half) and 01 COMPLETE — 149 tests pass, ruff clean
+Status: Phases 00 (local half), 01, 03 COMPLETE; 02 researched — 182 tests pass, ruff clean
 Last activity: 2026-09-06 — `.planning/` bootstrapped from `.planning/intel/` via ingest-docs (mode: new)
 
 Progress: [░░░░░░░░░░] 0%
