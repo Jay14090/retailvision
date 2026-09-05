@@ -91,3 +91,24 @@ behind our own `tracker.py` interface so the backend stays swappable.
 **Consequence.** Fewer build headaches; slightly less control over tracker
 internals. The wrapper interface (`update(detections, frame_index) -> list[Track]`)
 keeps the escape hatch open.
+
+---
+
+## D-006 — Defer the AWS half of Phase 00
+
+**Date:** 2026-09-06 · **Phase:** 00 · **Status:** Accepted
+
+**Context.** Phase 00 pairs local environment setup with AWS bootstrap
+(00.5–00.11). AWS sign-up requires a payment card and a browser session that only
+the user can drive. Asked directly, the user chose to defer it.
+
+**Decision.** Split Phase 00. The local half (00.1–00.4, 00.12) completes now and
+gates Phase 01. The AWS half is marked **DEFERRED**, not failed, and can be picked
+up at any point by following `docs/aws.md` — that runbook is already written.
+
+**Consequence.** Nothing in the computer-vision pipeline is blocked: the brief
+itself states AWS is supporting infrastructure and that the RTX 3050 does the
+inference. Concretely this defers only artifact storage (S3), the cost budget, and
+the optional cloud dashboard of Phase 28. `scripts/check_aws.py` must therefore
+report "not configured" as a normal, non-fatal state rather than an error, and no
+later phase may import `boto3` at module scope on a required code path.

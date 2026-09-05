@@ -3,7 +3,10 @@
 Run:  python scripts/check_aws.py
 
 Prints the caller identity and configured region. Never prints or stores secrets.
-Exits 0 when authenticated, 1 otherwise.
+
+Exits 0 when authenticated, or when AWS is explicitly deferred in config/aws.yaml
+(`deferred: true`) — deferral is a deliberate project state, not a failure. Exits 1
+when AWS is expected to work but does not.
 """
 
 from __future__ import annotations
@@ -16,17 +19,16 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT_PATH = ROOT / "outputs" / "aws_identity.json"
 
 
-def _load_region() -> str | None:
-    """Region comes from config/aws.yaml, falling back to the boto3 session."""
+def _load_aws_config() -> dict:
+    """Non-secret AWS settings. Missing file or missing PyYAML is not fatal."""
     cfg = ROOT / "config" / "aws.yaml"
     if not cfg.exists():
-        return None
+        return {}
     try:
         import yaml
     except ImportError:
-        return None
-    data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-    return data.get("region")
+        return {}
+    return yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
 
 
 def main() -> int:
@@ -35,9 +37,11 @@ def main() -> int:
         from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
     except ImportError:
         print("boto3 is not installed. Run: pip install -r requirements.txt")
-        return 1
+        return 0 if _load_aws_config().get("deferred", False) else 1
 
-    configured_region = _load_region()
+    cfg = _load_aws_config()
+    configured_region = cfg.get("region")
+    deferred = bool(cfg.get("deferred", False))
     session = boto3.Session(region_name=configured_region)
 
     print("=" * 60)
@@ -50,6 +54,12 @@ def main() -> int:
     try:
         identity = session.client("sts").get_caller_identity()
     except NoCredentialsError:
+        if deferred:
+            print("\nRESULT: DEFERRED")
+            print("  AWS bootstrap (Phase 00.5-00.11) was deliberately deferred;")
+            print("  see DECISIONS.md D-006. Nothing in the CV pipeline needs it.")
+            print("  To enable: follow docs/aws.md, then set `deferred: false`.")
+            return 0
         print("\nRESULT: NOT AUTHENTICATED")
         print("  ! No credentials found. Run `aws sso login --profile <name>`,")
         print("    or `aws configure sso` if the profile does not exist yet.")

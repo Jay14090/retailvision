@@ -6,6 +6,11 @@ region: ap-south-1          # Mumbai — closest to the user, cheapest for this 
 project: retailvision
 environment: prototype
 
+# Phase 00.5-00.11 were deferred by the user (see DECISIONS.md D-006). While this
+# is true, check_aws.py reports DEFERRED and exits 0 instead of failing the build.
+# Set to false once `aws configure sso` has been run.
+deferred: true
+
 # Filled in during Phase 00.10 once the bucket exists.
 s3:
   bucket: null

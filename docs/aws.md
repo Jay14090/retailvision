@@ -1,5 +1,12 @@
 # AWS Setup — RetailVision
 
+> **Status: DEFERRED.** Sections 1–4 below have not been performed. AWS sign-up
+> needs a payment card and a browser session only the user can drive, so Phase 00's
+> AWS half was deliberately postponed (`DECISIONS.md` D-006). `config/aws.yaml`
+> carries `deferred: true`, which makes `scripts/check_aws.py` report `DEFERRED`
+> and exit 0 rather than fail. Nothing in the CV pipeline depends on this — work
+> through the steps below whenever you want cloud storage, then flip the flag.
+
 AWS is **supporting infrastructure**, not the inference machine. The RTX 3050
 does the computer vision locally. AWS holds artifacts and, optionally, hosts a
 dashboard later.
