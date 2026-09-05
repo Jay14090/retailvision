@@ -1,0 +1,93 @@
+# Architecture Decision Record — RetailVision
+
+Each entry records **what** was decided, **why**, and **what it costs us**.
+Decisions are append-only; supersede rather than delete.
+
+---
+
+## D-001 — Build on `D:\study stuff\retailvision`, not `C:`
+
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Accepted
+
+**Context.** `C:` had 19 GiB free of 478 GiB (97% full). This project needs
+PyTorch + CUDA runtime (~4 GiB), model weights, video datasets and generated
+preview video — comfortably tens of GiB.
+
+**Decision.** Project root, virtualenv and pip cache all live on `D:` (76 GiB free).
+`PIP_CACHE_DIR` is redirected to `D:\study stuff\retailvision\.pipcache`.
+
+**Consequence.** Nothing large touches `C:`. If the pip cache is ever wiped,
+re-download cost is a few GiB. Also matches where the user's other projects live.
+
+---
+
+## D-002 — Python 3.13.7, system interpreter, in a local `.venv`
+
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Accepted
+
+**Context.** 3.13.7 is the only interpreter on the machine; no conda, no pyenv.
+
+**Decision.** Use it as-is via `python -m venv .venv`. Do not install a second
+Python and do not introduce conda.
+
+**Consequence — important.** Python 3.13 rules out some abandoned CV packages.
+Specifically `torchreid` (the usual OSNet re-ID library) is unmaintained and has
+no 3.13 support. Phase 08 must therefore obtain re-ID embeddings another way —
+candidates: an ONNX OSNet exported elsewhere and run through `onnxruntime`, a
+`timm` backbone fine-tuned/used as a feature extractor, or Ultralytics' own
+embedding output. This is a **known open question**, deliberately deferred to
+Phase 08 rather than guessed at now.
+
+---
+
+## D-003 — PyTorch 2.9.1 + CUDA 12.6 wheels
+
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Accepted
+
+**Context.** Driver 592.82 advertises CUDA 13.1, so it back-supports every
+current wheel channel. Checking the PyTorch index for `cp313-win_amd64` showed
+cu126 carries the widest range (2.6 → 2.14), cu128 a narrower one, cu129 only
+2.8/2.9. The GPU is Ampere (SM 8.6), fully supported everywhere.
+
+**Decision.** Pin `torch==2.9.1` / `torchvision==0.24.1` from the **cu126** index.
+Not the newest available (2.14) — Ultralytics and the wider CV ecosystem lag the
+bleeding edge, and Rule 1 says working software before sophistication.
+
+**Consequence.** Torch is installed from `--index-url`, *not* from
+`requirements.txt`, because the PyPI Windows wheel is CPU-only. This two-step
+install is documented in `requirements.txt` and the README.
+
+---
+
+## D-004 — Treat 4 GiB VRAM as the binding constraint
+
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Accepted
+
+**Context.** The GPU is an **RTX 3050 Laptop** with 4096 MiB VRAM — half the
+desktop 3050's 8 GiB. The brief assumed "RTX 3050" generically.
+
+**Decision.** Design every CV stage to fit a 4 GiB budget, and never assume two
+heavy models can be resident at once. Concretely, this pre-commits us to:
+detector at `yolo*n`/`yolo*s` scale and ≤640 imgsz; pose run **only** on employee
+tracks, sampled, not every frame; re-ID embeddings computed in small batches and
+cached; models loaded and released stage-by-stage rather than all held in memory.
+
+**Consequence.** Lower ceiling on end-to-end FPS than the brief's phrasing implies.
+Phase 22 must benchmark this machine rather than quote published numbers, and the
+`models.yaml` config must make model size a one-line change.
+
+---
+
+## D-005 — Ultralytics' built-in ByteTrack instead of a standalone tracker
+
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Provisional (confirm in Phase 05)
+
+**Context.** The standalone `ByteTrack` repo depends on `lap`/`cython_bbox`, which
+need a C toolchain on Windows and have a poor 3.13 story.
+
+**Decision.** Use the ByteTrack/BoT-SORT implementation bundled with Ultralytics,
+behind our own `tracker.py` interface so the backend stays swappable.
+
+**Consequence.** Fewer build headaches; slightly less control over tracker
+internals. The wrapper interface (`update(detections, frame_index) -> list[Track]`)
+keeps the escape hatch open.

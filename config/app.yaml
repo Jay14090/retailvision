@@ -1,0 +1,21 @@
+# RetailVision application configuration.
+# Nothing important should be hard-coded in Python — it belongs here.
+
+project:
+  name: RetailVision
+  environment: prototype
+
+paths:
+  data_dir: ./data
+  video_dir: ./data/videos
+  pos_dir: ./data/pos
+  output_dir: ./outputs
+  log_dir: ./logs
+  model_dir: ./models
+  database: ./data/processed/retailvision.db
+
+runtime:
+  device: cuda            # cuda | cpu — check_gpu.py must pass for cuda
+  log_level: INFO
+  # 4 GiB VRAM ceiling (see DECISIONS.md D-004): never hold two heavy models at once.
+  vram_budget_mib: 3500

@@ -1,0 +1,28 @@
+# AWS configuration for RetailVision.
+# Contains NO credentials — only non-secret settings.
+# Credentials live in ~/.aws via IAM Identity Center (SSO); see docs/aws.md.
+
+region: ap-south-1          # Mumbai — closest to the user, cheapest for this workload
+project: retailvision
+environment: prototype
+
+# Filled in during Phase 00.10 once the bucket exists.
+s3:
+  bucket: null
+  prefixes:
+    datasets: datasets/
+    models: models/
+    processed: processed/
+    reports: reports/
+    demo: demo/
+
+# Applied to every billable resource we create.
+tags:
+  Project: RetailVision
+  Environment: prototype
+  Owner: student
+  ManagedBy: retailvision-bootstrap
+
+budget:
+  monthly_limit_usd: 5      # deliberately tiny — this is a student prototype
+  alert_thresholds_percent: [50, 80, 100]
