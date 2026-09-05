@@ -18,14 +18,14 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 01 — Architecture Foundation
+**Current focus:** Phase 02 — Dataset Acquisition
 
 ## Current Position
 
-Phase: 01 of 32 (Architecture Foundation) — **IN PROGRESS**
+Phase: 02 of 32 (Dataset Acquisition) — **IN PROGRESS**
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phase 00 local half COMPLETE — GPU verified by computation on 2026-09-06
+Status: Phases 00 (local half) and 01 COMPLETE — 149 tests pass, ruff clean
 Last activity: 2026-09-06 — `.planning/` bootstrapped from `.planning/intel/` via ingest-docs (mode: new)
 
 Progress: [░░░░░░░░░░] 0%

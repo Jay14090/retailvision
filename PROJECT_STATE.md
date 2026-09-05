@@ -16,18 +16,21 @@
 
 ## Current Phase
 
-**Phase 01 — Architecture Foundation** · IN PROGRESS
+**Phase 02 — Dataset Acquisition** · IN PROGRESS
 
 ## Completed Phases
 
 | Phase | Status | Note |
 |-------|--------|------|
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
+| 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
 
 ## Current Objective
 
-Build out `src/retailvision/` so later phases have somewhere to land. `schemas.py`
-and `config.py` are done; the remaining subpackages are still stubs.
+Research public multi-camera datasets from primary sources and record what is
+actually available, with licences. Nothing is downloaded before the manifest is
+reviewed. Per D-008 the scope is acquiring benchmark sets — not running an
+annotation programme.
 
 ## Known Problems
 
@@ -38,7 +41,7 @@ and `config.py` are done; the remaining subpackages are still stubs.
 | 3 | Python 3.13 has no `torchreid` | Phase 08 has no off-the-shelf OSNet | Decided (D-007) — Phase 08 opens with a spike measuring three candidate embedding sources |
 | 4 | Large downloads stall on this network | Broke the PyTorch install twice | Worked around — resumable `curl -C -` loop; see `docs/troubleshooting.md` |
 | 5 | No dataset | Blocks Phase 03 onward | Open — Phase 02. Scope is "acquire benchmark sets" per D-008, not an annotation programme |
-| 6 | Two state files once GSD landed (`PROJECT_STATE.md` + `.planning/STATE.md`) | Risk of drift; this file was already caught stale against D-006 | Open — pick one authority, make the other reference it |
+| 6 | Two state files (`PROJECT_STATE.md` + `.planning/STATE.md`) | Risk of drift; this file was already caught stale against D-006 | **Resolved** — STATE.md is authoritative for machine-checkable status, this file carries the prose, `cli.py` reads the former |
 
 ## Installed Dependencies
 
@@ -93,6 +96,11 @@ This says nothing about detector or end-to-end throughput.
 
 ## Next Action
 
-Finish Phase 01: flesh out the `src/retailvision/` subpackages (ingestion, cv,
-spatial, identity, pos, storage, analytics, pipeline, evaluation, utils) with the
-interfaces later phases will implement against. Then Phase 02 — dataset research.
+Phase 02 — dataset research. For each candidate: source, URL, licence, camera
+count, resolution, synchronisation, and which annotations actually exist. Record
+in `docs/dataset.md` and `data/dataset_manifest.yaml`.
+
+The brief's Rule 3 governs this phase: **never invent dataset facts.** No dataset
+is listed as available because another model said it exists — every entry is
+checked against its primary source, and one that cannot be verified is recorded
+as unverified rather than dropped or assumed.

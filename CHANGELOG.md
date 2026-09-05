@@ -4,7 +4,7 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
-### Phase 01 — Architecture Foundation (in progress)
+### Phase 01 — Architecture Foundation (COMPLETE)
 
 **Added**
 - `src/retailvision/schemas.py` — shared data contracts. Fixes the pixel-vs-metres
@@ -21,8 +21,19 @@ All meaningful project changes. Newest first.
   and duration_ms. `stage()` times a block and logs `duration_ms` even when it
   raises (then re-raises); `log_every(n)` rate-limits hot-loop lines, since a
   well-meant log line in a frame loop can cost more than the work it describes.
+- The full `src/retailvision/` module tree — 38 modules across ingestion, cv,
+  spatial, identity, pos, storage, analytics, pipeline, evaluation and utils.
+  Phase 01 defines *contracts*, not implementations: `Detector`, `Tracker`,
+  `ReIDEmbedder` and `PoseEstimator` are runtime-checkable Protocols, so a test
+  can supply a canned object without importing Ultralytics or touching the GPU.
+  The re-ID seam is load-bearing rather than decorative — D-007 leaves that
+  backend genuinely undecided between three candidates.
+- `tests/test_architecture.py` — asserts the brief's layout exists, every module
+  in the tree imports, the Protocols reject non-conforming objects, and neither
+  torch nor boto3 is pulled in at package scope (so `status` stays fast and the
+  CPU-only tests run without CUDA or AWS credentials).
 - `tests/test_schemas.py`, `tests/test_config.py`, `tests/test_logging.py` —
-  103 tests pass, ruff clean.
+  149 tests pass, ruff clean.
 - `docs/MASTER_BRIEF.md` — the project brief, version-controlled as source material.
 - `ingest-manifest.yaml` + `.planning/` — GSD planning structure bootstrapped from
   the existing docs rather than re-derived.
