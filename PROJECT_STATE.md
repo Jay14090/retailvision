@@ -3,60 +3,66 @@
 > Single source of truth for where the project stands.
 > Updated at the end of every phase.
 
-**Last updated:** 2026-09-05
+**Last updated:** 2026-09-06
 
 ---
 
 ## Current Phase
 
-**Phase 00 — Machine + AWS Bootstrap** · IN PROGRESS
+**Phase 01 — Architecture Foundation** · IN PROGRESS
 
 ## Completed Phases
 
-_(none yet)_
+| Phase | Status | Note |
+|-------|--------|------|
+| 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
 
 ## Current Objective
 
-Get a verified local environment (Python, GPU, Git) and a safe, budget-protected
-AWS identity, so that no later phase is blocked on setup.
+Build out `src/retailvision/` so later phases have somewhere to land. `schemas.py`
+and `config.py` are done; the remaining subpackages are still stubs.
 
 ## Known Problems
 
 | # | Problem | Impact | Status |
 |---|---------|--------|--------|
-| 1 | GPU is an RTX 3050 **Laptop** — 4 GiB VRAM, not 8 GiB | Caps model size and concurrency across all CV phases | Accepted constraint (D-004) |
-| 2 | `C:` is 97% full (19 GiB free) | Cannot host venv/models/video | Mitigated — everything on `D:` (D-001) |
-| 3 | Python 3.13 has no `torchreid` | Phase 08 cross-camera re-ID needs an alternative embedding source | Open — decide in Phase 08 (D-002) |
-| 4 | AWS CLI not installed | Blocks 00.5–00.10 | Open |
-| 5 | No dataset yet | Blocks Phase 03 onward | Open — Phase 02 |
+| 1 | GPU is an RTX 3050 **Laptop** — 4 GiB VRAM, not 8 GiB | Caps model size and concurrency across all CV phases | Accepted constraint (D-004); enforced in `config.py` |
+| 2 | `C:` is 95% full (22 GiB free) | Cannot host venv/models/video | Mitigated — everything on `D:` (D-001) |
+| 3 | Python 3.13 has no `torchreid` | Phase 08 has no off-the-shelf OSNet | Decided (D-007) — Phase 08 opens with a spike measuring three candidate embedding sources |
+| 4 | Large downloads stall on this network | Broke the PyTorch install twice | Worked around — resumable `curl -C -` loop; see `docs/troubleshooting.md` |
+| 5 | No dataset | Blocks Phase 03 onward | Open — Phase 02. Scope is "acquire benchmark sets" per D-008, not an annotation programme |
+| 6 | Two state files once GSD landed (`PROJECT_STATE.md` + `.planning/STATE.md`) | Risk of drift; this file was already caught stale against D-006 | Open — pick one authority, make the other reference it |
 
 ## Installed Dependencies
 
 | Component | Version | Notes |
 |-----------|---------|-------|
-| Python | 3.13.7 | system install, venv at `.venv/` |
-| pip | 25.2 → upgraded | cache redirected to `D:` |
-| PyTorch | 2.9.1+cu126 | installing |
-| torchvision | 0.24.1+cu126 | installing |
-| Git | 2.50.1 | |
-| Git LFS | 3.7.0 | available, not yet used |
-| Node.js / npm | 24.16.0 / 11.13.0 | not needed yet (Streamlit dashboard) |
+| Python | 3.13.7 | venv at `.venv/`; package installed editable (`pip install -e .`) |
+| PyTorch | **2.9.1+cu126** | **Verified on GPU**, not just imported |
+| torchvision | 0.24.1+cu126 | |
+| pydantic / PyYAML | 2.13.5 / 6.0.3 | config validation |
+| pytest / ruff | 8.4.2 / 0.16.6 | 85 tests pass, lint clean |
+| Git / Git LFS | 2.50.1 / 3.7.0 | LFS available, not yet used |
+| Node.js / npm | 24.16.0 / 11.13.0 | not needed yet |
 | Docker | 29.2.0 | available, not yet used |
-| FFmpeg | 9.0.1 | useful for video probing/transcode |
-| AWS CLI | **not installed** | |
-| NVIDIA driver | 592.82 (CUDA 13.1) | |
+| FFmpeg | 9.0.1 | video probing/transcode |
+| AWS CLI | 2.36.40 | installed but **not configured** — AWS deferred |
+| NVIDIA driver | 592.82 (CUDA 13.1) | back-supports the cu126 wheels |
+| ultralytics, opencv, pandas, streamlit, … | — | installing (`requirements.txt`) |
 
 ## AWS Resources
 
-_(none created yet)_
+**None, deliberately.** Phase 00.5–00.11 deferred (D-006); `config/aws.yaml` carries
+`deferred: true`, so `scripts/check_aws.py` reports DEFERRED and exits 0 rather than
+failing. Runbook to resume is `docs/aws.md`.
 
 | Resource | Purpose | Est. cost | Status |
 |----------|---------|-----------|--------|
-| — | — | — | — |
+| — | — | — | none created |
 
 ## Dataset Status
 
-**None.** No footage, no annotations, no POS data. Phase 02 will research public
+**None.** No footage, no annotations, no POS data. Phase 02 researches public
 multi-camera datasets from primary sources before anything is downloaded.
 
 ## Model Status
@@ -65,11 +71,21 @@ multi-camera datasets from primary sources before anything is downloaded.
 
 ## Performance
 
-**Not benchmarked.** No FPS/VRAM numbers exist yet and none will be quoted until
-`scripts/benchmark.py` measures this machine (Phase 22).
+**Pipeline not benchmarked** — no FPS number exists yet and none will be quoted
+until `scripts/benchmark.py` measures this machine (Phase 22).
+
+One raw device figure was measured while verifying CUDA, and is recorded only as
+proof the GPU actually computes:
+
+```
+FP32 matmul 2048³ ×20 : 298 ms  ->  ~1153 GFLOP/s
+peak VRAM             : 84 MiB of 4096
+```
+
+This says nothing about detector or end-to-end throughput.
 
 ## Next Action
 
-Finish Phase 00: verify CUDA from PyTorch, install AWS CLI, have the user
-authenticate to AWS in the browser, configure a non-root identity, set the region,
-add budget protection, and make the initial Git commit.
+Finish Phase 01: flesh out the `src/retailvision/` subpackages (ingestion, cv,
+spatial, identity, pos, storage, analytics, pipeline, evaluation, utils) with the
+interfaces later phases will implement against. Then Phase 02 — dataset research.

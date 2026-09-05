@@ -112,3 +112,60 @@ inference. Concretely this defers only artifact storage (S3), the cost budget, a
 the optional cloud dashboard of Phase 28. `scripts/check_aws.py` must therefore
 report "not configured" as a normal, non-fatal state rather than an error, and no
 later phase may import `boto3` at module scope on a required code path.
+
+---
+
+## D-007 — Choose the Phase 08 re-ID embedding by measurement, not assumption
+
+**Date:** 2026-09-06 · **Phase:** 08 (decided during ingest) · **Status:** Accepted
+
+**Context.** D-002 established that `torchreid` — the usual route to OSNet — has
+no Python 3.13 support, leaving three candidate embedding sources: an ONNX OSNet
+exported elsewhere and run under `onnxruntime`; a `timm` backbone used as a
+feature extractor; or Ultralytics' own embedding output. They are not equivalent.
+ONNX OSNet preserves comparability with published Rank-1/mAP figures but adds a
+second runtime against the 4 GiB budget (D-004). `timm` is 3.13-safe and pure
+PyTorch but is not re-ID-trained, so its numbers are not comparable to published
+OSNet results. Ultralytics' embeddings add no dependency but are the least
+validated for re-ID.
+
+**Decision.** Do not pick on paper. Phase 08 opens with a spike that measures all
+three on a standard re-ID benchmark under the 4 GiB ceiling; the winner is then
+implemented. The requirement splits into `spike` + `implement`.
+
+**Consequence.** Phase 08 costs roughly half a phase more up front. In exchange
+the choice is defensible with numbers, which is exactly what the brief's Rule 4
+(never invent evaluation metrics) and Rule 5 (never assume a model works on the
+3050 — benchmark it) require. The roadmap must not assume OSNet is available.
+Note that only the embedding source was ever contested: the weighted candidate
+scoring over appearance, time feasibility, camera transition graph, spatial
+feasibility and track confidence — and the rejection of physically impossible
+transitions — is agreed by all sources and is not affected by this decision.
+
+---
+
+## D-008 — Phase 21 evaluates what is genuinely measurable (Variant A)
+
+**Date:** 2026-09-06 · **Phase:** 21 (decided during ingest) · **Status:** Accepted
+
+**Context.** The brief's Phase 21 lists detection, tracking, re-ID, zone-mapping,
+POS-linkage and activity metrics. The project has no dataset, no footage and no
+annotations. Read as a hard gate, that acceptance criterion would require hand
+annotating demo footage for identity and tracking, surveying real floor points in
+metres, and labelling employee activity intervals — unscoped manual work that
+appears in no phase.
+
+**Decision.** Read "where ground truth exists" permissively. Phase 21 measures
+detection, tracking and re-ID on public annotated benchmarks, and POS association
+on the synthetic transactions whose ground truth is known by construction.
+Everything concerning the demo footage is reported **NOT EVALUATED**.
+
+**Consequence.** Phase 02's dataset scope stays achievable: acquire benchmark
+sets, not an annotation programme. Two rows are asymmetric and must not be
+planned as though they were like the others — POS association genuinely has
+ground truth today, while zone-mapping positional error needs surveyed floor
+coordinates that no benchmark supplies and Phase 02 does not commit to obtaining,
+so that row may remain permanently NOT EVALUATED. This is a real limitation and
+belongs in `docs/evaluation.md` and the README's Limitations section rather than
+being papered over. The brief's own rule stands either way: NOT EVALUATED beats
+an invented number.

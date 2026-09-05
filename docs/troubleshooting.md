@@ -82,3 +82,54 @@ cache all live on `D:`. If you see pip filling `C:`, set the cache explicitly:
 ```powershell
 $env:PIP_CACHE_DIR = "D:\study stuff\retailvision\.pipcache"
 ```
+
+## Large downloads stall mid-transfer
+
+`pip install torch ...` hangs with no output and no progress — the process stays
+alive but transfers zero bytes. Seen twice on this machine; it is not slowness.
+
+Small requests to the same host succeed (the PyTorch index returns 200 in ~2s),
+so it is the long-lived transfer that dies, not connectivity. Retrying the plain
+`pip install` just re-stalls.
+
+**Fix — fetch the wheel with a resumable, stall-aborting loop, then install the
+local file:**
+
+```powershell
+curl.exe -L -C - -o torch.whl --speed-limit 20000 --speed-time 30 `
+         --connect-timeout 30 --retry 3 --retry-delay 5 <wheel-url>
+# repeat until the file reaches its full Content-Length, then:
+pip install .\torch.whl
+```
+
+`-C -` resumes from the last byte; `--speed-limit/--speed-time` abort a transfer
+that drops under 20 KB/s for 30s instead of hanging forever.
+
+**Verify before installing** — a stalled download leaves a plausible-looking
+partial file:
+
+```python
+import zipfile
+zipfile.ZipFile("torch.whl").testzip()   # None == intact
+```
+
+Also check the byte count matches the server's `Content-Length`.
+
+Expect this again for any large model or dataset download.
+
+## Ultralytics writes weights and datasets outside the project
+
+`ultralytics` keeps global settings in `%APPDATA%\Ultralytics\settings.json`,
+covering `weights_dir`, `datasets_dir` and `runs_dir`. On a bare model name such
+as `YOLO("yolov8n.pt")` it downloads into `weights_dir`.
+
+Those settings are **global to the user, not per project** — changing them here
+would silently reconfigure every other Ultralytics project on this machine. So we
+do not touch them. Instead, pass an **absolute path** to the detector
+(`YOLO(cfg.paths.model_dir / "yolov8n.pt")`), which bypasses `weights_dir`
+entirely and keeps weights under this project's `models/` per `config/app.yaml`.
+
+Worth checking after an `ultralytics` upgrade: the package resets its settings to
+defaults, resolved against the current working directory. Run
+`python -c "from ultralytics import settings; print(dict(settings))"` and confirm
+nothing points at `C:` — that drive is the one with no room (D-001).

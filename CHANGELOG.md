@@ -4,7 +4,36 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
-### Phase 00 — Machine + AWS Bootstrap (in progress)
+### Phase 01 — Architecture Foundation (in progress)
+
+**Added**
+- `src/retailvision/schemas.py` — shared data contracts. Fixes the pixel-vs-metres
+  and video-vs-wall-clock conventions once, so no later stage has to guess. Uses
+  `slots=True` dataclasses on the hot path (a 2-camera 10-minute run builds
+  hundreds of thousands of `Detection` objects) and models "unknown" honestly:
+  open `ZoneEvent`s report `None` dwell rather than `0`, and `MatchState` carries
+  `AMBIGUOUS`/`UNMATCHED` so no transaction is forced onto a person.
+- `src/retailvision/config.py` — the single door between `config/*.yaml` and the
+  package. Rejects unknown keys, anchors relative paths to the project root, and
+  enforces the 4 GiB VRAM ceiling from D-004.
+- `tests/test_schemas.py`, `tests/test_config.py` — 85 tests pass, ruff clean.
+- `docs/MASTER_BRIEF.md` — the project brief, version-controlled as source material.
+- `ingest-manifest.yaml` + `.planning/` — GSD planning structure bootstrapped from
+  the existing docs rather than re-derived.
+
+**Changed**
+- `tests/test_language_guard.py` gains a line-level `lang-guard: allow` marker.
+  Some sentences must name the banned concept in order to prohibit it; exempting a
+  whole file for one such line would blind the guard to everything else in it.
+- Package installed editable, so `pytest` and imports no longer need `PYTHONPATH=src`.
+
+**Decisions**
+- D-007 — Phase 08's re-ID embedding is chosen by measurement (spike three
+  candidates under the 4 GiB ceiling), not assumed to be OSNet.
+- D-008 — Phase 21 evaluates what public benchmarks and synthetic POS data can
+  genuinely measure; demo-footage metrics are reported NOT EVALUATED.
+
+### Phase 00 — Machine + AWS Bootstrap (local half COMPLETE; AWS deferred)
 
 **Added**
 - Project scaffold on `D:\study stuff\retailvision` (src layout, config, data, docs, tests).
@@ -18,4 +47,14 @@ All meaningful project changes. Newest first.
 
 **Environment**
 - Python 3.13.7 virtualenv at `.venv/`.
-- PyTorch 2.9.1 + torchvision 0.24.1 (cu126).
+- PyTorch 2.9.1 + torchvision 0.24.1 (cu126) — installed and **verified on the GPU**
+  (FP32 matmul kernel, ~1153 GFLOP/s), not merely imported.
+
+**Fixed**
+- The PyTorch install had stalled twice: large transfers from
+  `download.pytorch.org` die mid-flight on this network while small requests
+  succeed. Replaced with a resumable `curl -C -` loop that aborts a transfer
+  falling under 20 KB/s and resumes from the last byte.
+- `scripts/check_aws.py` exited 1 whenever credentials were absent, which made a
+  deliberate deferral look like a broken environment. It now distinguishes
+  DEFERRED (exit 0) from genuinely broken (exit 1).
