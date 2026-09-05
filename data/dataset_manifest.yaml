@@ -1,0 +1,231 @@
+# RetailVision — dataset manifest
+#
+# Phase 02. Every entry was checked against a primary source on 2026-09-06;
+# `verified` records what was actually confirmed there, and fields that could not
+# be confirmed say `unverified` rather than carrying a plausible guess. The
+# brief's Rule 3 is the whole point of this file: never invent dataset facts.
+#
+# NOTHING HERE HAS BEEN DOWNLOADED YET. This is the research output; acquisition
+# is a separate, reviewed step.
+#
+# Scope is set by D-008: acquire benchmark sets to evaluate components against.
+# This project does not run an annotation programme, so no entry is selected on
+# the basis of annotations we would have to create ourselves.
+
+meta:
+  researched_on: "2026-09-06"
+  phase: "02"
+  rule: "Never invent dataset facts. Unconfirmed fields are marked unverified."
+
+# ---------------------------------------------------------------------------
+# REJECTED — recorded so the decision is not silently revisited
+# ---------------------------------------------------------------------------
+
+rejected:
+  - name: DukeMTMC / DukeMTMC-reID
+    reason: >-
+      Withdrawn by its own authors over privacy and consent failings. It was
+      built from campus surveillance footage of students without informed
+      consent, and it is unclear whether it had ethical review. It remains in
+      circulation through mirrors and continues to be used, which does not make
+      it usable here.
+    decision: >-
+      Must not be used, in any form, including via a mirror or a derived
+      pretrained checkpoint we cannot account for. A project whose stated
+      position is that CCTV analytics carries serious privacy risk cannot build
+      on a dataset retracted for exactly that reason. This is a values
+      constraint, not a licensing technicality.
+    sources:
+      - https://exposing.ai/duke_mtmc/
+      - https://www.aiaaic.org/aiaaic-repository/ai-algorithmic-and-automation-incidents/dukemtmc-dataset
+    verified: "Withdrawal and the consent/transparency criticisms confirmed."
+
+# ---------------------------------------------------------------------------
+# A. END-TO-END DEMO CANDIDATES — footage the full pipeline runs on
+# ---------------------------------------------------------------------------
+
+demo_candidates:
+
+  - id: caviar_shopping
+    name: CAVIAR — Shopping centre (Lisbon) sequences
+    source: University of Edinburgh / EC IST project 2001-37540
+    url: https://homepages.inf.ed.ac.uk/rbf/CAVIARDATA1/
+    media: video
+    cameras: 2
+    camera_note: >-
+      Two different viewpoints of the same shopping-centre corridor. This is the
+      only verified free candidate offering more than one view of a retail
+      space, which is what makes a cross-camera demo possible at all.
+    resolution: 384x288
+    fps: unverified
+    duration: "26 sequences; total duration unverified"
+    synchronised: unverified
+    calibrated: unverified
+    annotations:
+      bounding_boxes: true
+      identities_within_view: true
+      identities_across_cameras: unverified
+      activity_labels: "partial — behaviours such as window shopping, meeting, entering/exiting shops"
+      demographics: false
+      format: CVML (XML)
+    retail_relevance: high
+    pos_linkage: false
+    licence: "Stated as freely available; explicit licence text unverified"
+    download: direct HTTP
+    size: unverified
+    student_usability: high
+    caveats: >-
+      384x288 is very low by modern standards and person crops will be small,
+      which will hurt re-ID appearance matching specifically. Dates from the
+      early 2000s. Verify the exact terms before redistributing any frame.
+    verified: >-
+      Two viewpoints, 26 sequences, 384x288, hand annotation in CVML, and the
+      shopping-centre setting confirmed. fps, duration, sync and licence text
+      NOT confirmed.
+
+  - id: mmptrack_retail
+    name: MMPTrack — retail environment
+    source: Microsoft / ICCV 2021 Multi-camera Multiple People Tracking Challenge
+    url: https://iccv2021-mmp.github.io/subpage/dataset.html
+    media: video
+    cameras: "multiple per environment; exact count per environment unverified"
+    camera_note: "Every camera overlaps at least one other."
+    resolution: 640x320
+    fps: 15
+    duration: "~9.6 h total across 5 environments; ~5 h train + ~1.5 h val"
+    synchronised: true
+    calibrated: true
+    annotations:
+      bounding_boxes: true
+      identities_within_view: true
+      identities_across_cameras: true
+      ground_plane_footpoints: true
+      activity_labels: false
+      demographics: false
+      format: "JSON per view; topdown CSV for 3D footpoints"
+    retail_relevance: high
+    pos_linkage: false
+    licence: "Research use only; requires signing Terms and Conditions and emailing the organisers"
+    download: "Request — sign T&C, email iccv2021mmp@outlook.com"
+    size: unverified
+    student_usability: medium
+    caveats: >-
+      Staged rather than observed: 28 participants acting in simulated indoor
+      environments, not real shoppers. Behaviour is therefore not evidence about
+      real customers, and no footfall or conversion figure derived from it means
+      anything about actual retail. 640x320 is low resolution. Access needs a
+      signed agreement and a human reply, so it is not same-day.
+    verified: >-
+      Retail among the five environments, cross-camera identities, calibrated
+      and overlapping views, 640x320 at 15 fps, ~9.6 h, request-based access
+      confirmed. Per-environment camera count and size NOT confirmed.
+
+# ---------------------------------------------------------------------------
+# B. COMPONENT BENCHMARKS — for Phase 21, per D-008
+# ---------------------------------------------------------------------------
+
+benchmarks:
+
+  - id: mot17
+    name: MOT17 (MOTChallenge)
+    source: MOTChallenge
+    url: https://motchallenge.net/
+    purpose: "Detection and tracking metrics — precision/recall, IDF1, ID switches, MOTA"
+    media: video
+    cameras: 1
+    multi_camera: false
+    licence: "CC BY-NC-SA 3.0"
+    licence_note: >-
+      Non-commercial, attribution required, share-alike. Fine for a student
+      research project. Share-alike is worth remembering before any derived
+      artefact is published.
+    annotations:
+      bounding_boxes: true
+      identities_within_view: true
+      identities_across_cameras: false
+    retail_relevance: low
+    student_usability: high
+    verified: "CC BY-NC-SA 3.0 and the single-camera tracking scope confirmed."
+
+  - id: market1501
+    name: Market-1501
+    source: Tsinghua University
+    url: https://openaccess.thecvf.com/content_iccv_2015/html/Zheng_Scalable_Person_Re-Identification_ICCV_2015_paper.html
+    purpose: "Re-ID Rank-1 / mAP — the deciding evidence for the D-007 spike"
+    media: image
+    cameras: 6
+    multi_camera: true
+    licence: "Research use only; no redistribution, no commercial use"
+    annotations:
+      identities_across_cameras: true
+    retail_relevance: low
+    student_usability: high
+    notes: >-
+      The standard re-ID benchmark, and the natural common ground for comparing
+      the three D-007 candidates. Being image crops rather than video, it tests
+      the embedding in isolation — which is exactly what that spike needs.
+    verified: "Research-only restriction confirmed. Exact licence document NOT located."
+
+  - id: msmt17
+    name: MSMT17
+    source: Peking University
+    url: https://github.com/NEU-Gou/awesome-reid-dataset
+    purpose: "Larger, harder re-ID benchmark — optional second data point for the D-007 spike"
+    media: image
+    cameras: 15
+    multi_camera: true
+    licence: "Restricted; obtained from the data providers under their agreement"
+    annotations:
+      identities_across_cameras: true
+    retail_relevance: low
+    student_usability: medium
+    caveats: >-
+      IMPORTANT: its images are asked not to be reproduced in any publication.
+      That directly constrains the demo video, the README and any report — no
+      MSMT17 frame may appear in them. Numbers may be quoted; pictures may not.
+    verified: "The no-images-in-publication restriction and the 15-camera scale confirmed."
+
+# ---------------------------------------------------------------------------
+# C. NOT A DATASET — generated by this project
+# ---------------------------------------------------------------------------
+
+synthetic:
+  - id: retailvision_pos
+    name: RetailVision synthetic POS transactions
+    source: "this project — scripts/generate_pos.py (Phase 13)"
+    licence: "n/a — generated"
+    rationale: >-
+      There is no public dataset pairing physical-store CCTV with the till
+      transactions of the people in it, so the POS side is generated. It is
+      labelled synthetic everywhere it is used.
+    consequence: >-
+      Ground truth for CCTV-to-POS association is known by construction, which
+      makes Phase 14 the one part of the pipeline Phase 21 can honestly measure
+      (D-008).
+    warning: >-
+      External retail transaction data such as UCI Online Retail must never be
+      presented as synchronised physical-store POS data. It may inform realistic
+      price and category distributions; it is not an observation of anyone in
+      our footage.
+
+# ---------------------------------------------------------------------------
+# What no dataset provides
+# ---------------------------------------------------------------------------
+
+known_gaps:
+  - gap: "No public dataset combines multi-camera retail CCTV with cross-camera identities, employee labels, customer demographics, journeys and POS transactions."
+    consequence: >-
+      The end-to-end story is assembled: real footage for perception, configured
+      zones, a configured employee registry, and synthetic transactions. The
+      brief anticipates this and forbids presenting separate datasets as though
+      they were naturally synchronised. Every seam is documented.
+
+  - gap: "No candidate supplies surveyed floor coordinates in metres."
+    consequence: >-
+      Zone-mapping positional error cannot be measured and is expected to remain
+      permanently NOT EVALUATED (D-008). A recorded limitation, not a to-do.
+
+  - gap: "No candidate labels employees, and none has activity intervals suitable for validating the Phase 10 heuristics."
+    consequence: >-
+      Employee identity is configuration, not inference (Phase 09), and employee
+      activity agreement stays NOT EVALUATED.
