@@ -1,0 +1,42 @@
+{
+  "source_path": "PROJECT_STATE.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 5,
+  "title": "PROJECT_STATE — RetailVision",
+  "summary": "Live status snapshot (2026-09-05): Phase 00 in progress, no phases marked complete, five known problems, installed toolchain listed, no datasets, models, AWS resources or benchmarks.",
+  "scope": [
+    "current phase status",
+    "known problems register",
+    "installed dependencies",
+    "AWS resources",
+    "dataset status",
+    "model status",
+    "performance",
+    "next action"
+  ],
+  "locked": false,
+  "key_assertions": [
+    "Self-described single source of truth for project status, updated at the end of every phase. Last updated 2026-09-05.",
+    "Current Phase: Phase 00 — Machine + AWS Bootstrap, IN PROGRESS. Completed Phases: none yet.",
+    "Current objective: a verified local environment (Python, GPU, Git) and a safe, budget-protected AWS identity so no later phase is blocked on setup.",
+    "Known problem 1: GPU is an RTX 3050 Laptop with 4 GiB VRAM, not 8 GiB — caps model size and concurrency across all CV phases. Accepted constraint (D-004).",
+    "Known problem 2: C: is 97% full (19 GiB free), cannot host venv/models/video. Mitigated — everything on D: (D-001).",
+    "Known problem 3: Python 3.13 has no torchreid; Phase 08 cross-camera re-ID needs an alternative embedding source. Open, decide in Phase 08 (D-002).",
+    "Known problem 4: AWS CLI not installed, blocks 00.5-00.10. Open.",
+    "Known problem 5: No dataset yet, blocks Phase 03 onward. Open, Phase 02.",
+    "Installed dependencies: Python 3.13.7 (system, venv at .venv/); pip 25.2 upgraded with cache redirected to D:; PyTorch 2.9.1+cu126 (installing); torchvision 0.24.1+cu126 (installing); Git 2.50.1; Git LFS 3.7.0 (available, unused); Node.js 24.16.0 / npm 11.13.0 (not needed yet, Streamlit dashboard); Docker 29.2.0 (available, unused); FFmpeg 9.0.1; AWS CLI NOT INSTALLED; NVIDIA driver 592.82 (CUDA 13.1).",
+    "AWS Resources: none created yet.",
+    "Dataset status: none — no footage, annotations or POS data. Phase 02 will research public multi-camera datasets from primary sources before anything is downloaded.",
+    "Model status: none — no weights downloaded, nothing trained. Detector weights arrive in Phase 04.",
+    "Performance: not benchmarked. No FPS/VRAM numbers exist and none will be quoted until scripts/benchmark.py measures this machine (Phase 22).",
+    "Next action: finish Phase 00 — verify CUDA from PyTorch, install AWS CLI, have the user authenticate to AWS in the browser, configure a non-root identity, set the region, add budget protection, make the initial Git commit."
+  ],
+  "staleness_note": "Dated 2026-09-05, one day before D-006 (2026-09-06). Its 'Next Action' and known-problem 4 still assume the AWS half of Phase 00 will be completed now. Per D-006 that half is DEFERRED and the local half (00.1-00.4, 00.12) is complete and gates Phase 01. Treat DECISIONS.md as authoritative on this point; this file is stale.",
+  "cross_refs": [
+    "DECISIONS.md",
+    "scripts/benchmark.py"
+  ],
+  "notes": "Manifest-authoritative DOC, precedence 5 (lowest). Useful as the environment/inventory snapshot; its Phase 00 status is superseded by D-006."
+}

@@ -1,0 +1,102 @@
+{
+  "source_path": "DECISIONS.md",
+  "type": "ADR",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 0,
+  "title": "Architecture Decision Record — RetailVision",
+  "summary": "Six append-only ADRs (D-001..D-006) fixing storage location, Python/PyTorch versions, the 4 GiB VRAM budget, tracker choice, and the AWS deferral.",
+  "scope": [
+    "project storage layout",
+    "Python interpreter and virtualenv",
+    "PyTorch/CUDA wheel selection",
+    "GPU VRAM budget",
+    "multi-object tracker backend",
+    "AWS bootstrap scope",
+    "Phase 00",
+    "Phase 05",
+    "Phase 08",
+    "Phase 22",
+    "Phase 28"
+  ],
+  "locked": true,
+  "decisions": [
+    {
+      "id": "D-001",
+      "title": "Build on D:\\study stuff\\retailvision, not C:",
+      "status": "Accepted",
+      "date": "2026-09-05",
+      "phase": "00",
+      "locked": true,
+      "decision": "Project root, virtualenv and pip cache live on D: (76 GiB free); PIP_CACHE_DIR redirected to D:\\study stuff\\retailvision\\.pipcache.",
+      "rationale": "C: had only 19 GiB free of 478 GiB (97% full); PyTorch+CUDA, weights, video datasets and preview video need tens of GiB.",
+      "consequence": "Nothing large touches C:. Wiped pip cache costs a few GiB of re-download."
+    },
+    {
+      "id": "D-002",
+      "title": "Python 3.13.7, system interpreter, in a local .venv",
+      "status": "Accepted",
+      "date": "2026-09-05",
+      "phase": "00",
+      "locked": true,
+      "decision": "Use the system Python 3.13.7 via `python -m venv .venv`. No second Python, no conda.",
+      "rationale": "3.13.7 is the only interpreter on the machine; no conda or pyenv present.",
+      "consequence": "Python 3.13 rules out abandoned CV packages. `torchreid` (usual OSNet re-ID library) is unmaintained with no 3.13 support, so Phase 08 must source re-ID embeddings another way — ONNX OSNet via onnxruntime, a timm backbone feature extractor, or Ultralytics embedding output. Explicit KNOWN OPEN QUESTION deferred to Phase 08."
+    },
+    {
+      "id": "D-003",
+      "title": "PyTorch 2.9.1 + CUDA 12.6 wheels",
+      "status": "Accepted",
+      "date": "2026-09-05",
+      "phase": "00",
+      "locked": true,
+      "decision": "Pin torch==2.9.1 / torchvision==0.24.1 from the cu126 index, not the newest 2.14.",
+      "rationale": "Driver 592.82 advertises CUDA 13.1 so back-supports all wheel channels; cu126 carries the widest cp313-win_amd64 range (2.6-2.14). GPU is Ampere SM 8.6. Rule 1: working software before sophistication; Ultralytics and the CV ecosystem lag bleeding edge.",
+      "consequence": "Torch installs from --index-url, NOT from requirements.txt (PyPI Windows wheel is CPU-only). Two-step install documented in requirements.txt and README."
+    },
+    {
+      "id": "D-004",
+      "title": "Treat 4 GiB VRAM as the binding constraint",
+      "status": "Accepted",
+      "date": "2026-09-05",
+      "phase": "00",
+      "locked": true,
+      "overrides_prd": true,
+      "override_note": "INTENTIONAL ADR-over-PRD override. docs/MASTER_BRIEF.md assumes a generic 'NVIDIA RTX 3050'; the real machine is an RTX 3050 Laptop with 4096 MiB VRAM, half the desktop part's 8 GiB. The ADR is correct where it contradicts the brief. Not an error.",
+      "decision": "Design every CV stage to a 4 GiB budget; never assume two heavy models are resident at once. Pre-commits: detector at yolo*n/yolo*s scale and imgsz <= 640; pose run ONLY on employee tracks, sampled, not every frame; re-ID embeddings computed in small batches and cached; models loaded and released stage-by-stage.",
+      "consequence": "Lower end-to-end FPS ceiling than the brief implies. Phase 22 must benchmark this machine rather than quote published numbers, and config/models.yaml must make model size a one-line change."
+    },
+    {
+      "id": "D-005",
+      "title": "Ultralytics' built-in ByteTrack instead of a standalone tracker",
+      "status": "Provisional (confirm in Phase 05)",
+      "date": "2026-09-05",
+      "phase": "00",
+      "locked": false,
+      "decision": "Use the ByteTrack/BoT-SORT implementation bundled with Ultralytics, behind our own tracker.py interface so the backend stays swappable.",
+      "rationale": "Standalone ByteTrack depends on lap/cython_bbox, which need a C toolchain on Windows and have a poor Python 3.13 story.",
+      "consequence": "Fewer build headaches, less control over tracker internals. Wrapper interface `update(detections, frame_index) -> list[Track]` keeps the escape hatch open."
+    },
+    {
+      "id": "D-006",
+      "title": "Defer the AWS half of Phase 00",
+      "status": "Accepted",
+      "date": "2026-09-06",
+      "phase": "00",
+      "locked": true,
+      "overrides_prd": true,
+      "override_note": "INTENTIONAL ADR-over-PRD override by explicit user decision. The brief's Phase 00 acceptance criteria require AWS authentication, region config and billing review; sections 00.5-00.11 are DEFERRED, not failed. Not an error.",
+      "decision": "Split Phase 00. Local half (00.1-00.4, 00.12) completes now and gates Phase 01. AWS half (00.5-00.11) is marked DEFERRED and can be picked up at any point by following docs/aws.md, which is already written.",
+      "rationale": "AWS sign-up requires a payment card and a browser session only the user can drive; asked directly, the user chose to defer.",
+      "consequence": "No CV pipeline work is blocked — the brief itself states AWS is supporting infrastructure and the RTX 3050 does inference. Defers only S3 artifact storage, the cost budget, and the optional cloud dashboard of Phase 28. scripts/check_aws.py must report 'not configured' as a normal non-fatal state, and no later phase may import boto3 at module scope on a required code path."
+    }
+  ],
+  "cross_refs": [
+    "docs/aws.md",
+    "requirements.txt",
+    "README.md",
+    "scripts/check_aws.py",
+    "config/models.yaml"
+  ],
+  "notes": "Manifest-authoritative ADR. D-004 and D-006 deliberately contradict docs/MASTER_BRIEF.md (PRD, precedence 1) and win at precedence 0. D-005 is Provisional, so locked=false for that entry only; the document-level locked flag reflects the five Accepted ADRs."
+}

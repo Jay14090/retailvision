@@ -1,0 +1,39 @@
+{
+  "source_path": "docs/privacy.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 2,
+  "title": "Privacy and Ethical Limitations",
+  "summary": "Binding privacy and ethics constraints for RetailVision: synthetic identities, no face recognition, forbidden productivity language, optional demographics, and out-of-scope real-deployment duties.",
+  "scope": [
+    "identity handling",
+    "face recognition policy",
+    "employee activity terminology",
+    "demographics policy",
+    "data retention and gitignore",
+    "dataset licensing",
+    "legal/regulatory scope"
+  ],
+  "locked": false,
+  "key_assertions": [
+    "Not boilerplate — this document constrains what the rest of the codebase is allowed to claim.",
+    "Student research prototype on prerecorded, publicly licensed or synthetic footage; not a deployable surveillance product and not validated for any decision about a real person.",
+    "Identities are synthetic local IDs (e.g. GlobalID 17) scoped to a single processing run; they do not correspond to a named human.",
+    "Face recognition is not required and is not used in the core pipeline; cross-camera association uses whole-body appearance embeddings plus temporal and spatial feasibility.",
+    "Every global ID carries a confidence and a match reason; uncertainty is exposed, not hidden.",
+    "Movement is not productivity — the single most important limitation. A motionless cashier serving a customer is working; a person walking briskly may not be.",
+    "Permitted vs forbidden vocabulary (code, DB schema, dashboard and docs): observed activity NOT productivity; movement activity NOT effort; stationary period NOT idle/slacking; customer interaction indicator NOT customer served; zone coverage NOT area responsibility met; observed workload NOT actual workload.",
+    "Never write 'Employee worked 87% of the day'; write 'Employee exhibited detected activity in 87% of observed intervals'. Any PR reintroducing productivity language should be rejected.",
+    "Demographic estimation is optional, DISABLED BY DEFAULT, and never a dependency of core analytics; output is a coarse category with explicit confidence (estimated_age_group, estimated_gender, confidence), never asserted truth. These models carry documented demographic bias; if data or model cannot support a defensible demonstration, disable and document why. No other sensitive characteristics are inferred.",
+    "No private or personally identifying footage is committed; .gitignore blocks data/raw/, data/videos/, model weights and the runtime DB.",
+    "Dataset licences recorded in docs/dataset.md must be respected; several public CCTV datasets are research-use-only and non-redistributable.",
+    "The pipeline stores events and intervals, not every frame; retention minimised by design, not by policy. Nothing sensitive is uploaded to S3.",
+    "Out of scope but mandatory in a real deployment: legal basis (India DPDP Act 2023, EU GDPR — employee CCTV analytics faces particularly high scrutiny), a documented DPIA, notice to and often consultation with monitored employees, access control, audit logging, defined retention/deletion schedule, and human review before any employment consequence (automated video inference must never be the sole basis).",
+    "Honest summary: CCTV analytics creates real risk of harm — unconsented customer tracking and misread employee 'performance' signals."
+  ],
+  "cross_refs": [
+    "docs/dataset.md"
+  ],
+  "notes": "Manifest-authoritative DOC, precedence 2. Despite being classified DOC, it states hard constraints (default-off demographics, forbidden vocabulary, no face recognition) that reinforce Phase 11 and Phase 30 of the brief and should surface as context-level constraints, not merely narrative."
+}

@@ -1,0 +1,22 @@
+{
+  "granularity": "fine",
+  "_granularity_note": "GSD defaults to 'standard' (4-6 phases). RetailVision deliberately mirrors the 32 phases of docs/MASTER_BRIEF.md one-to-one, because those numbers are referenced throughout DECISIONS.md, PROJECT_STATE.md, the source comments and the brief itself. Compressing them would break every cross-reference in the project.",
+
+  "workflow": {
+    "discuss_mode": "discuss"
+  },
+
+  "project": {
+    "name": "RetailVision",
+    "kind": "student research prototype",
+    "phase_numbering": "00-31, zero-padded, matching docs/MASTER_BRIEF.md"
+  },
+
+  "constraints": {
+    "vram_mib": 4096,
+    "vram_budget_mib": 3500,
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU (SM 8.6)",
+    "python": "3.13.7",
+    "_note": "The 4 GiB ceiling is binding (DECISIONS.md D-004): never assume two heavy models are resident at once. Enforced at runtime by src/retailvision/config.py."
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "source_path": "docs/aws.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 4,
+  "title": "AWS Setup — RetailVision",
+  "summary": "Deferred-but-written AWS runbook: IAM Identity Center identity, ap-south-1 region, USD 5 budget, one private S3 bucket, no IaC yet, and an explicit out-of-scope list.",
+  "scope": [
+    "AWS identity and SSO",
+    "region configuration",
+    "budget and cost protection",
+    "S3 bucket layout and security",
+    "infrastructure as code timing",
+    "excluded AWS services"
+  ],
+  "locked": false,
+  "status": "DEFERRED",
+  "key_assertions": [
+    "STATUS: DEFERRED. Sections 1-4 have not been performed. AWS sign-up needs a payment card and a browser session only the user can drive, so Phase 00's AWS half was deliberately postponed per DECISIONS.md D-006.",
+    "config/aws.yaml carries deferred: true, which makes scripts/check_aws.py report DEFERRED and exit 0 rather than fail. Nothing in the CV pipeline depends on this; work the steps whenever cloud storage is wanted, then flip the flag.",
+    "AWS is supporting infrastructure, not the inference machine. The RTX 3050 does the CV locally; AWS holds artifacts and optionally hosts a dashboard later.",
+    "Cost posture: bill protection first. No GPU instances, no EC2, no managed databases. Any billable step is named and costed before it runs.",
+    "Identity: never use the root user; do not create root access keys at all. Target shape is AWS account (root used once then locked down with MFA) -> IAM Identity Center -> permission set RetailVisionDeveloper -> CLI profile 'retailvision' with expiring temporary credentials.",
+    "Identity steps: secure root with MFA and delete any root access keys; enable IAM Identity Center in the chosen region; create a user and a permission set (PowerUserAccess is adequate, AdministratorAccess is excessive); `aws configure sso` with profile name retailvision; `aws sso login --profile retailvision`; verify with `aws sts get-caller-identity --profile retailvision` and `python scripts/check_aws.py`. Credentials live in ~/.aws/ and nothing goes in the repository.",
+    "SSO credentials are short-lived; when they expire check_aws.py reports NOT AUTHENTICATED and the fix is to re-run aws sso login.",
+    "Region: ap-south-1 (Mumbai) set in config/aws.yaml and read by everything else, never hard-coded — closest to the user, data stays in India, and among the cheaper regions for S3.",
+    "Budget: before creating any resource, set a monthly cost budget of USD 5 with alerts at 50/80/100%, values in config/aws.yaml under budget:. Budget alerts are reactive and do not cap spend; the real protection is not creating expensive resources. Budget/billing APIs often fail for non-root identities until IAM access to billing data is enabled in the console — do not work around it with root keys. New accounts get 5 GB S3 standard free for 12 months; old accounts do not.",
+    "S3: one private bucket s3://retailvision-<account-id>-<region>/ with datasets/, models/, processed/, reports/, demo/. Required settings: Block Public Access ON, default SSE-S3 encryption, versioning OFF (cost). Tags on every resource: Project=RetailVision, Environment=prototype, Owner=student, Purpose=<purpose>. Do not upload private or personally identifying footage.",
+    "Infrastructure as code: deliberately not yet. Phase 00 creates at most one bucket; Terraform/CDK would be ceremony. IaC is introduced if and when resource count justifies it (Phase 28) and recorded in DECISIONS.md then.",
+    "Explicitly out of scope: EC2 GPU instances (RTX 3050 is the inference machine, GPU instances cost dollars/hour); SageMaker (far beyond a student prototype); RDS/DynamoDB (SQLite suffices, Phase 15); Kinesis Video Streams (footage is prerecorded, not live); Rekognition (managed face/person analysis conflicts with the privacy stance and the goal of building the pipeline)."
+  ],
+  "cross_refs": [
+    "DECISIONS.md",
+    "config/aws.yaml",
+    "scripts/check_aws.py",
+    "docs/privacy.md"
+  ],
+  "notes": "Manifest-authoritative DOC, precedence 4. This runbook is written but unexecuted; it is the resumption path for the deferred Phase 00 sections 00.5-00.11 under D-006."
+}

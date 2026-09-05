@@ -1,0 +1,450 @@
+{
+  "source_path": "docs/MASTER_BRIEF.md",
+  "type": "PRD",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 1,
+  "title": "RETAILVISION — MASTER CLAUDE CODE BUILD PROMPT",
+  "summary": "Full 32-phase build brief for RetailVision, a student multi-camera retail CCTV analytics prototype from empty directory to demo, dashboard and documentation.",
+  "scope": [
+    "multi-camera CCTV ingestion",
+    "person detection",
+    "per-camera tracking",
+    "cross-camera re-identification",
+    "homography and zone mapping",
+    "customer journeys and dwell",
+    "synthetic POS and CCTV-POS association",
+    "customer analytics",
+    "employee activity analytics",
+    "SQLite storage",
+    "Streamlit dashboard",
+    "evaluation",
+    "RTX 3050 optimization",
+    "AWS supporting infrastructure",
+    "privacy and ethics",
+    "documentation"
+  ],
+  "locked": false,
+  "objective": "Prototype retail intelligence platform on prerecorded multi-camera CCTV: cameras -> detection -> per-camera tracking -> cross-camera re-ID -> global person ID -> floor/zone mapping -> customer journey -> dwell time -> checkout detection -> POS association -> retail analytics -> dashboard.",
+  "key_requirements": [
+    "Customer analytics: footfall, unique visitors, visit duration, zone dwell, most visited zones, journeys, repeat zone visits, checkout visits, purchase conversion, high-dwell/low-purchase zones, traffic by time, average basket value, products/categories purchased, defensible segmentation, bottlenecks, zone performance.",
+    "Employee analytics: locations, time in configured areas, observed movement/activity, customer-facing time, idle/low-movement periods, zone coverage, approximate workload, staffing utilization indicators.",
+    "TERMINOLOGY CONSTRAINT (pervasive): never claim body movement proves productivity. Use 'observed activity', 'movement activity', 'stationary period', 'customer interaction indicator', 'zone coverage', 'observed workload'. Write 'Employee exhibited detected activity in 87% of observed intervals', never 'Employee worked 87% of the day'. Must hold in code, UI, docs and demo.",
+    "Starting from nothing: no dataset, footage, POS data, models, AWS, DB, dashboard, backend, frontend, deployment or codebase.",
+    "Hardware assumption: NVIDIA RTX 3050, Windows unless proven otherwise. Student research prototype, NOT an enterprise surveillance product.",
+    "Priority order: working system > credible architecture > reproducible results > good engineering > visual quality > explainable analytics > reasonable RTX 3050 performance > privacy-aware implementation > documentation > advanced features last. Do not overengineer before a working baseline.",
+    "Operating rule: work in phases, never silently jump ahead. Every phase has objective, prerequisites, implementation, tests, acceptance criteria, checkpoint.",
+    "Maintain PROJECT_STATE.md (Current Phase, Completed Phases, Current Objective, Known Problems, Installed Dependencies, AWS Resources, Dataset Status, Model Status, Performance, Next Action), DECISIONS.md and CHANGELOG.md; update at the end of every phase.",
+    "Human-in-the-loop: never request AWS passwords, MFA codes, credit cards, secret keys, private tokens, GitHub PATs or browser passwords. Open the browser URL, state what the user must do, wait. Never store or commit credentials.",
+    "AWS strategy: supporting infrastructure only (object storage, artifacts, datasets, processed outputs, optional API/deployment/logs/dashboard). RTX 3050 does heavy CV inference locally. No expensive GPU cloud, no EC2 GPU unless explicitly required. Cheapest appropriate resources. Tag Project=RetailVision, Environment=prototype, Owner=student, Purpose=<purpose>. Name and cost any billable resource before creating it."
+  ],
+  "phases": [
+    {
+      "id": "00",
+      "name": "Machine + AWS Bootstrap",
+      "objective": "Verify the machine and bootstrap local environment plus AWS before any CV development.",
+      "subsections": [
+        "00.1 Inspect the computer (OS, CPU, RAM, GPU, VRAM, NVIDIA driver, CUDA, Python, pip, Git, Git LFS, Node.js, npm, Docker, PowerShell, VS Code, AWS CLI); write environment_report.json; do not blindly overwrite installed software",
+        "00.2 Create project directory tree (README, PROJECT_STATE, DECISIONS, CHANGELOG, .gitignore, .env.example, docs/, config/, data/{raw,processed,annotations,videos,pos}/, models/, outputs/, logs/, tests/, scripts/, src/retailvision/, dashboard/) as a proper Python package",
+        "00.3 Python environment: .venv, requirements.txt and requirements-dev.txt, pinned versions once verified; do not assume old YOLOv8 examples match current Ultralytics API",
+        "00.4 Check RTX 3050 via PyTorch; scripts/check_gpu.py reporting GPU available, name, VRAM, CUDA version, PyTorch CUDA version; diagnose systematically if CUDA unavailable",
+        "00.5 AWS browser login — open console, user authenticates, then STOP and wait",
+        "00.6 AWS account security — verify account, secure root, MFA, no root access keys, developer identity, prefer IAM Identity Center with `aws configure sso` / `aws sso login`",
+        "00.7 Verify AWS CLI via `aws sts get-caller-identity`; capture account ID, ARN, identity; create scripts/check_aws.py; print no secrets",
+        "00.8 AWS region — choose region, store in config/aws.yaml (region, project, environment); do not hard-code",
+        "00.9 AWS budget protection — small prototype budget and alerts; bill protection first; explain permission issues rather than requesting credentials",
+        "00.10 Create S3 structure — globally unique private bucket retailvision-<account>-<region> with datasets/, models/, processed/, reports/, demo/; not public; no sensitive footage; scripts/aws/bootstrap.py",
+        "00.11 AWS infrastructure as code — eventually Terraform/CDK/CloudFormation; not before the basic environment is understood",
+        "00.12 Git — git init, strong .gitignore (never commit .venv, .env, *.pt, *.onnx, raw datasets, private footage, AWS credentials, SQLite runtime DB, large generated videos, cache files); Git LFS only where appropriate; initial commit 'chore: initialize RetailVision project'"
+      ],
+      "acceptance_criteria": [
+        "project directory exists",
+        "Python environment works",
+        "Git works",
+        "GPU detected OR known GPU issue documented",
+        "AWS account authenticated",
+        "`aws sts get-caller-identity` succeeds",
+        "AWS region configured",
+        "billing protection reviewed",
+        "project state file exists",
+        "initial Git commit exists",
+        "no credentials committed",
+        "environment report exists",
+        "then mark 'Phase 00: COMPLETE' in PROJECT_STATE.md; do not proceed until this passes"
+      ],
+      "status_note": "PARTIALLY COMPLETE. Local half (00.1-00.4, 00.12) done; AWS half (00.5-00.11) DEFERRED per DECISIONS.md D-006. The AWS-related acceptance criteria are therefore superseded and must not be treated as blocking Phase 01."
+    },
+    {
+      "id": "01",
+      "name": "Architecture Foundation",
+      "objective": "Create the complete software architecture under src/retailvision/.",
+      "acceptance_criteria": [
+        "Modules exist: config.py, schemas.py, ingestion/{video_loader,synchronizer}, cv/{detector,tracker,reid,pose,demographics}, spatial/{homography,zones}, identity/{global_identity,employee}, pos/{loader,matcher}, storage/{database,repositories}, analytics/{customer,employee,store}, pipeline/{processor,orchestrator}, evaluation/{tracking_metrics,reid_metrics,analytics_metrics}, utils/",
+        "The application is not all in main.py"
+      ]
+    },
+    {
+      "id": "02",
+      "name": "Dataset Research + Acquisition",
+      "objective": "Research public datasets from primary sources; never blindly download on another AI's claim.",
+      "acceptance_criteria": [
+        "Per dataset record: name, source, URL, license, video/image, number of cameras, resolution, synchronization, identity annotations, tracking annotations, activity annotations, demographics, retail relevance, POS linkage, download method, storage size, student usability",
+        "docs/dataset.md and data/dataset_manifest.yaml created",
+        "Do not pretend separate datasets are naturally synchronized",
+        "Deliver (A) an end-to-end demo dataset — curated/licensed footage, synthetic POS, manually configured zones, controlled identity mapping — and (B) separate benchmark datasets for re-ID, tracking, activity, retail interactions, optional demographics"
+      ]
+    },
+    {
+      "id": "03",
+      "name": "Video Ingestion",
+      "objective": "Support prerecorded multi-camera videos (camera_01.mp4, camera_02.mp4).",
+      "acceptance_criteria": [
+        "VideoStream, VideoFrame, CameraConfig implemented",
+        "Each frame carries camera_id, frame_index, video_timestamp, fps, image",
+        "Never use system-clock time as video time; use t = frame_index / fps or best available timestamp",
+        "Synchronization validation tooling exists"
+      ]
+    },
+    {
+      "id": "04",
+      "name": "Person Detection",
+      "objective": "Lightweight YOLO person detector only; no segmentation unless required.",
+      "acceptance_criteria": [
+        "detector.py exposes detect(frame) -> list[Detection] with bbox, confidence, class_id",
+        "Only class 'person' required initially",
+        "Attention to inference speed, confidence threshold, NMS, frame skipping, batch behavior, GPU utilization"
+      ]
+    },
+    {
+      "id": "05",
+      "name": "Local Tracking",
+      "objective": "ByteTrack or equivalent lightweight per-camera tracker.",
+      "acceptance_criteria": [
+        "Interface update(detections, frame_index) -> list[Track]",
+        "Track carries camera_id, local_track_id, bbox, confidence, frame_index, timestamp",
+        "One video -> detections -> stable local tracks verified before any cross-camera work",
+        "outputs/tracking_preview.mp4 with boxes and local IDs"
+      ]
+    },
+    {
+      "id": "06",
+      "name": "Spatial Mapping",
+      "objective": "Implement homography from camera view to floor coordinates.",
+      "acceptance_criteria": [
+        "Configuration-driven source_points/map_points per camera_id, not hard-coded",
+        "cv2.findHomography() with robust estimation (RANSAC) where appropriate",
+        "Bottom-center of bounding box used as approximate foot position and mapped to floor coordinates",
+        "homography.py and zones.py created"
+      ]
+    },
+    {
+      "id": "07",
+      "name": "Store Floor Plan",
+      "objective": "Define an editable zoned floor plan.",
+      "acceptance_criteria": [
+        "Zones such as Entrance, Electronics, Clothing, Grocery, Accessories, Checkout, EmployeeArea",
+        "Zone polygons editable in configuration",
+        "Point-in-polygon logic",
+        "Every track becomes GlobalID, timestamp, X, Y, zone"
+      ]
+    },
+    {
+      "id": "08",
+      "name": "Cross-Camera Re-ID",
+      "objective": "Global identity across cameras, only after local tracking works.",
+      "acceptance_criteria": [
+        "Lightweight re-ID model (e.g. OSNet) only if empirical testing confirms suitability",
+        "No blind similarity threshold such as 0.5 without evaluation",
+        "Candidate scoring combining appearance similarity, time feasibility, camera transition graph, spatial feasibility and track confidence (weighted score)",
+        "Physically impossible transitions rejected",
+        "Store local_track_id, global_id, camera_id, first_seen, last_seen, reid_similarity, match_reason, match_confidence",
+        "System exposes confidence rather than pretending every global ID is perfect"
+      ],
+      "conflict_note": "D-002 records that torchreid has no Python 3.13 support; the embedding source for this phase is an explicit open question (ONNX OSNet, timm backbone, or Ultralytics embeddings)."
+    },
+    {
+      "id": "09",
+      "name": "Employee Configuration",
+      "objective": "Configurable employee registry rather than pure heuristics.",
+      "acceptance_criteria": [
+        "Do not rely solely on 'who starts behind the cashier is an employee'",
+        "YAML registry: employee_id, initialization_zone, expected_shift start/end",
+        "Initialization-zone mechanism allowed but configurable and clearly labelled a prototype assumption",
+        "Eventually support manual assignment of GlobalID -> employee"
+      ]
+    },
+    {
+      "id": "10",
+      "name": "Employee Activity",
+      "objective": "Lightweight pose estimation for employees only, producing observable activity states.",
+      "acceptance_criteria": [
+        "Pose NOT run on every person; employee track -> sampled frames -> pose -> temporal movement features -> activity state",
+        "Features may include wrist/shoulder displacement, torso movement, velocity, acceleration, pose confidence, distance to customer, distance to work zone",
+        "States: STATIONARY, MOVING, CUSTOMER_INTERACTION_INDICATOR, WORK_ZONE_ACTIVITY, UNKNOWN",
+        "No 'high wrist variance = productive' definitions",
+        "Configurable thresholds; raw features stored so thresholds can improve later"
+      ]
+    },
+    {
+      "id": "11",
+      "name": "Optional Demographics",
+      "objective": "Optional, non-dependency demographic estimation.",
+      "acceptance_criteria": [
+        "Never treat gender or age as certain truth; output estimated_age_group, estimated_gender, confidence",
+        "Age groups: child/teen, young adult, adult, older adult, unknown",
+        "Do not infer sensitive characteristics unnecessarily",
+        "Core analytics must function without demographics",
+        "If a reliable demonstration is impossible, disable the feature and document why"
+      ]
+    },
+    {
+      "id": "12",
+      "name": "Customer Journey Engine",
+      "objective": "Event-based journey representation (ENTRY -> zones -> CHECKOUT -> EXIT).",
+      "acceptance_criteria": [
+        "Generate journey_id, global_id, start_time, end_time, visited_zones, zone_dwell_times, checkout, purchase",
+        "Calculate visit_duration, unique_zones, repeat_zone_visits, maximum_zone_dwell, total_zone_dwell"
+      ]
+    },
+    {
+      "id": "13",
+      "name": "POS System",
+      "objective": "Simulated POS — there is no real POS API.",
+      "acceptance_criteria": [
+        "data/pos/transactions.csv with transaction_id, timestamp, register_id, total_amount, items, category",
+        "Generator produces realistic synthetic transactions",
+        "Do not use UCI Online Retail as if it were synchronized physical-store POS data; external data is a source of purchase distributions only"
+      ]
+    },
+    {
+      "id": "14",
+      "name": "CCTV -> POS Association",
+      "objective": "Robust probabilistic matching of transactions to global IDs.",
+      "acceptance_criteria": [
+        "No exact timestamp equality",
+        "Logic: transaction -> people near checkout -> time window -> checkout dwell -> queue/order context -> camera -> candidate score -> association confidence",
+        "Score combines temporal, checkout dwell, queue ordering and spatial proximity",
+        "Store transaction_id, global_id, match_score, match_confidence, match_method",
+        "States MATCHED, AMBIGUOUS, UNMATCHED; do NOT force every transaction onto a person"
+      ]
+    },
+    {
+      "id": "15",
+      "name": "Database",
+      "objective": "SQLite with a proper event-oriented schema.",
+      "acceptance_criteria": [
+        "Tables: cameras, zones, tracks, global_identities, zone_events, employees, employee_activity, customers, journeys, transactions, transaction_items, transaction_matches, processing_runs",
+        "Do not store every frame forever; prefer event/interval data (e.g. zone_event: global_id, zone_id, entered_at, exited_at, duration_seconds)"
+      ]
+    },
+    {
+      "id": "16",
+      "name": "Analytics Engine",
+      "objective": "Metric calculation independent of the video pipeline.",
+      "acceptance_criteria": [
+        "Metrics: footfall, unique visitors, average and median visit duration, zone dwell, maximum dwell, zone visits, zone abandonment, checkout conversion, purchase conversion, average basket, revenue, peak traffic hour",
+        "Customer funnel ENTRY -> ZONE VISIT -> CHECKOUT -> PURCHASE",
+        "Zone conversion compares people entering a zone vs people purchasing the relevant category",
+        "Careful terminology: 'high dwell and low observed purchase association', never causal claims"
+      ]
+    },
+    {
+      "id": "17",
+      "name": "Employee Analytics",
+      "objective": "Observed-activity metrics and staffing pressure indicators.",
+      "acceptance_criteria": [
+        "Calculate observed_active_time, observed_stationary_time, customer_interaction_indicator_time, work_zone_activity_time, zone_coverage, customer_contacts_estimate",
+        "Employee-to-customer ratio customers_present / employees_present, by time interval",
+        "Never claim '3 employees are objectively required'; say 'Observed customer load suggests higher staffing pressure during this interval'"
+      ]
+    },
+    {
+      "id": "18",
+      "name": "Dashboard",
+      "objective": "Streamlit dashboard that feels like a real analytics product.",
+      "acceptance_criteria": [
+        "Pages: Overview, Customer Analytics, Store Heatmap, Customer Journeys, Zones, POS/Sales, Employees, Camera Monitor, System/Processing",
+        "Overview KPIs: Total Footfall, Unique Visitors, Avg Visit Duration, Conversion, Revenue, Avg Basket, Top Zone, Peak Hour",
+        "Customer page: traffic over time, dwell distribution, journey paths, zone visits, conversion funnel",
+        "Zones page: floor map, heatmap, zone dwell, zone visits, zone conversion, high-dwell/low-purchase zones",
+        "Employees page: employee table, observed activity, stationary periods, zone coverage, customer interaction indicators, hourly workload",
+        "Camera Monitor: per-camera view with bounding boxes, local IDs, global IDs, zones",
+        "Clean dark professional UI; information over animation"
+      ]
+    },
+    {
+      "id": "19",
+      "name": "Visual Floor Plan",
+      "objective": "Map visualization of the store.",
+      "acceptance_criteria": [
+        "Floor map with zones (Entrance, Electronics, Clothing, Accessories, Grocery, Checkout, Employee Area)",
+        "Overlay customer density, trajectories, zones, employees",
+        "Playback or time filtering if practical"
+      ]
+    },
+    {
+      "id": "20",
+      "name": "Processing UI",
+      "objective": "Configuration interface to select inputs and run analysis.",
+      "acceptance_criteria": [
+        "Select Camera 1 video, Camera 2 video, floor plan, zone configuration, employee configuration, POS CSV",
+        "A 'Run Analysis' action",
+        "Show video processing progress, camera status, frames processed, people detected, tracks generated, global identities, transactions matched, warnings"
+      ]
+    },
+    {
+      "id": "21",
+      "name": "Evaluation",
+      "objective": "Measurable evaluation where ground truth exists.",
+      "acceptance_criteria": [
+        "docs/evaluation.md created",
+        "Detection: precision, recall, mAP where appropriate",
+        "Tracking: IDF1, ID switches, MOTA where appropriate",
+        "ReID: Rank-1, mAP",
+        "Zone mapping: positional error",
+        "POS linkage: precision, recall, unmatched rate, ambiguous match rate",
+        "Activity: heuristic labels compared against manually annotated intervals on a small sample",
+        "Never fake accuracy numbers; 'NOT EVALUATED' is better than invented metrics"
+      ]
+    },
+    {
+      "id": "22",
+      "name": "RTX 3050 Optimization",
+      "objective": "Measure and optimize actual performance on the user's machine.",
+      "acceptance_criteria": [
+        "Track FPS, GPU utilization, VRAM, RAM, CPU, processing time per video minute",
+        "Optimize in order: resolution, frame sampling, detection frequency, model size, batch processing, pose frequency, ReID frequency, caching embeddings, multiprocessing only where useful",
+        "Do not optimize from internet FPS claims; benchmark the actual machine",
+        "scripts/benchmark.py outputs Detector FPS, Tracker FPS, ReID FPS, Pose FPS, End-to-end FPS, VRAM"
+      ],
+      "conflict_note": "D-004 binds this phase to a 4 GiB VRAM budget and forbids quoting published numbers."
+    },
+    {
+      "id": "23",
+      "name": "Failure Handling",
+      "objective": "Every pipeline stage handles failure gracefully.",
+      "acceptance_criteria": [
+        "Handle video missing, video corrupt, different FPS, different resolution, GPU unavailable, model missing, ReID mismatch, invalid homography points, invalid polygon, malformed POS, database locked, AWS unavailable",
+        "Useful error messages; one bad transaction must not crash the processing job"
+      ]
+    },
+    {
+      "id": "24",
+      "name": "Logging",
+      "objective": "Structured logging under logs/.",
+      "acceptance_criteria": [
+        "Log run_id, timestamp, camera, stage, message, duration, warnings, errors",
+        "Levels INFO, WARNING, ERROR, DEBUG",
+        "Do not spam console with every frame"
+      ]
+    },
+    {
+      "id": "25",
+      "name": "Configuration",
+      "objective": "Nothing important hard-coded.",
+      "acceptance_criteria": [
+        "config/app.yaml, cameras.yaml, zones.yaml, employees.yaml, pos.yaml, models.yaml exist",
+        "Example keys: detection.model/confidence/imgsz, tracking.tracker, reid.enabled/similarity_threshold, pos.time_window_seconds",
+        "Thresholds easy to tune"
+      ]
+    },
+    {
+      "id": "26",
+      "name": "Test Suite",
+      "objective": "Unit, integration and one end-to-end test.",
+      "acceptance_criteria": [
+        "Unit tests for homography, zone detection, time windows, POS association, database writes, journey construction, analytics, configuration loading",
+        "Integration test video -> detections -> tracks -> zones -> database",
+        "One end-to-end demo test using small sample videos",
+        "Do not run huge datasets for every unit test"
+      ]
+    },
+    {
+      "id": "27",
+      "name": "Demo Mode",
+      "objective": "A single reproducible command `python -m retailvision demo`.",
+      "acceptance_criteria": [
+        "Loads demo configuration and videos; runs detection, tracking, global ID association, position mapping, journey generation; loads synthetic POS; performs POS association; generates analytics; populates SQLite; launches/updates the dashboard",
+        "The demo must be reproducible"
+      ]
+    },
+    {
+      "id": "28",
+      "name": "AWS Integration",
+      "objective": "Optional cloud export, only after local processing works.",
+      "acceptance_criteria": [
+        "Architecture: local RTX 3050 (CV, tracking, ReID, analytics) -> SQLite -> optional export -> S3 -> optional cloud dashboard/API",
+        "AWS must NOT become a dependency for basic local inference",
+        "If deployed, use the simplest architecture (S3, API Gateway, Lambda, DynamoDB/RDS, CloudFront); no services added just for the diagram"
+      ],
+      "conflict_note": "D-006 defers the optional cloud dashboard portion of this phase."
+    },
+    {
+      "id": "29",
+      "name": "Documentation",
+      "objective": "Complete README and docs set.",
+      "acceptance_criteria": [
+        "README explains what RetailVision is, architecture, features, dataset sources, dataset licenses, installation, GPU requirements, configuration, running the demo, dashboard, evaluation, limitations, privacy, AWS architecture, future work",
+        "docs/ contains architecture.md, dataset.md, aws.md, privacy.md, evaluation.md, troubleshooting.md"
+      ]
+    },
+    {
+      "id": "30",
+      "name": "Privacy and Ethical Limitations",
+      "objective": "Document the prototype's limits honestly.",
+      "acceptance_criteria": [
+        "Document that this is a research/student prototype; identities are synthetic/local IDs; no face recognition required for the core pipeline; demographic estimates optional and uncertain; movement is not productivity; dataset licenses respected; real deployment needs privacy/legal review; CCTV analytics carries serious privacy risk; data retention minimized; access control required for real deployments",
+        "Do not market the prototype as an objective employee surveillance system"
+      ]
+    },
+    {
+      "id": "31",
+      "name": "Final Demonstration",
+      "objective": "A coherent end-to-end demo story.",
+      "acceptance_criteria": [
+        "Customer story: Camera 1 sees Visitor 17 -> Global ID created -> Electronics dwell 3:42 -> Accessories -> Camera 2 re-IDs same person as Global ID 17 -> Checkout -> POS transaction -> transaction linked to Global ID 17 -> dashboard updates -> analytics (Electronics 3:42, Accessories 1:31, Headphones Rs.1,899)",
+        "Employee story: EMP001 -> assigned Global ID -> observed activity -> customer interaction indicator -> time in work zone -> stationary periods -> dashboard",
+        "Store insight: Electronics high dwell, low observed conversion -> flag for manager review"
+      ]
+    }
+  ],
+  "development_philosophy": [
+    "Rule 1: Working software before sophistication.",
+    "Rule 2: Build one component -> test -> integrate -> move on. Not five at once.",
+    "Rule 3: Never invent dataset facts; research first.",
+    "Rule 4: Never invent evaluation metrics; measure them.",
+    "Rule 5: Never assume a model works on RTX 3050; benchmark it.",
+    "Rule 6: Never hide uncertainty; expose confidence, unknown, ambiguous, unmatched.",
+    "Rule 7: Do not overuse AI; classical algorithms are acceptable.",
+    "Rule 8: The architecture must remain understandable to a student.",
+    "Rule 9: Every major feature must have a demo path.",
+    "Rule 10: Do not advance because code exists; advance when acceptance criteria pass."
+  ],
+  "process_requirements": [
+    "At the start of every phase print PHASE XX, OBJECTIVE, PREREQUISITES, ACTIONS, ACCEPTANCE CRITERIA.",
+    "At the end print PHASE XX RESULT, STATUS, WHAT WAS BUILT, TESTS RUN, TEST RESULTS, KNOWN ISSUES, FILES CREATED/CHANGED, NEXT PHASE.",
+    "Update PROJECT_STATE.md and CHANGELOG.md after meaningful work.",
+    "On error: reproduce, inspect, identify root cause, fix, rerun test, document. No random repeated changes."
+  ],
+  "cross_refs": [
+    "PROJECT_STATE.md",
+    "DECISIONS.md",
+    "CHANGELOG.md",
+    "docs/architecture.md",
+    "docs/dataset.md",
+    "docs/aws.md",
+    "docs/privacy.md",
+    "docs/evaluation.md",
+    "docs/troubleshooting.md",
+    "data/dataset_manifest.yaml",
+    "config/aws.yaml",
+    "config/models.yaml",
+    "scripts/check_gpu.py",
+    "scripts/check_aws.py",
+    "scripts/benchmark.py",
+    "scripts/aws/bootstrap.py",
+    "outputs/tracking_preview.mp4",
+    "data/pos/transactions.csv"
+  ],
+  "notes": "Manifest-authoritative PRD, precedence 1. Phases 00-31 (32 phases) extracted in full; this list is the roadmap backbone. Two intentional ADR overrides apply: D-004 replaces the brief's generic 'RTX 3050' assumption with a 4 GiB RTX 3050 Laptop budget, and D-006 defers Phase 00 sections 00.5-00.11 plus the AWS acceptance criteria. Neither is an error in this document; the ADRs simply win."
+}

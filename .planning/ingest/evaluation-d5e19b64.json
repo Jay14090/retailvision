@@ -1,0 +1,34 @@
+{
+  "source_path": "docs/evaluation.md",
+  "type": "DOC",
+  "confidence": "high",
+  "manifest_override": true,
+  "precedence": 3,
+  "title": "Evaluation",
+  "summary": "Evaluation status table (all components NOT EVALUATED pending Phase 21) plus the planned measurement method for detection, tracking, re-ID, zone mapping, POS association and employee activity.",
+  "scope": [
+    "person detection metrics",
+    "local tracking metrics",
+    "cross-camera re-ID metrics",
+    "zone mapping error",
+    "POS association metrics",
+    "employee activity agreement",
+    "reporting honesty rules"
+  ],
+  "locked": false,
+  "key_assertions": [
+    "Governing rule: metrics are measured, never asserted. Where no ground truth exists the document says NOT EVALUATED; an honest gap beats an invented number.",
+    "Current status — every row NOT EVALUATED, to be populated during Phase 21: person detection (precision/recall/mAP, no GT yet); local tracking (IDF1, ID switches, MOTA, no GT yet); cross-camera re-ID (Rank-1, mAP, no GT yet); zone mapping (positional error in metres, no GT yet); POS association (precision/recall/unmatched/ambiguous rate, synthetic GT known by construction); employee activity (agreement vs manual interval labels, no GT yet).",
+    "Detection evaluated on annotated frames from a benchmark dataset, not on the demo footage.",
+    "Tracking: IDF1 and ID-switch counts on a sequence with public tracking annotations; MOTA reported alongside with the caveat that it under-weights identity errors.",
+    "Cross-camera re-ID: Rank-1 and mAP on a standard person re-ID benchmark, measuring the embedding separately from the association logic that consumes it.",
+    "Zone mapping: homography error by mapping known floor points and reporting predicted-vs-true distance in metres, with the distribution, not just a mean.",
+    "POS association: synthetic demo POS means the correct pairing is known by construction, giving genuine precision/recall for the scorer — while being clear that synthetic data is an easier problem than reality.",
+    "Employee activity: heuristic states compared against a small set of manually annotated intervals, reported as agreement on a named sample size (e.g. 'agreement on 41/50 intervals'), never as a headline accuracy figure.",
+    "Will NOT be reported: accuracy figures copied from papers or other systems; metrics on tuning data presented as held-out results; any employee metric framed as productivity."
+  ],
+  "cross_refs": [
+    "docs/privacy.md"
+  ],
+  "notes": "Manifest-authoritative DOC, precedence 3. Concretises Phase 21 of docs/MASTER_BRIEF.md and inherits the no-productivity-framing rule from docs/privacy.md. Confirms no measured performance numbers exist yet."
+}
