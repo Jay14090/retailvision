@@ -37,8 +37,13 @@ PROBES: dict[str, list[str]] = {
 def _probe(cmd: list[str]) -> str | None:
     """First line of a version command, or None when the tool is absent."""
     exe = cmd[0]
-    if exe != sys.executable and shutil.which(exe) is None:
-        return None
+    if exe != sys.executable:
+        # Resolve through PATH ourselves: on Windows, npm/aws are .cmd shims that
+        # subprocess cannot launch from a bare name.
+        resolved = shutil.which(exe)
+        if resolved is None:
+            return None
+        cmd = [resolved, *cmd[1:]]
     try:
         out = subprocess.run(
             cmd, capture_output=True, text=True, timeout=30, check=False

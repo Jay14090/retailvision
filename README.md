@@ -49,6 +49,10 @@ python -m venv .venv
 # source .venv/bin/activate       # Linux/macOS
 
 # PyTorch MUST come from the CUDA index — the PyPI Windows wheel is CPU-only.
+# Install its PyPI-only dependencies FIRST: --index-url *replaces* PyPI, and the
+# PyTorch index does not host pillow, so a bare --index-url install fails with
+#   "No matching distribution found for pillow"
+pip install "pillow>=11,<12" "numpy>=2.1,<3"
 pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu126
 
 pip install -r requirements.txt

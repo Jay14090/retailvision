@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-09-05T17:20:43.219557+00:00",
+  "project_root": "D:\\study stuff\\retailvision",
+  "os": {
+    "system": "Windows",
+    "release": "11",
+    "version": "10.0.26200",
+    "machine": "AMD64",
+    "platform": "Windows-11-10.0.26200-SP0"
+  },
+  "cpu": {
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cores": 16
+  },
+  "memory_gib": null,
+  "disk": {
+    "C:\\": {
+      "total_gib": 477.0,
+      "free_gib": 18.3
+    },
+    "D:\\": {
+      "total_gib": 476.0,
+      "free_gib": 75.4
+    }
+  },
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "vram_mib": 4096,
+    "vram_gib": 4.0,
+    "driver_version": "592.82",
+    "compute_capability": "8.6"
+  },
+  "python": {
+    "version": "3.13.7",
+    "implementation": "CPython",
+    "executable": "D:\\study stuff\\retailvision\\.venv\\Scripts\\python.exe"
+  },
+  "tools": {
+    "python": "Python 3.13.7",
+    "pip": "pip 26.2.1 from D:\\study stuff\\retailvision\\.venv\\Lib\\site-packages\\pip (python 3.13)",
+    "git": "git version 2.50.1.windows.1",
+    "git_lfs": "git-lfs/3.7.0 (GitHub; windows amd64; go 1.24.4; git 92dddf56)",
+    "node": "v24.16.0",
+    "npm": null,
+    "docker": "Docker version 29.2.0, build 0b9d198",
+    "aws_cli": null,
+    "ffmpeg": "ffmpeg version 9.0.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+    "nvidia_smi": "NVIDIA-SMI version  : 592.82",
+    "nvcc": null
+  }
+}
