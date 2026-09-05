@@ -19,10 +19,22 @@ SEARCH_DIRS = ("src", "dashboard", "scripts", "docs", "config")
 SEARCH_SUFFIXES = {".py", ".md", ".yaml", ".yml"}
 
 # Files that must be allowed to *quote* the forbidden phrasing in order to ban it.
+# MASTER_BRIEF.md is the verbatim project brief: it sets this very rule, and does
+# so by contrasting 'Employee worked 87% of the day.' with the wording we use
+# instead. Rewriting the brief to satisfy the guard would falsify the source
+# document, so it is exempted as source material rather than edited.
 EXEMPT = {
     Path("docs/privacy.md"),
+    Path("docs/MASTER_BRIEF.md"),
     Path("tests/test_language_guard.py"),
 }
+
+# Line-level escape hatch. Some sentences must name the banned concept precisely
+# in order to prohibit it ("no metric may be framed as productivity"). Exempting
+# the whole file for one such line would blind the guard to everything else in
+# it, so the opt-out is per line and has to be written out in the open, where a
+# reviewer sees it in the diff.
+ALLOW_MARKER = "lang-guard: allow"
 
 # Phrases that assert productivity/effort from video. Word-boundary matched so
 # innocuous substrings do not trip the guard.
@@ -64,6 +76,8 @@ def test_forbidden_productivity_language(pattern: str, reason: str) -> None:
         except UnicodeDecodeError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
+            if ALLOW_MARKER in line:
+                continue
             if regex.search(line):
                 hits.append(f"{rel}:{lineno}: {line.strip()}")
 

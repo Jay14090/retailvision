@@ -48,4 +48,4 @@ never as a headline accuracy figure.
 
 - Accuracy figures copied from papers or from other systems.
 - Metrics on data the thresholds were tuned on, presented as held-out results.
-- Any employee metric framed as productivity (see `docs/privacy.md`).
+- Any employee metric framed as productivity (see `docs/privacy.md`).  <!-- lang-guard: allow -->

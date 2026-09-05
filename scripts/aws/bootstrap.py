@@ -118,7 +118,7 @@ def report_budget(cfg: dict) -> None:
     """Budgets are reported, never auto-created — they are account-wide."""
     budget = cfg.get("budget") or {}
     limit = budget.get("monthly_limit_usd")
-    print(f"\nBudget protection (manual step, see docs/aws.md)")
+    print("\nBudget protection (manual step, see docs/aws.md)")
     print(f"  target monthly limit : USD {limit}")
     print(f"  alert thresholds     : {budget.get('alert_thresholds_percent')}%")
     print("  Create this in Billing > Budgets. Note that budget alerts are")

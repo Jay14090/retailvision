@@ -1,0 +1,38 @@
+# Manifest for /gsd-ingest-docs.
+#
+# Deliberately explicit rather than relying on directory conventions:
+#   - DECISIONS.md holds the ADRs but sits at the repo root, so no `docs/adr/`
+#     pattern would find it.
+#   - docs/architecture.md and docs/dataset.md are empty stubs (heading only) —
+#     ingesting them adds a classifier pass and yields nothing.
+#   - README.md / CHANGELOG.md / docs/troubleshooting.md are derived from the
+#     others; they would only re-state content and invent phantom conflicts.
+#
+# Precedence: lower number wins. This encodes the intended authority order —
+# the ADRs were written *after* the brief, with the real machine in hand, so
+# where they contradict it (4 GiB VRAM, AWS deferral) the ADR is correct.
+
+docs:
+  - path: DECISIONS.md
+    type: ADR
+    precedence: 0
+
+  - path: docs/MASTER_BRIEF.md
+    type: PRD
+    precedence: 1
+
+  - path: docs/privacy.md
+    type: DOC
+    precedence: 2
+
+  - path: docs/evaluation.md
+    type: DOC
+    precedence: 3
+
+  - path: docs/aws.md
+    type: DOC
+    precedence: 4
+
+  - path: PROJECT_STATE.md
+    type: DOC
+    precedence: 5

@@ -62,7 +62,7 @@ class TestSecrets:
         ).splitlines()
         offenders = [
             f for f in tracked
-            if f == ".env" or f.startswith(".env.") and f != ".env.example"
+            if f == ".env" or (f.startswith(".env.") and f != ".env.example")
         ]
         assert not offenders, f"credential files are tracked: {offenders}"
 
