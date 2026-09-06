@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 13 of 31 complete — a synthetic till feed with known answers.** Working today:
+**Phase 14 of 31 complete — purchases matched to people, or honestly not.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -47,8 +47,10 @@ assessed and **ship disabled**: the implied face height in this footage is about
 ([`docs/benchmarks/demographics-assessment.md`](docs/benchmarks/demographics-assessment.md)).
 Journeys read as one line per person — where they went, how long they stayed,
 and what is unreliable about that — and a seeded synthetic POS feed now supplies
-the one ground truth this project has: the true transaction-to-person pairing,
-known by construction. Next is Phase 14, matching them.
+the one ground truth this project has — and Phase 14 matches transactions to
+people against it, with MATCHED, AMBIGUOUS and UNMATCHED all treated as real
+answers ([`docs/benchmarks/pos-matching.md`](docs/benchmarks/pos-matching.md)).
+Next is Phase 15, the event database.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -243,6 +245,7 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - [`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md) — three embedding backends, measured
 - [`docs/benchmarks/reid-fixture.md`](docs/benchmarks/reid-fixture.md) — cross-camera plumbing check
 - [`docs/benchmarks/demographics-assessment.md`](docs/benchmarks/demographics-assessment.md) — why that feature is off
+- [`docs/benchmarks/pos-matching.md`](docs/benchmarks/pos-matching.md) — the one measurement with real answers behind it
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

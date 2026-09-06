@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 13
+  completed_phases: 14
   total_plans: 0
   completed_plans: 0
-  percent: 41
+  percent: 44
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 14 — POS Association (the one scorable phase)
+**Current focus:** Phase 15 — Database (intervals, not frames)
 
 ## Current Position
 
-Phase: 14 of 32 (POS Association) — **NEXT**
-Phases 00, 01, 03-13 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 15 of 32 (Database) — **NEXT**
+Phases 00, 01, 03-14 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-13 COMPLETE; 02 researched — 556 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 13 built: seeded synthetic POS with ground truth by construction; fixture routes now run through the checkout
+Status: Phases 00 (local half), 01, 03-14 COMPLETE; 02 researched — 579 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
 
-Progress: [████░░░░░░] 41%
+Progress: [████░░░░░░] 44%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -165,11 +165,18 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 13 complete — POS simulator, loader, generator script, fixture routes through
-the checkout. 556 tests, ruff clean.
+Stopped at: Phase 14 complete — matcher, config with a weight-ordering guard, scorer, and the
+project's only ground-truth-backed measurement. 579 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 14 — POS association. Probabilistic matching of transactions to people
+**Next action:** Phase 15 — the database. SQLite, event-oriented, storing INTERVALS not
+frames. Everything upstream already produces intervals (`ZoneEvent`, journeys, activity
+observations, transaction matches), so the schema follows the data. Keep the uncertainty
+columns: `reid_similarity`, `match_reason`, `match_confidence`, `match_score`, `match_method`,
+and the near-boundary shares — a database that stored only the verdicts would discard exactly
+what makes this project's output honest.
+
+Superseded — Phase 14 was: POS association. Probabilistic matching of transactions to people
 with THREE real outcomes: MATCHED, AMBIGUOUS, UNMATCHED. A transaction is never forced onto a
 person. Store `match_score`, `match_confidence`, `match_method` and the runner-up candidates, so
 an AMBIGUOUS verdict can be explained rather than asserted (the schema already carries these).

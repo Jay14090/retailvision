@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 13 — POS Simulation** · COMPLETE (the only ground truth this project has)
+**Phase 14 — POS Association** · COMPLETE (and scored against real answers)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 14 — POS Association** · NEXT
+**Phase 15 — Database** · NEXT
 
 ## Completed Phases
 
@@ -34,13 +34,19 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 14 — POS Association | **COMPLETE** | MATCHED / AMBIGUOUS / UNMATCHED, never forced. Scored against Phase 13's ground truth: 2/2 correct, and the scorer refuses to report a rate below 20 transactions. 579 tests. |
 | 13 — POS Simulation | **COMPLETE** | Seeded, reproducible transactions attached to real observed checkouts, with the true pairing emitted as a first-class output. Deliberately non-trivial to match. 556 tests. |
 | 12 — Customer Journeys | **COMPLETE** | Event-based journeys with derived dwell metrics, flicker-split visits merged, and inherited uncertainty (D-013/14/15) carried into each record rather than averaged away. 531 tests. |
 | 11 — Demographics | **COMPLETE (disabled)** | Assessed and turned off: implied face height is 26 px against the ~224 px a classifier needs, and there is nothing to validate against. Seam, schema and config ship; `none` answers UNKNOWN with the reason (D-017). 506 tests. |
 
 ## Current Objective
 
-Phase 14 — POS association, and it is the phase whose output Phase 21 will
+Phase 15 — the database. A SQLite event-oriented schema storing **intervals, not
+frames**: the brief is explicit that event data beats millions of frame rows, and
+every stage from Phase 07 onward already produces intervals, so the schema should
+follow the data rather than the other way round.
+
+Superseded objective, kept for context — Phase 14 was: POS association, and it is the phase whose output Phase 21 will
 actually score. Transactions are matched to people probabilistically, with three
 outcomes that are all real answers: MATCHED, AMBIGUOUS and UNMATCHED. The brief
 is explicit that a transaction must never be forced onto a person, and Phase 13

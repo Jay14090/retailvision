@@ -4,6 +4,41 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 14 — POS Association (COMPLETE)
+
+**Added**
+- `pos/matcher.py` — probabilistic matching with three outcomes that are all real
+  answers: MATCHED, AMBIGUOUS, UNMATCHED. The brief forbids forcing a
+  transaction onto a person, and where the two errors conflict this configuration
+  prefers declining.
+- Every candidate's score is kept, so an AMBIGUOUS verdict is explained rather
+  than asserted, and an UNMATCHED one names the nearest rejected candidate —
+  "nobody was there" and "nearly, but too slow" are different findings.
+- `config/pos.yaml` with a validator that refuses to let the category weight
+  reach the timing weight. A shopper who lingered in Grocery is slightly more
+  likely to have bought groceries; they are not therefore the person who paid,
+  and letting dwell outrank timing would attribute purchases by browsing habit.
+- `scripts/score_pos_matching.py` + `docs/benchmarks/pos-matching.md` — the one
+  measurement in this project that is **not** NOT EVALUATED, because Phase 13's
+  ground truth is known by construction (D-008).
+- `tests/test_pos_matching.py` (23).
+
+**Measured, not quoted**
+- 2 of 2 transactions matched to the right person on the current fixture.
+- **No rate is reported**, and that is enforced in code: below 20 transactions
+  the scorer prints counts only. "100% accurate (n=2)" is arithmetic pretending
+  to be evidence.
+- Outcomes are counted in four classes because they are not equally bad. `wrong`
+  and `invented` both attribute a purchase to somebody — a false claim about a
+  person — while `missed` merely declines to make one. The script exits non-zero
+  on the former and not the latter.
+
+**Not done, deliberately**
+- The matcher is configured from Phase 13's *stated* delay window, not tuned
+  against its answers. Adjusting the weights until the score improved would turn
+  a measurement into a decoration, and the ADR-free discipline here is the whole
+  reason this number is worth anything.
+
 ### Phase 13 — POS Simulation (COMPLETE)
 
 The only ground truth this project has. Everything else is NOT EVALUATED for

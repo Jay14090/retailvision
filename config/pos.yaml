@@ -1,0 +1,38 @@
+# POS matching. Phase 14.
+#
+# These settings decide when a purchase is attributed to a person. Getting them
+# wrong in one direction invents purchases somebody did not make; in the other
+# it reports UNMATCHED for everything and looks broken. The brief's rule is that
+# a transaction is never FORCED onto a person, so where the two errors conflict,
+# this configuration prefers the second.
+#
+# The delay window is not tuned against Phase 13's ground truth. It is set from
+# the generator's stated behaviour — transactions land 3-25 s after somebody
+# reaches the till — with a little slack either side. Tuning it until the score
+# improved would turn a measurement into a decoration.
+
+matching:
+  # A transaction cannot belong to somebody who reached the till after it rang,
+  # nor to somebody who arrived a fraction of a second before: nobody pays that
+  # fast. Slightly below the generator's 3.0 s so the boundary is not exact.
+  min_delay_seconds: 1.0
+
+  # Beyond this, too much has happened. Slightly above the generator's 25 s.
+  max_delay_seconds: 35.0
+
+  # Below this score a transaction is UNMATCHED rather than attributed weakly.
+  match_threshold: 0.45
+
+  # If the best and second-best candidates fall within this, the till was busy
+  # and the evidence does not separate them. AMBIGUOUS is the answer; choosing
+  # would attribute a purchase to somebody who may not have made it.
+  ambiguity_margin: 0.08
+
+  # Timing carries the weight because it is the only strong signal. Presence
+  # (still at the till when it rang) is a real check. Category is a weak hint
+  # and is weighted as one: people buy things they walked straight past, and a
+  # heavier weight would let a shopper's dwell decide who paid.
+  weights:
+    time: 0.65
+    presence: 0.25
+    category: 0.10

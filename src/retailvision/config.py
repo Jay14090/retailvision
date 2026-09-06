@@ -40,6 +40,7 @@ __all__ = [
     "DemographicsConfig",
     "DetectorConfig",
     "ModelsConfig",
+    "POSMatchConfig",
     "PathsConfig",
     "ProjectConfig",
     "ReIDConfig",
@@ -50,6 +51,7 @@ __all__ = [
     "load_aws_config",
     "load_cameras",
     "load_models_config",
+    "load_pos_config",
     "load_yaml",
     "project_root",
 ]
@@ -496,6 +498,65 @@ class ModelsConfig(_Strict):
     reid: ReIDConfig = Field(default_factory=ReIDConfig)
     activity: ActivityConfig = Field(default_factory=ActivityConfig)
     demographics: DemographicsConfig = Field(default_factory=DemographicsConfig)
+
+
+class POSWeights(_Strict):
+    time: float = Field(default=0.65, ge=0.0)
+    presence: float = Field(default=0.25, ge=0.0)
+    category: float = Field(default=0.10, ge=0.0)
+
+    @property
+    def total(self) -> float:
+        return self.time + self.presence + self.category
+
+    @model_validator(mode="after")
+    def _timing_leads(self) -> POSWeights:
+        """Timing must outweigh category, or dwell decides who paid.
+
+        A shopper who lingered in Grocery is slightly more likely to have bought
+        groceries; they are not therefore the person who paid. Letting the weak
+        hint outrank the strong signal would attribute purchases by browsing
+        habit, which is exactly the sort of plausible-looking wrong answer this
+        project is built to avoid.
+        """
+        if self.total <= 0:
+            raise ValueError("all POS matching weights are zero")
+        if self.category >= self.time:
+            raise ValueError(
+                f"category weight ({self.category}) is not below the time weight "
+                f"({self.time}); dwell would decide who paid rather than timing"
+            )
+        return self
+
+
+class POSMatchConfig(_Strict):
+    """When a transaction may be attributed to a person. Phase 14."""
+
+    min_delay_seconds: float = 1.0
+    max_delay_seconds: float = 35.0
+    match_threshold: float = Field(default=0.45, ge=0.0, le=1.0)
+    ambiguity_margin: float = Field(default=0.08, ge=0.0, le=1.0)
+    weights: POSWeights = Field(default_factory=POSWeights)
+
+    @model_validator(mode="after")
+    def _window_is_ordered(self) -> POSMatchConfig:
+        if self.max_delay_seconds <= self.min_delay_seconds:
+            raise ValueError(
+                f"max_delay_seconds ({self.max_delay_seconds}) must exceed "
+                f"min_delay_seconds ({self.min_delay_seconds}), or no transaction "
+                "can ever be feasible and everything reports UNMATCHED"
+            )
+        return self
+
+
+@lru_cache(maxsize=1)
+def load_pos_config() -> POSMatchConfig:
+    """Load `config/pos.yaml`. Defaults apply if the file is absent."""
+    try:
+        data = load_yaml("pos")
+    except ConfigError:
+        return POSMatchConfig()
+    return _validate(POSMatchConfig, data.get("matching", {}), "config/pos.yaml")
 
 
 @lru_cache(maxsize=1)
