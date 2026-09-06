@@ -21,7 +21,14 @@ import numpy as np
 if TYPE_CHECKING:
     from retailvision.schemas import Detection, Track
 
-__all__ = ["draw_detections", "draw_footer", "draw_tracks", "track_colour"]
+__all__ = [
+    "draw_detections",
+    "draw_floor_plan",
+    "draw_footer",
+    "draw_tracks",
+    "side_by_side",
+    "track_colour",
+]
 
 # BGR. Green for a confident box, amber as confidence drops — a viewer should be
 # able to see the model's uncertainty without reading the number.
@@ -183,3 +190,89 @@ def draw_tracks(
                 cv2.polylines(canvas, [points], False, colour, 2, cv2.LINE_AA)
 
     return canvas
+
+
+# --------------------------------------------------------------------------- #
+# Floor plan. Phase 06.
+# --------------------------------------------------------------------------- #
+
+
+def draw_floor_plan(
+    floor_size_m: tuple[float, float],
+    positions: dict[int, tuple[float, float]],
+    *,
+    pixels_per_metre: int = 60,
+    trails: dict[int, list[tuple[float, float]]] | None = None,
+    shelves: list[tuple[float, float, float, float, str]] | None = None,
+) -> np.ndarray:
+    """Render a top-down view of the store with people on it.
+
+    This is the picture that makes a homography checkable by eye. A wrong point
+    order, a transposed axis or a camera calibrated against the wrong corner all
+    produce floor positions that look perfectly reasonable as numbers and
+    obviously wrong as a plan — people walking through shelving, or clustered
+    into a single spot at the edge of the map.
+
+    `positions` maps track id to `(X, Y)` in metres. Anything outside the floor
+    plan is drawn clamped to the border in a muted colour rather than dropped,
+    because "this person is off the map" is information.
+    """
+    width_m, depth_m = floor_size_m
+    width = round(width_m * pixels_per_metre)
+    height = round(depth_m * pixels_per_metre)
+    canvas = np.full((height, width, 3), 32, dtype=np.uint8)
+
+    for metre in range(int(width_m) + 1):
+        x = round(metre * pixels_per_metre)
+        cv2.line(canvas, (x, 0), (x, height), (58, 58, 62), 1)
+    for metre in range(int(depth_m) + 1):
+        y = round(metre * pixels_per_metre)
+        cv2.line(canvas, (0, y), (width, y), (58, 58, 62), 1)
+
+    for x_m, y_m, w_m, d_m, label in shelves or []:
+        top_left = (round(x_m * pixels_per_metre), round(y_m * pixels_per_metre))
+        bottom_right = (
+            round((x_m + w_m) * pixels_per_metre),
+            round((y_m + d_m) * pixels_per_metre),
+        )
+        cv2.rectangle(canvas, top_left, bottom_right, (72, 68, 64), -1)
+        cv2.putText(
+            canvas, label, (top_left[0] + 4, top_left[1] + 18),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (150, 150, 150), 1, cv2.LINE_AA,
+        )
+
+    def to_pixel(point: tuple[float, float]) -> tuple[int, int, bool]:
+        px = round(point[0] * pixels_per_metre)
+        py = round(point[1] * pixels_per_metre)
+        inside = 0 <= px < width and 0 <= py < height
+        return (min(max(px, 0), width - 1), min(max(py, 0), height - 1), inside)
+
+    for track_id, path in (trails or {}).items():
+        if len(path) < 2:
+            continue
+        points = np.array([to_pixel(p)[:2] for p in path], np.int32)
+        cv2.polylines(canvas, [points], False, track_colour(track_id), 1, cv2.LINE_AA)
+
+    for track_id, position in positions.items():
+        px, py, inside = to_pixel(position)
+        colour = track_colour(track_id) if inside else (110, 110, 110)
+        cv2.circle(canvas, (px, py), 7, colour, -1 if inside else 1)
+        cv2.putText(
+            canvas, str(track_id), (px + 10, py + 4),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.45, colour, 1, cv2.LINE_AA,
+        )
+
+    return canvas
+
+
+def side_by_side(left: np.ndarray, right: np.ndarray) -> np.ndarray:
+    """Join two images horizontally, matching heights by scaling the right one.
+
+    Used to put the camera view and the floor plan in one frame, which is the
+    only way to check that the person at the back of the aisle is the dot at the
+    top of the map.
+    """
+    target_height = left.shape[0]
+    scale = target_height / right.shape[0]
+    resized = cv2.resize(right, (max(1, round(right.shape[1] * scale)), target_height))
+    return np.hstack([left, resized])

@@ -313,3 +313,54 @@ annotations can settle it; until then no claim is made either way. One concrete
 consequence landed immediately: `lap` is now pinned in `requirements.txt`,
 because ultralytics downloads it at run time on first use and a tracking run
 should not perform a silent network install.
+
+---
+
+## D-012 — What Phase 06 measures instead of positional accuracy
+
+**Date:** 2026-09-06 · **Phase:** 06 · **Status:** Accepted
+
+**Context.** Phase 06 maps a person's foot pixel to a floor position in metres.
+The obvious question is "how accurate is that in metres", and D-008 already
+answers it: NOT EVALUATED, because it needs surveyed floor points that no public
+benchmark supplies and Phase 02 does not commit to obtaining. Left there, the
+phase would ship with a number-shaped hole and no way to tell a working
+calibration from a broken one.
+
+**Decision.** Report three separate quantities, none of them dressed as the
+missing one.
+
+1. **Calibration residual, in floor metres** — how far the calibration points
+   land from where they were declared. Self-consistency of the fit. It catches
+   a scrambled point order and nothing else, and `report()` says so in words.
+2. **Foot-point error on the fixture** (`scripts/verify_homography.py`,
+   `docs/benchmarks/homography.md`) — the fixture's homography is exact by
+   construction, so everything left is the pipeline's own assumption that the
+   bottom edge of a box is where the feet are. Measured with a perfect box and
+   again with the detector's box, so the two contributions separate.
+3. **Positional accuracy on a real floor** — NOT EVALUATED, permanently unless
+   surveyed points appear.
+
+**What (2) actually said.** Median error 4 mm with a ground-truth box, 21-45 mm
+with a detected box. The p95 is 0.19-1.46 m and the maximum 2.4 m. The tail is
+not noise and it is not symmetric: it is the occluded and frame-clipped cases,
+where the visible box bottom rises and the person is therefore placed *further
+away* than they are. Every one of those errors points in the same direction, so
+they do not average out over a journey — they bias it.
+
+**Consequence.** Zone assignment (Phase 07) is safe for someone standing in the
+middle of a zone and unreliable within roughly a metre of a boundary, which is
+where a person browsing a shelf edge actually stands. Phase 07 must therefore
+treat a zone as a claim with an error bar rather than a fact, and Phase 12's
+journeys inherit the same caveat. Two things are explicitly not claimed: that
+these figures describe a real camera (they are a lower bound — a real one adds
+calibration error, lens distortion and a floor that is not flat), and that the
+median is the number to quote (the tail is what breaks the analytics).
+
+**Also fixed here.** A homography is defined only up to scale, so `H` and `-H`
+are the same map and OpenCV returns either. The sign of the homogeneous
+coordinate is what distinguishes "in front of the camera" from "behind" — so on
+a matrix with the other sign, every real floor position was being rejected as
+behind the camera. The matrix is now normalised against its own calibration
+points at construction. Found by a test, not by a run; a run would have shown an
+empty floor plan and no error.

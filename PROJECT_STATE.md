@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 05 — Local Tracking** · COMPLETE (two backends, compared on the fixture)
+**Phase 06 — Spatial Mapping** · COMPLETE (floor metres, with honest error bars)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 06 — Spatial Mapping** · NEXT
+**Phase 07 — Floor Plan & Zones** · NEXT
 
 ## Completed Phases
 
@@ -28,17 +28,20 @@
 | 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
 | 03 — Video Ingestion | **COMPLETE** | `VideoStream`, `probe_video`, `check_synchronisation`, `config/cameras.yaml`. Verified against generated clips; not yet against real footage. |
 | 04 — Person Detection | **COMPLETE** | `YoloPersonDetector` behind the Phase 01 protocol, fully config-driven. Benchmarked here: 62-98 MiB peak VRAM, ~11 ms/frame at 640 batch 1. `retailvision detect` runs it. |
-| 05 — Local Tracking | **COMPLETE** | Two backends behind one contract (`bytetrack`, `iou`), buffers in seconds, `retailvision track` writes a watchable preview. D-005 resolved by D-011. 289 tests. |
+| 05 — Local Tracking | **COMPLETE** | Two backends behind one contract (`bytetrack`, `iou`), buffers in seconds, `retailvision track` writes a watchable preview. D-005 resolved by D-011. |
+| 06 — Spatial Mapping | **COMPLETE** | Config-driven homography per camera, degenerate sets refused, no floor position invented for points above the horizon. Foot-point error measured (D-012). 317 tests. |
 
 ## Current Objective
 
-Phase 06 — spatial mapping. Every track has a foot point in pixels; Phase 06 puts
-it on the floor in metres through a per-camera homography read from
-configuration. The rehearsal fixture records the exact floor-to-image
-correspondences it was drawn with, so a recovered homography can be checked
-against the one that produced the pixels rather than eyeballed — but positional
-error in metres against a *real* floor stays NOT EVALUATED (D-008), because no
-surveyed floor points exist.
+Phase 07 — floor plan and zones. Every track now has a floor position in metres;
+Phase 07 gives those positions names — Entrance, Electronics, Clothing, Grocery,
+Accessories, Checkout, EmployeeArea — as editable polygons in `config/zones.yaml`,
+with points outside every zone labelled explicitly rather than dropped.
+
+It inherits a caveat from D-012 that has to be carried, not forgotten: the
+foot-point error's p95 is roughly a metre, so a zone assignment is reliable in
+the middle of a zone and unreliable near its boundary — which is exactly where
+somebody browsing a shelf edge stands. A zone is a claim, not a fact.
 
 Phase 02 acquisition remains blocked on two human steps and remains the critical
 path for anything that will be *evaluated*.

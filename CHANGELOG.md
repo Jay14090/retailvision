@@ -4,6 +4,60 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 06 — Spatial Mapping (COMPLETE)
+
+**Added**
+- `spatial/homography.py` — `CameraHomography` fits image pixels to floor metres
+  with `cv2.findHomography` + RANSAC, from `source_points` / `map_points` per
+  camera in `config/cameras.yaml`. Degenerate calibrations are refused by name:
+  duplicate points, fewer than four, and any collinear triple — OpenCV returns a
+  matrix for all three without complaint, and that matrix is wrong everywhere.
+- **Points with no floor position return `None`, never a guess.** A homography
+  will happily map a pixel above the horizon and hand back two finite, confident,
+  false numbers — a shopper standing in the car park. The homogeneous
+  coordinate's sign is what distinguishes those, and it is checked.
+- `config/cameras.yaml` gains a `calibration` block per camera, a `floor` size
+  and a `calibration_source` line. The last one is not decoration: correspondences
+  taken from the synthetic fixture are exact by construction, and clicked ones are
+  not, and that changes what every floor metre in the project means.
+- `scripts/calibrate_camera.py` — `--from-fixture` for exact synthetic
+  correspondences, `--grid-frame` to write a frame with a labelled pixel grid for
+  real footage, `--pair` to supply measured correspondences. Deliberately not a
+  click-to-calibrate GUI: the hard part is knowing where the points are *on the
+  floor in metres*, and clicking supplies none of that.
+- `scripts/verify_homography.py` + `docs/benchmarks/homography.md` — measures the
+  foot-point assumption in isolation, with the fixture's exact homography
+  contributing zero error.
+- `retailvision track` now fills `floor_xy` where a camera is calibrated and
+  renders a top-down floor plan beside the camera view. Numbers cannot show a
+  transposed axis or a scrambled point order; a person walking through a wall on
+  the plan can.
+- `tests/test_homography.py` (28) — mostly about the cases where the correct
+  answer is *no answer*: above the horizon, on the horizon, and behind the camera.
+
+**Decisions**
+- **D-012** — Phase 06 reports three separate quantities and never lets one stand
+  in for another: the calibration residual (self-consistency, metres), the
+  foot-point error on the fixture (a lower bound on real error), and positional
+  accuracy on a real floor (NOT EVALUATED, D-008).
+
+**Measured, not quoted** (`docs/benchmarks/homography.md`)
+- Foot-point error with a ground-truth box: median 4 mm. With the detector's box:
+  median 21-45 mm.
+- p95 of 0.19-1.46 m and a maximum of 2.4 m — the occluded and frame-clipped
+  cases. The bias is systematic, not random: a raised box bottom always places
+  the person *further away*, so the errors do not cancel over a journey.
+- Consequence carried forward: zone assignment is reliable in the middle of a
+  zone and unreliable within about a metre of its boundary, which is exactly
+  where somebody browsing a shelf edge stands.
+
+**Fixed**
+- Homography sign normalisation. `H` and `-H` are the same projective map and
+  OpenCV returns either; on the wrong sign every real floor position was rejected
+  as "behind the camera". The matrix is now oriented against its own calibration
+  points. Caught by a test — a run would have shown an empty floor plan and no
+  error at all.
+
 ### Phase 05 — Local Tracking (COMPLETE)
 
 **Added**

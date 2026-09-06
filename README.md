@@ -27,13 +27,16 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 05 of 31 complete — per-camera tracking.** Working today: configuration
-and schemas, multi-camera video ingestion with video-derived time, a person
-detector measured on this machine rather than quoted
-([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), and per-camera
+**Phase 06 of 31 complete — tracks on the floor plan.** Working today:
+configuration and schemas, multi-camera video ingestion with video-derived time,
+a person detector measured on this machine rather than quoted
+([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
 tracking with two interchangeable backends
-([`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md)). Next is Phase 06,
-mapping tracks onto the floor plan.
+([`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md)), and a config-driven
+homography putting every track on the floor in metres — with the foot-point
+assumption's cost measured
+([`docs/benchmarks/homography.md`](docs/benchmarks/homography.md)) rather than
+assumed away. Next is Phase 07, naming those positions as zones.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -115,6 +118,22 @@ python -m retailvision track --camera cam02 --backend iou
 python scripts/compare_trackers.py
 ```
 
+## Floor mapping
+
+```bash
+# Calibrate. --from-fixture is exact by construction and proves nothing about a
+# real camera; --grid-frame is the honest path for real footage.
+python scripts/calibrate_camera.py --from-fixture
+python scripts/calibrate_camera.py --camera cam01 --grid-frame 100
+
+# The preview now shows the camera view beside a top-down plan. A transposed
+# axis is invisible in the numbers and obvious on the map.
+python -m retailvision track --camera cam01
+
+# What the bottom-of-the-box assumption actually costs, in metres.
+python scripts/verify_homography.py
+```
+
 ## Configuration
 
 Nothing important is hard-coded. Everything tunable lives in `config/`:
@@ -123,7 +142,7 @@ Nothing important is hard-coded. Everything tunable lives in `config/`:
 |------|----------|
 | `app.yaml` | paths, device, log level, VRAM budget |
 | `aws.yaml` | region, S3 prefixes, resource tags, budget limit |
-| `cameras.yaml` | per-camera video, FPS, homography points |
+| `cameras.yaml` | per-camera video, FPS, floor calibration, camera transition graph |
 | `zones.yaml` | floor-plan zone polygons |
 | `employees.yaml` | employee registry and shift windows |
 | `models.yaml` | detector weights and thresholds, tracker backend and buffers |
@@ -154,6 +173,10 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - Employee metrics describe **observed activity**, not productivity. Movement is
   not work. The UI, the schema and the docs all use this language deliberately.
 - Demographic estimation is optional and off by default.
+- A floor position is an estimate, not a measurement. It assumes the bottom edge
+  of a detection box is where the person's feet are, which fails whenever they
+  are occluded or clipped by the frame — always in the same direction, placing
+  them further away than they are.
 - No number in this repository has been measured on real retail footage. The
   benchmarks describe this laptop running synthetic clips; that is a narrower
   claim than it may look, and it is the only one being made.
@@ -165,6 +188,7 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - [`docs/rehearsal-footage.md`](docs/rehearsal-footage.md) — the synthetic clips, and why they prove less than they look like they do
 - [`docs/benchmarks/detector.md`](docs/benchmarks/detector.md) — measured on this machine
 - [`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md) — backend comparison, fixture diagnostics only
+- [`docs/benchmarks/homography.md`](docs/benchmarks/homography.md) — what the foot-point assumption costs
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 0
   completed_plans: 0
-  percent: 16
+  percent: 19
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 06 — Spatial Mapping (Phase 02 acquisition still blocked on human steps)
+**Current focus:** Phase 07 — Floor Plan & Zones (Phase 02 acquisition still blocked on human steps)
 
 ## Current Position
 
-Phase: 06 of 32 (Spatial Mapping) — **NEXT**
-Phases 00, 01, 03, 04, 05 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 07 of 32 (Floor Plan & Zones) — **NEXT**
+Phases 00, 01, 03, 04, 05, 06 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03, 04, 05 COMPLETE; 02 researched — 289 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 05 built: two tracker backends behind one contract, compared on the fixture, D-005 resolved by D-011
+Status: Phases 00 (local half), 01, 03, 04, 05, 06 COMPLETE; 02 researched — 317 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 06 built: config-driven homography per camera, floor plan preview, foot-point error measured (D-012)
 
-Progress: [██░░░░░░░░] 16%
+Progress: [██░░░░░░░░] 19%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -87,6 +87,11 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
   real footage, and none may be reported as if it did.
+- D-012 (locked): Phase 06 reports the calibration residual (self-consistency, metres) and the
+  foot-point error on the fixture (a LOWER BOUND), and leaves positional accuracy on a real floor
+  NOT EVALUATED. The foot-point error's tail is systematic — a raised box bottom always places a
+  person further away — so it biases journeys rather than averaging out. Phase 07 must treat a
+  zone as a claim with an error bar near boundaries.
 - D-011 (locked): resolves D-005. `bytetrack` stays the default, with this project's own `iou`
   backend beside it. Both run correctly here; the fixture is structurally biased towards the
   `iou` one (constant-velocity walkers, clean composites), so it CANNOT settle which tracks
@@ -131,13 +136,12 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 05 complete — tracker contract, two backends, `retailvision track` preview,
-fixture comparison, D-011. 289 tests, ruff clean.
+Stopped at: Phase 06 complete — homography module, calibration tooling, floor-plan preview,
+foot-point error measured, D-012. 317 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 06 — spatial mapping. Per-camera homography from `config/cameras.yaml`
-(`source_points` / `map_points`, nothing hard-coded), `cv2.findHomography` with RANSAC, explicit
-rejection of degenerate or insufficient point sets, and bottom-centre foot points mapped to floor
-coordinates. The rehearsal fixture records the exact correspondences it was drawn with, so the
-recovered homography can be checked against the one that made the pixels. Positional error in
-metres against a real floor stays NOT EVALUATED (D-008).
+**Next action:** Phase 07 — floor plan and zones. Seven named polygons in `config/zones.yaml`,
+point-in-polygon assignment (shapely is already installed), points outside every zone labelled
+explicitly rather than dropped, every track resolving to `(GlobalID, timestamp, X, Y, zone)`, and
+editing a polygon changing behaviour with no code change. Carry D-012's caveat: near a boundary
+the assignment is inside the foot-point error, so a zone is a claim rather than a fact.

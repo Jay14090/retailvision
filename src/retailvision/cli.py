@@ -3,7 +3,9 @@
 Subcommands are added as phases land, and only when the phase behind them is
 real: a command that prints a plausible-looking result it did not compute is
 worse than a missing command. `status` reports what the project can actually do;
-`detect` runs the Phase 04 person detector over an image or a configured camera.
+`detect` runs the Phase 04 person detector over an image or a configured camera;
+`track` adds Phase 05 tracking and, where a camera is calibrated, Phase 06 floor
+positions with a top-down plan beside the camera view.
 """
 
 from __future__ import annotations
@@ -171,8 +173,14 @@ def _cmd_track(args: argparse.Namespace) -> int:
     from retailvision.cv.detector import DetectorError, build_detector
     from retailvision.cv.tracker import TrackerError, build_tracker, track_stream
     from retailvision.ingestion.video_loader import VideoStream, VideoStreamError
+    from retailvision.spatial.homography import HomographyError, load_homographies
     from retailvision.utils.logging import configure_logging
-    from retailvision.utils.visualise import draw_footer, draw_tracks
+    from retailvision.utils.visualise import (
+        draw_floor_plan,
+        draw_footer,
+        draw_tracks,
+        side_by_side,
+    )
 
     configure_logging()
     output_dir = load_app_config().paths.output_dir
@@ -197,11 +205,26 @@ def _cmd_track(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    # Phase 06: floor positions where this camera has been calibrated. A camera
+    # without a calibration still tracks - floor_xy simply stays None, which is
+    # the honest answer rather than an error.
+    homography = None
+    if not args.no_floor:
+        try:
+            homography = load_homographies([camera.camera_id]).get(camera.camera_id)
+        except HomographyError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if homography is None:
+            print(f"  {camera.camera_id} has no calibration - floor positions omitted")
+
     jsonl_path = output_dir / f"tracks_{camera.camera_id}.jsonl"
     preview_path = output_dir / f"tracking_preview_{camera.camera_id}.mp4"
     # Recent foot positions per id. Bounded: an unbounded trail would grow
     # without limit over a long run and clutter the frame beyond reading.
     trails: dict[int, list[tuple[float, float]]] = {}
+    floor_trails: dict[int, list[tuple[float, float]]] = {}
+    off_floor: set[int] = set()
     writer = None
     frames_seen = 0
     total_tracks = 0
@@ -213,11 +236,20 @@ def _cmd_track(args: argparse.Namespace) -> int:
                 frames_seen += 1
                 total_tracks += len(tracks)
 
+                if homography is not None:
+                    homography.locate_all(tracks)
+
                 for track in tracks:
                     x1, _, x2, y2 = track.bbox
                     path = trails.setdefault(track.local_track_id, [])
                     path.append(((x1 + x2) / 2, y2))
                     del path[: max(0, len(path) - args.trail)]
+                    if track.floor_xy is not None:
+                        floor_path = floor_trails.setdefault(track.local_track_id, [])
+                        floor_path.append(track.floor_xy)
+                        del floor_path[: max(0, len(floor_path) - args.trail)]
+                        if not homography.within_floor(track.floor_xy):
+                            off_floor.add(track.local_track_id)
 
                 print(json.dumps({
                     "camera_id": frame.camera_id,
@@ -228,6 +260,11 @@ def _cmd_track(args: argparse.Namespace) -> int:
                             "local_track_id": t.local_track_id,
                             "bbox": [round(v, 2) for v in t.bbox],
                             "confidence": round(t.confidence, 4),
+                            # None where the foot point has no floor position:
+                            # above the horizon, or behind the camera plane.
+                            "floor_xy": (
+                                [round(v, 4) for v in t.floor_xy] if t.floor_xy else None
+                            ),
                         }
                         for t in tracks
                     ],
@@ -240,6 +277,20 @@ def _cmd_track(args: argparse.Namespace) -> int:
                         f"{tracker.name}  frame {frame.frame_index}  "
                         f"t={frame.timestamp:.2f}s  {len(tracks)} track(s)",
                     )
+                    if homography is not None and homography.floor_size_m:
+                        # The camera view beside the plan. Numbers cannot show a
+                        # transposed axis or a scrambled point order; a person
+                        # walking through a wall on the map can.
+                        plan = draw_floor_plan(
+                            homography.floor_size_m,
+                            {
+                                t.local_track_id: t.floor_xy
+                                for t in tracks
+                                if t.floor_xy is not None
+                            },
+                            trails=floor_trails,
+                        )
+                        annotated = side_by_side(annotated, plan)
                     if writer is None:
                         writer = cv2.VideoWriter(
                             str(preview_path),
@@ -266,6 +317,14 @@ def _cmd_track(args: argparse.Namespace) -> int:
               f"{total_tracks / frames_seen:.2f} live per frame")
     else:
         print("  no frames processed")
+    if homography is not None:
+        report = homography.report()
+        print(f"  floor calibration: {report['points']} point(s), "
+              f"residual {report['residual_m']} m; "
+              f"positional accuracy {report['positional_accuracy']}")
+        if off_floor:
+            print(f"  {len(off_floor)} track(s) mapped outside the floor plan: "
+                  f"{sorted(off_floor)}")
     print(f"Wrote {jsonl_path}")
     if not args.no_preview and frames_seen:
         print(f"Wrote {preview_path}  <- watch this: the ids are the claim")
@@ -316,6 +375,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--trail", type=int, default=40, help="foot-path points drawn per track"
     )
     track.add_argument("--no-preview", action="store_true", help="skip the preview video")
+    track.add_argument(
+        "--no-floor",
+        action="store_true",
+        help="skip Phase 06 floor mapping even where a calibration exists",
+    )
     track.set_defaults(func=_cmd_track)
 
     # `demo` lands in Phase 27; declared here so the gap is visible, not silent.

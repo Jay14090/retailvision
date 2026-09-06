@@ -23,6 +23,24 @@ cameras:
     neighbours:
       cam02: 4.0
 
+    # Floor calibration (Phase 06). `source_points` are pixels in this camera's
+    # frame; `map_points` are the floor positions in metres they correspond to,
+    # in the SAME ORDER. Four is the minimum; more make RANSAC useful.
+    #
+    # These four are the corners of the visible floor band, taken exactly from
+    # the synthetic rehearsal fixture — the clip was drawn through this very
+    # projection, so the residual is zero by construction and proves nothing
+    # about calibrating a real camera. See `calibration_source` at the foot of
+    # this file, and regenerate with:
+    #     python scripts/calibrate_camera.py --from-fixture --write
+    calibration:
+      source_points: [[537.6, 324.0], [1382.4, 324.0], [2035.2, 1069.2], [-115.2, 1069.2]]
+      map_points:    [[0.0, 0.0],     [12.0, 0.0],     [12.0, 5.5],      [0.0, 5.5]]
+      # RANSAC reprojection threshold in FLOOR METRES, not pixels: OpenCV
+      # measures it in the units of the destination points. A value copied from
+      # a pixels-to-pixels example would be hundreds of times too large.
+      ransac_threshold_m: 0.15
+
   - camera_id: cam02
     video_path: data/videos/camera_02.mp4
     fps: 25.0
@@ -31,6 +49,14 @@ cameras:
     description: Checkout area
     neighbours:
       cam01: 4.0
+
+    # cam02 watches the far half of the store from the opposite end, so its
+    # floor quad is listed starting from the (12, 8) corner. The overlap with
+    # cam01's 0-5.5 m band is what Phase 08 matches people across.
+    calibration:
+      source_points: [[576.0, 302.4], [1344.0, 302.4], [2073.6, 1069.2], [-153.6, 1069.2]]
+      map_points:    [[12.0, 8.0],    [0.0, 8.0],      [0.0, 2.5],       [12.0, 2.5]]
+      ransac_threshold_m: 0.15
 
 # Per-camera start offsets in seconds, when known. A camera that started 2.5s
 # after the first gets 2.5.
@@ -46,3 +72,19 @@ cameras:
 offsets:
   cam01: 0.0
   cam02: 1.4
+
+# The floor plan these map_points live on, in metres. Origin at the top-left of
+# the plan, x right, y away from the entrance — the convention fixed in
+# schemas.py. Positions outside it are reported, never silently clamped.
+floor:
+  width_m: 12.0
+  depth_m: 8.0
+
+# Where the calibration above came from. This changes what every floor metre in
+# the project MEANS, so it travels with the numbers rather than living in a
+# commit message.
+calibration_source: >-
+  synthetic rehearsal fixture (scripts/make_rehearsal_clip.py) - EXACT by
+  construction, because the clip was drawn through this projection. It says
+  nothing about the accuracy of calibrating a real camera, and positional
+  accuracy against a real floor remains NOT EVALUATED (DECISIONS.md D-008).
