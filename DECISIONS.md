@@ -575,3 +575,68 @@ membership is a human's assertion; that is a *better* provenance than an
 inference, and it still is not certainty. `EmployeeMatch.is_certain` returns
 False unconditionally, including for manual assignment, and that is not an
 oversight.
+
+---
+
+## D-016 — Pose is a second pass over employee crops, and the vocabulary is tested at runtime
+
+**Date:** 2026-09-06 · **Phase:** 10 · **Status:** Accepted
+
+**Context.** Phase 10 needs poses for employees. The obvious implementation is to
+run the pose model alongside the detector during the first pass. Three
+constraints forbid it: C-001 (never two heavy models resident on a 4 GiB card),
+the brief's rule that pose runs on employees only and on sampled frames only, and
+the ordering problem that **nobody is known to be an employee until Phase 08 and
+Phase 09 have finished**, which is after every camera has been processed.
+
+**Decision.** Pose runs as a **separate second pass over the video**, after
+identities and employees are resolved.
+
+The alternative was to keep a dense set of crops for every person during the
+first pass, in case they turned out to be staff. That would mean holding hundreds
+of megabytes of *shoppers'* pixels in memory to serve a stage that must not look
+at shoppers at all. Re-decoding a few frames is cheaper, and it makes the
+restriction structural rather than procedural: only employee bounding boxes are
+ever cropped, so a customer's image never reaches the pose model. No detector is
+loaded during that pass either — the tracks already say where each employee was
+in each frame — so exactly one heavy model is resident.
+
+**Features are stored raw; thresholds are applied separately.** `ActivityFeatures`
+holds displacements, speeds and confidences; `resolve_state` turns them into a
+state. Every threshold in `config/models.yaml` is a guess that will be wrong for a
+different shop, and re-tuning must not mean re-running a pose model over hours of
+video. This is the phase's second acceptance criterion, and it is a practical
+requirement rather than tidiness.
+
+**Displacements are normalised by body height.** Raw pixel movement would make
+whoever stands nearest the camera appear to move the most — a person 400 px tall
+at the front and 90 px tall at the back move the same distance in the world and
+wildly different distances in pixels. Body height is estimated from the
+shoulder-to-hip span rather than head-to-ankle, because an employee behind a
+counter has no visible ankles.
+
+**State precedence is a decision, ordered by how much each rule knows.**
+UNKNOWN first (a pose the model was not confident about cannot support any other
+statement); then customer proximity, the most specific observation available;
+then work zone with upper-body movement; then MOVING from floor speed, or from
+torso displacement where no floor position exists — which is the common case for
+employees (D-015); and STATIONARY only when everything else has been ruled out
+*and* something was actually measured. **Silence is UNKNOWN, never STATIONARY.**
+
+**The vocabulary rule is now tested at runtime as well as in source.**
+`tests/test_language_guard.py` reads the repository's files and cannot see a
+string assembled at runtime from a threshold and a measurement. So
+`tests/test_activity.py` generates a reason for every branch of `resolve_state`
+and asserts none of them contains language implying work done. The state name
+`CUSTOMER_INTERACTION_INDICATOR` keeps `INDICATOR` for the same reason: two
+people standing 1.2 m apart may be mid-conversation or may simply both be near
+the till, and the name has to carry that.
+
+**Consequence.** `ActivityTracker.summary()` returns counts of *samples*, not
+seconds and not percentages. A share would invite exactly the reading this
+project refuses — that a proportion of somebody's time can be characterised from
+a handful of sampled frames. Phase 17 aggregates these and inherits the
+constraint: it may report how many samples showed movement, and it may not report
+what anybody achieved. `config/models.yaml` also refuses `sample_stride: 1`,
+because a one-character edit should not be able to turn pose into a per-frame
+model and put it back in contention for the card.

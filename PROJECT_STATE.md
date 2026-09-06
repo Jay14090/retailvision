@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 09 — Employee Configuration** · COMPLETE (and it found why the heuristic cannot work)
+**Phase 10 — Employee Activity** · COMPLETE (observed movement, and nothing more)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 10 — Employee Activity** · NEXT
+**Phase 11 — Demographics (Optional)** · NEXT
 
 ## Completed Phases
 
@@ -32,24 +32,25 @@
 | 06 — Spatial Mapping | **COMPLETE** | Config-driven homography per camera, degenerate sets refused, no floor position invented for points above the horizon. Foot-point error measured (D-012). |
 | 07 — Floor Plan & Zones | **COMPLETE** | Seven editable polygons, `OUTSIDE` as a real value, assignments carrying their distance to the nearest edge, dwell intervals with a flicker guard. D-013 records that the zones are too small for the measured error. |
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
-| 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. 441 tests. |
+| 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
+| 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). 487 tests. |
 
 ## Current Objective
 
-Phase 10 — employee activity. Pose runs on **employee tracks only** and on
-**sampled frames only**, never on every person, never on every frame, and never
-with a second heavy model co-resident (C-001, D-004). Temporal movement features
-are stored raw so thresholds can be retuned later without reprocessing video, and
-states resolve to STATIONARY / MOVING / CUSTOMER_INTERACTION_INDICATOR /
-WORK_ZONE_ACTIVITY / UNKNOWN from configurable thresholds.
+Phase 11 — demographics, and the brief makes it **optional and disabled by
+default**. Its acceptance criteria are unusual and worth reading before writing
+any code: the full pipeline must run unchanged with the feature off; when on, the
+output is coarse (`estimated_age_group`, `estimated_gender`) and carries an
+explicit confidence; the documented demographic bias of these models and the
+option to disable must be visible **where the estimates are shown**, not only in
+a docs file.
 
-The vocabulary rule is the hard part and it is enforced in CI: no definition,
-field name, comment or label may equate movement with work done.
-`tests/test_language_guard.py` fails the build on the forbidden phrasing.
-
-Carry D-015 in: on real footage the employee set will come from **manual
-assignment**, not the zone heuristic, because a person behind a counter cannot be
-located by their feet. Phase 10's sampling budget should be planned on that basis.
+And the fourth criterion is the one that matters most: *if the acquired data or
+model cannot support a defensible demonstration, the feature ships disabled with
+the reason written down — that is a passing outcome, not a failure.* Given
+Phase 02 is still blocked and the fixture's people are two composited cut-outs,
+that outcome is the likely one, and it should be reached by looking rather than
+by assuming.
 
 Phase 02 acquisition remains blocked on two human steps and remains the critical
 path for anything that will be *evaluated*.

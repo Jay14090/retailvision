@@ -4,6 +4,59 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 10 — Employee Activity (COMPLETE)
+
+**Added**
+- `cv/pose.py` — YOLO-pose over **employee crops only**, never over frames.
+  Feeding it crops rather than images makes the restriction structural: a
+  customer's pixels never reach the model at all. `PoseResult.point()` returns
+  `None` below a confidence threshold rather than a guessed position, because an
+  invented wrist produces movement that never happened.
+- `cv/activity.py` — raw movement features (wrist, shoulder and torso
+  displacement, floor speed and acceleration, pose confidence, distance to the
+  nearest customer, distance to the work zone) and a separate `resolve_state`
+  that applies configurable thresholds. Displacements are normalised by body
+  height, so a person at the front of the shop is comparable with the same person
+  at the back.
+- `retailvision identify` now reports observed states — as **counts of samples**,
+  never seconds or percentages.
+- `tests/test_activity.py` (46), including a runtime vocabulary check: a reason
+  string is generated for every branch of `resolve_state` and asserted free of
+  language implying work done. The source-level language guard cannot see strings
+  built at runtime from a threshold and a measurement.
+
+**Decisions**
+- **D-016** — pose is a second pass over the video, after Phases 08 and 09 have
+  decided who is staff. The alternative was holding a dense set of *every*
+  person's crops through the first pass, on the chance they turned out to be an
+  employee — hundreds of megabytes of shoppers' pixels held to serve a stage that
+  must not look at shoppers. Re-decoding is cheaper and the restriction becomes
+  structural.
+
+**How states are decided, in order**
+1. **UNKNOWN** when the pose was not confident enough — a bad pose cannot support
+   any other statement, and guessing from one gives a described state to somebody
+   who was never really seen.
+2. **CUSTOMER_INTERACTION_INDICATOR** on proximity. The name keeps `INDICATOR`
+   because two people 1.2 m apart may be mid-conversation or may both simply be
+   near the till.
+3. **WORK_ZONE_ACTIVITY** where somebody was in their work zone and their arms
+   moved. That is the whole claim.
+4. **MOVING** from floor speed, or from torso displacement where no floor
+   position exists — the common case for employees, whose legs are hidden behind
+   a counter (D-015).
+5. **STATIONARY** only when everything above is ruled out *and* something was
+   measured. Silence is UNKNOWN, never STATIONARY.
+
+**Guarded**
+- `sample_stride: 1` is refused by config validation. A one-character edit must
+  not be able to turn pose into a per-frame model and put it back in contention
+  for the card (C-001).
+- `Zone.distance_to_m()` added alongside `distance_to_boundary_m()`: "how far is
+  this person from their work zone" and "how far is this person from the edge of
+  the zone they are in" are different questions, and a point inside must answer
+  0 to the first.
+
 ### Phase 09 — Employee Configuration (COMPLETE)
 
 The code in this phase is short; the care in it is about labelling, because the

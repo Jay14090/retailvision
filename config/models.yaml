@@ -187,3 +187,60 @@ reid:
     spatial: 0.25
     transition: 0.10
     confidence: 0.05
+
+# --------------------------------------------------------------------------- #
+# Employee activity. Phase 10.
+# --------------------------------------------------------------------------- #
+#
+# READ THE NAMES CAREFULLY. Every threshold below decides how a movement is
+# DESCRIBED, never what it achieved. A person standing still at a till may be
+# listening to a customer; a person moving constantly may be looking for
+# something they have already walked past twice. Nothing here measures work
+# done, and `tests/test_language_guard.py` fails the build if any label in this
+# repository starts to imply otherwise.
+activity:
+  # Pose model. Runs on EMPLOYEE crops only, on SAMPLED frames only, and never
+  # while another heavy model is resident (C-001, D-004). Pose on every shopper
+  # would be surveillance of customers this project has no basis to perform.
+  weights: models/yolo11n-pose.pt
+  imgsz: 256
+
+  # Crops sampled per employee track, and the gap between them. Sparser than
+  # re-ID's sampling because a state is a description of an interval, not of an
+  # instant, and because pose is the more expensive of the two models.
+  samples_per_track: 24
+  sample_stride: 10
+
+  # Below this mean keypoint confidence the pose is not reliable enough to
+  # describe, and the state is UNKNOWN. Guessing from a bad pose is how somebody
+  # who was never really seen acquires a described state.
+  min_pose_confidence: 0.35
+
+  # Per-keypoint confidence for a joint to count as found, and how many must be
+  # found before any state other than UNKNOWN is allowed.
+  min_keypoint_confidence: 0.4
+  min_confident_keypoints: 6
+
+  # Distance to the nearest customer, in floor metres, at or below which the
+  # state becomes CUSTOMER_INTERACTION_INDICATOR.
+  #
+  # The name carries INDICATOR because that is exactly what it is: two people
+  # standing 1.2 m apart may be mid-conversation or may simply both be near the
+  # till. Widening this does not find more interactions, it only labels more
+  # proximity as one.
+  customer_proximity_m: 1.2
+
+  # Movement of wrists or shoulders between two samples, as a fraction of the
+  # person's own body height. Normalised by height on purpose: raw pixels would
+  # make whoever stands nearest the camera appear to move the most.
+  upper_body_movement: 0.05
+
+  # Torso movement, same units. Used as the MOVING test when no floor position
+  # is available — the common case for employees, whose legs are hidden behind a
+  # counter, so their floor estimate is unusable (D-015).
+  torso_movement: 0.04
+
+  # Floor speed at or above which the state is MOVING. An ordinary walk is about
+  # 1.4 m/s; this is well below that because shifting weight behind a till is
+  # movement too, and calling it STATIONARY would be as wrong as the opposite.
+  moving_speed_mps: 0.25

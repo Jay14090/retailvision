@@ -203,8 +203,19 @@ class TestProtocols:
             def estimate(self, crops): ...
             @property
             def keypoint_names(self) -> tuple[str, ...]: return ("nose",)
+            # `name` joined the contract in Phase 10, for the same reason the
+            # detector and tracker carry one: a report that cannot say which
+            # model produced a row is not evidence.
+            @property
+            def name(self) -> str: return "candidate"
+
+        class NoName:
+            def estimate(self, crops): ...
+            @property
+            def keypoint_names(self) -> tuple[str, ...]: return ("nose",)
 
         assert isinstance(Conforming(), PoseEstimator)
+        assert not isinstance(NoName(), PoseEstimator)
         assert not isinstance(object(), PoseEstimator)
 
 

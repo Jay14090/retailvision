@@ -33,6 +33,7 @@ if TYPE_CHECKING:
     from retailvision.schemas import CameraConfig
 
 __all__ = [
+    "ActivityConfig",
     "AppConfig",
     "AwsConfig",
     "ConfigError",
@@ -425,10 +426,58 @@ class ReIDConfig(_Strict):
         return self
 
 
+class ActivityConfig(_Strict):
+    """Employee activity settings. Phase 10.
+
+    Every value here decides how a movement is DESCRIBED, never what it
+    achieved. The validators below guard the two ways this can go quietly
+    wrong: a pose threshold so low that noise is described as posture, and a
+    sampling rate so dense that pose runs on effectively every frame, which
+    C-001 forbids on a 4 GiB card.
+    """
+
+    weights: Path = Path("models/yolo11n-pose.pt")
+    imgsz: int = Field(default=256, gt=0)
+    samples_per_track: int = Field(default=24, ge=1)
+    sample_stride: int = Field(default=10, ge=1)
+    min_pose_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    min_keypoint_confidence: float = Field(default=0.4, ge=0.0, le=1.0)
+    min_confident_keypoints: int = Field(default=6, ge=1, le=17)
+    customer_proximity_m: float = Field(default=1.2, gt=0.0)
+    upper_body_movement: float = Field(default=0.05, ge=0.0)
+    torso_movement: float = Field(default=0.04, ge=0.0)
+    moving_speed_mps: float = Field(default=0.25, gt=0.0)
+
+    @model_validator(mode="after")
+    def _sampling_stays_sparse(self) -> ActivityConfig:
+        """Pose must not become a per-frame model by configuration drift.
+
+        `sample_stride: 1` would run the pose model on every frame of every
+        employee track, which is precisely the co-residency and cost the phase
+        is built to avoid. If that is genuinely wanted it needs an ADR and a
+        measurement, not a one-character config edit.
+        """
+        if self.sample_stride < 2:
+            raise ValueError(
+                f"sample_stride={self.sample_stride} runs pose on effectively every "
+                "frame. Phase 10 samples deliberately (C-001, D-004); raising this "
+                "to every frame needs a measurement and an ADR."
+            )
+        return self
+
+    def resolved_weights(self) -> Path:
+        return (
+            self.weights
+            if self.weights.is_absolute()
+            else (project_root() / self.weights).resolve()
+        )
+
+
 class ModelsConfig(_Strict):
     detector: DetectorConfig
     tracker: TrackerConfig = Field(default_factory=TrackerConfig)
     reid: ReIDConfig = Field(default_factory=ReIDConfig)
+    activity: ActivityConfig = Field(default_factory=ActivityConfig)
 
 
 @lru_cache(maxsize=1)

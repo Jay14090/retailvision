@@ -45,6 +45,7 @@ __all__ = [
     "first_zone_by_global_id",
     "identify_employees",
     "identities_off_plan",
+    "observe_employee_activity",
     "process_cameras",
     "resolve_identities",
     "run_camera",
@@ -345,6 +346,173 @@ def identify_employees(
             extra={"inferred": inferred, "total": len(matches)},
         )
     return registry, matches
+
+
+def observe_employee_activity(
+    results: Sequence[CameraResult],
+    resolver: GlobalIdentityResolver,
+    employees: dict,
+):
+    """Sample poses for employees only and resolve observed states. Phase 10.
+
+    Runs as a **second pass over the video**, deliberately. The alternative was
+    to keep a dense set of crops for every person during the first pass on the
+    chance they turned out to be staff — which would mean holding hundreds of
+    megabytes of shoppers' pixels to serve a stage that must not look at
+    shoppers at all. Re-decoding a few frames is cheaper and the restriction
+    becomes structural: only employee bounding boxes are ever cropped, so a
+    customer's image never reaches the pose model.
+
+    No detector is loaded here. The tracks already say where each employee was
+    in each frame, so this pass decodes, crops, and hands a batch to pose — one
+    heavy model resident, which is what C-001 requires.
+
+    Returns `(ActivityTracker, stats)`. An empty tracker when nobody is an
+    employee is the correct outcome, not a failure.
+    """
+    from retailvision.cv.activity import ActivityTracker
+    from retailvision.cv.pose import build_pose_estimator
+
+    config = load_models_config().activity
+    staff = {g for g, m in employees.items() if m.is_employee}
+    tracker = ActivityTracker(config=config)
+    if not staff:
+        log.info("no employees identified - no activity is observed")
+        return tracker, {"employees": 0, "crops": 0, "poses": 0}
+
+    zone_map = load_zone_map()
+    homographies = load_homographies()
+
+    # Which frames to sample, per camera: the employee's own track rows, thinned
+    # by the configured stride and capped per track.
+    wanted: dict[str, dict[int, list[Track]]] = {}
+    for result in results:
+        camera_id = result.camera.camera_id
+        taken: dict[int, int] = {}
+        for track in sorted(result.tracks, key=lambda t: t.frame_index):
+            if track.global_id not in staff:
+                continue
+            if track.frame_index % config.sample_stride:
+                continue
+            if taken.get(track.local_track_id, 0) >= config.samples_per_track:
+                continue
+            taken[track.local_track_id] = taken.get(track.local_track_id, 0) + 1
+            wanted.setdefault(camera_id, {}).setdefault(track.frame_index, []).append(track)
+
+    # Everyone else in the frame, so "distance to the nearest customer" is a
+    # measurement rather than an assumption. Customers are people who are not
+    # staff; somebody unclassifiable counts as neither and is left out, because
+    # measuring a distance to a person of unknown role would invite reading it
+    # as a customer interaction.
+    customers: dict[tuple[str, int], list] = {}
+    for result in results:
+        for track in result.tracks:
+            if track.global_id in staff or track.floor_xy is None:
+                continue
+            match = employees.get(track.global_id)
+            if match is not None and match.method == "unclassifiable":
+                continue
+            customers.setdefault((result.camera.camera_id, track.frame_index), []).append(
+                track.floor_xy
+            )
+
+    crops: list[np.ndarray] = []
+    contexts: list[tuple[Track, str]] = []
+    by_camera = {r.camera.camera_id: r.camera for r in results}
+    for camera_id, frames in wanted.items():
+        camera = by_camera[camera_id]
+        with VideoStream(camera) as stream:
+            for frame in stream.frames():
+                tracks = frames.get(frame.frame_index)
+                if not tracks:
+                    continue
+                for track in tracks:
+                    x1, y1, x2, y2 = (round(v) for v in track.bbox)
+                    x1, y1 = max(0, x1), max(0, y1)
+                    x2 = min(frame.image.shape[1], x2)
+                    y2 = min(frame.image.shape[0], y2)
+                    if x2 - x1 < 16 or y2 - y1 < 32:
+                        continue
+                    crops.append(frame.image[y1:y2, x1:x2].copy())
+                    contexts.append((track, camera_id))
+                if len(crops) >= sum(len(v) for v in frames.values()):
+                    break
+
+    poses: list = []
+    if crops:
+        with stage(log, "pose", crops=len(crops)):
+            estimator = build_pose_estimator(
+                weights=config.resolved_weights(),
+                imgsz=config.imgsz,
+                min_confidence=config.min_pose_confidence,
+            )
+            try:
+                batch = 16
+                for start in range(0, len(crops), batch):
+                    poses.extend(estimator.estimate(crops[start : start + batch]))
+            finally:
+                estimator.unload()
+
+    # Observe in scene-time order across cameras: displacement is measured
+    # between consecutive samples of one person, and processing camera by camera
+    # would compare a sample from the end of cam01 with the start of cam02.
+    ordered = sorted(
+        zip(contexts, poses, strict=True),
+        key=lambda item: resolver.gallery.scene_time(item[0][1], item[0][0].timestamp),
+    )
+    for (track, camera_id), pose in ordered:
+        homography = homographies.get(camera_id)
+        work_zone_distance = None
+        in_work_zone = None
+        if track.floor_xy is not None:
+            zone = zone_map.get(_work_zone_for(track.global_id, employees, zone_map))
+            if zone is not None:
+                in_work_zone = zone.contains(track.floor_xy)
+                work_zone_distance = zone.distance_to_m(track.floor_xy)
+        tracker.observe(
+            global_id=track.global_id,
+            camera_id=camera_id,
+            frame_index=track.frame_index,
+            timestamp=resolver.gallery.scene_time(camera_id, track.timestamp),
+            pose=pose,
+            floor_xy=(
+                track.floor_xy
+                if track.floor_xy is not None
+                and homography is not None
+                and homography.within_floor(track.floor_xy)
+                else None
+            ),
+            customer_positions=customers.get((camera_id, track.frame_index), ()),
+            work_zone_distance_m=work_zone_distance,
+            in_work_zone=in_work_zone,
+        )
+
+    stats = {
+        "employees": len(staff),
+        "crops": len(crops),
+        "poses": sum(1 for p in poses if p is not None),
+        **tracker.stats(),
+    }
+    log.info("employee activity observed", extra=stats)
+    return tracker, stats
+
+
+def _work_zone_for(global_id: str, employees: dict, zone_map) -> str:
+    """The zone an employee is expected to work in, from the registry.
+
+    Falls back to the first zone of kind `employee`, so a registry that names no
+    initialization zone still has somewhere to compare against rather than
+    silently reporting nobody as ever being in their work zone.
+    """
+    from retailvision.identity.employee import load_employee_registry
+
+    match = employees.get(global_id)
+    if match is not None and match.employee_id:
+        record = load_employee_registry().get(match.employee_id)
+        if record is not None and record.initialization_zone:
+            return record.initialization_zone
+    employee_zones = [z.zone_id for z in zone_map.zones if z.kind == "employee"]
+    return employee_zones[0] if employee_zones else ""
 
 
 def process_cameras(

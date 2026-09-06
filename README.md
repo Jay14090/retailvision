@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 09 of 31 complete — employees, and the honest limits of finding them.** Working today:
+**Phase 10 of 31 complete — observed employee activity.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -40,8 +40,10 @@ assumed away — and seven editable zones turning those positions into dwell
 intervals, and cross-camera identity whose embedding backend was chosen by
 measuring three candidates rather than by assuming one
 ([`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md)), and an
-employee registry whose guesses arrive marked as guesses. Next is Phase 10,
-observed employee activity.
+employee registry whose guesses arrive marked as guesses, and pose-derived
+activity states that describe movement and stop there. Next is Phase 11,
+optional demographics — which the brief allows to ship disabled, with the reason
+written down.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -197,7 +199,11 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - POS-to-person association has three outcomes — `MATCHED`, `AMBIGUOUS`,
   `UNMATCHED`. Transactions are never force-fitted onto a person.
 - Employee metrics describe **observed activity**, not productivity. Movement is
-  not work. The UI, the schema and the docs all use this language deliberately.
+  not work. The UI, the schema and the docs all use this language deliberately,
+  and the rule is enforced twice: a CI guard reads the source, and the tests
+  generate every reason string the system can produce and check those too.
+  Activity is reported as counts of *sampled frames*, never as a share of
+  anybody's time.
 - Employee *identity* is never certain — not even when assigned by hand, which is
   a person's assertion rather than a measurement. The automatic mechanism (whoever
   starts in the employee area) is a labelled prototype assumption, and it cannot

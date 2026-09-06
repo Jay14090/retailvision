@@ -92,6 +92,14 @@ ASSETS: tuple[Asset, ...] = (
         licence="MIT (model card); weights trained on MSMT17 - see docs/dataset.md",
     ),
     Asset(
+        name="yolo11n-pose",
+        url=f"{ASSETS_BASE}/yolo11n-pose.pt",
+        target=ROOT / "models" / "yolo11n-pose.pt",
+        purpose="employee pose sampling (Phase 10) - employee crops only, never frames",
+        default=True,
+        licence="AGPL-3.0 (Ultralytics)",
+    ),
+    Asset(
         name="yolo11s",
         url=f"{ASSETS_BASE}/yolo11s.pt",
         target=ROOT / "models" / "yolo11s.pt",

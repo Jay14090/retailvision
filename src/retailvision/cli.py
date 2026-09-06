@@ -418,7 +418,11 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     from retailvision.config import ConfigError, load_app_config
     from retailvision.cv.detector import DetectorError
     from retailvision.cv.reid import ReIDError
-    from retailvision.pipeline.processor import identify_employees, process_cameras
+    from retailvision.pipeline.processor import (
+        identify_employees,
+        observe_employee_activity,
+        process_cameras,
+    )
     from retailvision.utils.logging import configure_logging
 
     configure_logging()
@@ -512,6 +516,25 @@ def _cmd_identify(args: argparse.Namespace) -> int:
             "  Assign one by hand with:  python -m retailvision identify "
             f"--assign {next(iter(sorted(unclassifiable)))}=EMP001"
         )
+
+    # Phase 10: what the employees were observed doing. Only runs when somebody
+    # is an employee, and only on their crops.
+    activity_summary: dict[str, dict[str, int]] = {}
+    if staff and not args.no_activity:
+        tracker, activity_stats = observe_employee_activity(results, resolver, employees)
+        activity_summary = tracker.summary()
+        if activity_summary:
+            print(
+                f"\nObserved activity over {activity_stats['observations']} sampled "
+                f"frame(s) — counts of SAMPLES, not seconds:"
+            )
+            for global_id, counts in sorted(activity_summary.items()):
+                rendered = ", ".join(f"{k} x{v}" for k, v in sorted(counts.items()))
+                print(f"  {global_id}: {rendered}")
+            print(
+                "  These describe movement that was seen. They do not describe how "
+                "much\n  work was done, and no share of anybody's time is claimed."
+            )
 
     target = output_dir / "identities.json"
     target.write_text(
@@ -635,6 +658,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     identify.add_argument(
         "--limit", type=int, default=0, help="frames per camera (0 = the whole video)"
+    )
+    identify.add_argument(
+        "--no-activity",
+        action="store_true",
+        help="skip Phase 10 pose sampling for employees",
     )
     identify.add_argument(
         "--assign",

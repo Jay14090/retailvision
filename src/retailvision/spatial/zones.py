@@ -91,8 +91,22 @@ class Zone:
         return bool(self.polygon.intersects(Point(floor_xy[0], floor_xy[1])))
 
     def distance_to_boundary_m(self, floor_xy: Sequence[float]) -> float:
-        """Distance from a point to this zone's edge, in metres. Always >= 0."""
+        """Distance from a point to this zone's edge, in metres. Always >= 0.
+
+        Measured to the *edge*, so a point deep inside the zone is far from the
+        boundary. That is what `near_boundary` needs; `distance_to_m` below is
+        the different question of how far away the zone itself is.
+        """
         return float(self.polygon.exterior.distance(Point(floor_xy[0], floor_xy[1])))
+
+    def distance_to_m(self, floor_xy: Sequence[float]) -> float:
+        """How far a point is from this zone. Zero when inside it.
+
+        Phase 10 asks "how far is this employee from their work zone", for which
+        a point inside must answer 0 rather than its distance to the nearest
+        wall.
+        """
+        return float(self.polygon.distance(Point(floor_xy[0], floor_xy[1])))
 
 
 @dataclass(frozen=True, slots=True)
