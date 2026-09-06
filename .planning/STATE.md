@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 0
   completed_plans: 0
-  percent: 22
+  percent: 25
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 08 — Cross-Camera Re-ID (spike first, D-007; Phase 02 still blocked)
+**Current focus:** Phase 09 — Employee Configuration (Phase 02 still blocked)
 
 ## Current Position
 
-Phase: 08 of 32 (Cross-Camera Re-ID) — **NEXT**
-Phases 00, 01, 03, 04, 05, 06, 07 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 09 of 32 (Employee Configuration) — **NEXT**
+Phases 00, 01, 03, 04, 05, 06, 07, 08 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03, 04, 05, 06, 07 COMPLETE; 02 researched — 344 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 07 built: seven editable zones, OUTSIDE as a real value, dwell intervals with a flicker guard, D-013
+Status: Phases 00 (local half), 01, 03-08 COMPLETE; 02 researched — 411 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 08 built: re-ID spike over three backends (D-014 resolves D-007), weighted matching with vetoes, 0 merges on the fixture
 
-Progress: [██░░░░░░░░] 22%
+Progress: [███░░░░░░░] 25%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -87,6 +87,13 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
   real footage, and none may be reported as if it did.
+- D-014 (locked): resolves D-007. `onnx-osnet` is the embedding backend. Ultralytics was
+  DISQUALIFIED by measurement (0.885 mean similarity between different people). OSNet was
+  chosen over `timm` despite a lower probe score, because the probe's positives are
+  augmentations of one photograph and reward invariance rather than identity — and because
+  OSNet adds ZERO VRAM (onnxruntime has no CUDA provider here), satisfying C-001 structurally.
+  Accuracy comparison: NOT EVALUATED until Phase 21. Threshold 0.55 is a starting value from
+  six identities, not a settled operating point.
 - D-013 (locked): zone assignment carries its own error, and the zones as drawn are too small
   for it. Only 5.8% of assignments sat further than the 1.0 m margin from a zone edge (92.8%
   beyond the median error). Entrance, Checkout and EmployeeArea have NO trustworthy interior.
@@ -141,19 +148,13 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 07 complete — zone map, dwell intervals, zoned floor-plan preview, D-013.
-344 tests, ruff clean.
+Stopped at: Phase 08 complete — three embedding backends implemented and measured, weighted
+matching with vetoes, `retailvision identify`, fixture verification. 411 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 08 — cross-camera re-ID, and it **opens with the spike D-007 requires**,
-not with an implementation. Measure ONNX-OSNet (`onnxruntime`, not yet installed), a `timm`
-backbone and Ultralytics embeddings on a public re-ID benchmark under the 4 GiB ceiling; record
-the numbers; pick a winner; write the ADR. The operating threshold comes from that benchmark —
-no blind 0.5 (C-019). The fixture can rehearse the plumbing (known identity crossing between
-camera bands, camera transition graph, spatial and time feasibility) but CANNOT evaluate the
-matching: composited cut-outs say nothing about appearance similarity in a shop.
-
-Note the honest ordering problem: a real re-ID benchmark needs Phase 02's blocked datasets. If
-none is available, the spike measures what it can (throughput and VRAM under the ceiling, which
-are real constraints) and records the accuracy comparison as NOT EVALUATED rather than
-substituting the fixture for it.
+**Next action:** Phase 09 — employee configuration. `config/employees.yaml` with employee_id,
+initialization_zone and expected shift start/end; manual assignment of a GlobalID to an employee;
+and the labelling requirement that is the actual point of the phase — the initialization-zone
+mechanism must be marked a PROTOTYPE ASSUMPTION in code, config and UI, and nothing may present
+employee identity as certain. Phase 10 (pose on employees only, sampled frames, never co-resident
+with another heavy model) follows.

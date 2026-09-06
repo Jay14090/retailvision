@@ -1,15 +1,276 @@
-"""Per-camera processing. Implemented in Phase 03 onward.
+"""Per-camera processing. Phases 03-08.
 
 Drives one video through decode -> detect -> track -> map -> zone for a single
-camera, emitting tracks and zone events.
+camera, emitting tracks, zone events and the person crops re-identification will
+need.
 
-Two constraints shape this stage. Models are loaded and released **stage by
-stage**, never all held at once — 4 GiB does not permit a detector, a re-ID
-backbone and a pose model to be co-resident (D-004). And a bad frame must not
-kill a run: the brief requires that one corrupt frame or one malformed record
-cannot take down a job that has already processed thousands.
+Two constraints shape this stage.
+
+**Models are loaded and released stage by stage, never all held at once.** 4 GiB
+does not permit a detector, a re-ID backbone and a pose model to be co-resident
+(D-004, C-001). So `run_camera` finishes with the detector and releases it, and
+`resolve_identities` loads the embedder afterwards. The crops travel between them
+in memory, which costs RAM rather than VRAM — the resource this machine has.
+
+**A bad frame must not kill a run.** The brief requires that one corrupt frame or
+one malformed record cannot take down a job that has already processed thousands.
+Frame-level failures are counted and logged, and the run continues.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from retailvision.config import load_cameras, load_models_config
+from retailvision.cv.detector import build_detector
+from retailvision.cv.tracker import build_tracker, track_stream
+from retailvision.ingestion.video_loader import VideoStream
+from retailvision.schemas import Track
+from retailvision.spatial.homography import load_homographies
+from retailvision.spatial.zones import ZoneEventBuilder, load_zone_map
+from retailvision.utils.logging import get_logger, stage
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from retailvision.identity.global_identity import GlobalIdentityResolver
+    from retailvision.schemas import CameraConfig, ZoneEvent
+
+__all__ = ["CameraResult", "CropSample", "process_cameras", "resolve_identities", "run_camera"]
+
+log = get_logger(__name__)
+
+
+@dataclass(slots=True)
+class CropSample:
+    """One person crop, kept for the re-ID stage that runs after the detector.
+
+    Held in RAM rather than written to disk: a 20 s two-camera run samples a few
+    hundred crops of a few tens of kilobytes each, and a temp directory would
+    add failure modes for no benefit. A longer run is Phase 27's problem, and
+    the sampling limits in `config/models.yaml` are what bound it.
+    """
+
+    camera_id: str
+    local_track_id: int
+    frame_index: int
+    image: np.ndarray
+
+
+@dataclass(slots=True)
+class CameraResult:
+    """What one camera produced. Deliberately not a database row.
+
+    Phase 15 decides on storage; this is what the stage knows, and putting a
+    schema decision here would freeze it before that phase gets a say.
+    """
+
+    camera: CameraConfig
+    tracks: list[Track] = field(default_factory=list)
+    zone_events: list[ZoneEvent] = field(default_factory=list)
+    crops: list[CropSample] = field(default_factory=list)
+    frames: int = 0
+    failed_frames: int = 0
+    detector_stats: dict[str, object] = field(default_factory=dict)
+    tracker_stats: dict[str, object] = field(default_factory=dict)
+
+    @property
+    def track_ids(self) -> set[int]:
+        return {t.local_track_id for t in self.tracks}
+
+
+def _should_sample(
+    sampled: dict[int, int], track: Track, frame_index: int, config
+) -> bool:
+    """Is this frame worth embedding for this track?
+
+    Three filters, each for a different reason. Enough samples already means the
+    running mean is stable and more is waste. A weak detection is usually a
+    partial person, and a partial person poisons the mean. A tiny crop has too
+    little image left to identify anybody.
+    """
+    count = sampled.get(track.local_track_id, 0)
+    if count >= config.samples_per_track:
+        return False
+    if track.confidence < config.min_crop_confidence:
+        return False
+    if (track.bbox[3] - track.bbox[1]) < config.min_crop_height:
+        return False
+    return frame_index % config.sample_stride == 0
+
+
+def run_camera(
+    camera: CameraConfig,
+    *,
+    limit: int = 0,
+    collect_crops: bool = True,
+    min_dwell_seconds: float = 0.5,
+) -> CameraResult:
+    """Process one camera end to end, releasing the detector before returning.
+
+    `limit` stops after N processed frames; 0 runs the whole video.
+    """
+    models = load_models_config()
+    homography = load_homographies([camera.camera_id]).get(camera.camera_id)
+    zone_map = load_zone_map() if homography is not None else None
+    zone_events = ZoneEventBuilder(min_dwell_seconds=min_dwell_seconds)
+
+    result = CameraResult(camera=camera)
+    detector = build_detector()
+    tracker = build_tracker(camera)
+    last_timestamp = 0.0
+    sampled: dict[int, int] = {}
+
+    try:
+        with stage(log, "process", camera=camera.camera_id), VideoStream(camera) as stream:
+            detector.warmup((stream.probe.height, stream.probe.width))
+            for frame, tracks in track_stream(tracker, detector.detect_stream(stream)):
+                result.frames += 1
+                last_timestamp = frame.timestamp
+
+                try:
+                    if homography is not None:
+                        homography.locate_all(tracks)
+                    if zone_map is not None:
+                        zone_map.locate_all(tracks)
+                        zone_events.update_tracks(tracks)
+
+                    if collect_crops:
+                        for track in tracks:
+                            if not _should_sample(sampled, track, frame.frame_index, models.reid):
+                                continue
+                            x1, y1, x2, y2 = (round(v) for v in track.bbox)
+                            x1, y1 = max(0, x1), max(0, y1)
+                            x2 = min(frame.image.shape[1], x2)
+                            y2 = min(frame.image.shape[0], y2)
+                            if x2 - x1 < 8 or y2 - y1 < 16:
+                                continue
+                            result.crops.append(
+                                CropSample(
+                                    camera_id=camera.camera_id,
+                                    local_track_id=track.local_track_id,
+                                    frame_index=frame.frame_index,
+                                    image=frame.image[y1:y2, x1:x2].copy(),
+                                )
+                            )
+                            sampled[track.local_track_id] = (
+                                sampled.get(track.local_track_id, 0) + 1
+                            )
+
+                    result.tracks.extend(tracks)
+                except Exception as exc:  # one bad frame must not end the run
+                    result.failed_frames += 1
+                    log.warning(
+                        "frame failed after tracking - continuing",
+                        extra={
+                            "camera": camera.camera_id,
+                            "frame": frame.frame_index,
+                            "error": str(exc),
+                        },
+                    )
+
+                if limit and result.frames >= limit:
+                    break
+    finally:
+        # Release before returning, not when the caller remembers to: the whole
+        # point is that the embedder loads into a card the detector has left.
+        result.detector_stats = detector.stats()
+        result.tracker_stats = tracker.stats()
+        detector.unload()
+
+    result.zone_events = zone_events.close(timestamp=last_timestamp)
+    log.info(
+        "camera processed",
+        extra={
+            "camera": camera.camera_id,
+            "frames": result.frames,
+            "tracks": len(result.track_ids),
+            "crops": len(result.crops),
+            "zone_events": len(result.zone_events),
+            "failed_frames": result.failed_frames,
+        },
+    )
+    return result
+
+
+def resolve_identities(
+    results: Sequence[CameraResult],
+    *,
+    cameras: Sequence[CameraConfig] | None = None,
+    offsets: dict[str, float] | None = None,
+) -> GlobalIdentityResolver:
+    """Embed the sampled crops and resolve global identities across cameras.
+
+    Called after every camera has finished, so the embedder loads into a GPU the
+    detector has already left. Crops are embedded in one batched pass rather
+    than per track: batching is the lever that makes the stage affordable, and
+    the spike measured it.
+    """
+    from retailvision.cv.reid import build_embedder
+    from retailvision.identity.global_identity import GlobalIdentityResolver
+
+    config = load_models_config().reid
+    if cameras is None or offsets is None:
+        configured, configured_offsets = load_cameras()
+        cameras = cameras or configured
+        offsets = offsets if offsets is not None else configured_offsets
+
+    resolver = GlobalIdentityResolver(cameras, config, offsets)
+
+    # Every track's timeline first: matching needs first_seen/last_seen and the
+    # floor positions, which come from the tracks rather than the crops.
+    for result in results:
+        for track in result.tracks:
+            resolver.gallery.observe(track)
+
+    crops = [crop for result in results for crop in result.crops]
+    if crops:
+        with stage(log, "embed", crops=len(crops)):
+            embedder = build_embedder(config.backend)
+            try:
+                batch = 16
+                for start in range(0, len(crops), batch):
+                    chunk = crops[start : start + batch]
+                    vectors = embedder.embed([c.image for c in chunk])
+                    for crop, vector in zip(chunk, vectors, strict=True):
+                        resolver.gallery.add_embedding(
+                            crop.camera_id, crop.local_track_id, vector
+                        )
+            finally:
+                unload = getattr(embedder, "unload", None)
+                if unload:
+                    unload()
+
+    # Resolve in order of first appearance. Order matters: a person seen on
+    # cam01 first should seed the identity that their cam02 track then joins,
+    # and resolving in dictionary order would make the result depend on where
+    # tracks happened to be created.
+    for summary in sorted(resolver.gallery.tracks, key=lambda s: (s.first_seen, s.camera_id)):
+        resolver.resolve(summary)
+
+    for result in results:
+        resolver.label(result.tracks)
+    return resolver
+
+
+def process_cameras(
+    camera_ids: Sequence[str] | None = None,
+    *,
+    limit: int = 0,
+) -> tuple[list[CameraResult], GlobalIdentityResolver]:
+    """Run every configured camera, then resolve identities across them.
+
+    The whole Phase 03-08 spine in one call, with the model-residency discipline
+    C-001 requires: one detector at a time, then one embedder, never both.
+    """
+    cameras, offsets = load_cameras()
+    if camera_ids is not None:
+        wanted = set(camera_ids)
+        cameras = [c for c in cameras if c.camera_id in wanted]
+
+    results = [run_camera(camera, limit=limit) for camera in cameras]
+    resolver = resolve_identities(results, cameras=cameras, offsets=offsets)
+    return results, resolver

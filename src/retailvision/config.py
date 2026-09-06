@@ -40,6 +40,7 @@ __all__ = [
     "ModelsConfig",
     "PathsConfig",
     "ProjectConfig",
+    "ReIDConfig",
     "RuntimeConfig",
     "TrackerConfig",
     "config_dir",
@@ -353,9 +354,81 @@ class TrackerConfig(_Strict):
         return self
 
 
+class ReIDWeights(_Strict):
+    """How much each matching term contributes. Phase 08.
+
+    Not normalised to 1 by convention but by construction: `total` divides the
+    weighted sum, so an edit that changes one weight cannot silently change the
+    scale of every score and leave the threshold meaning something different.
+    """
+
+    appearance: float = Field(default=0.45, ge=0.0)
+    time: float = Field(default=0.15, ge=0.0)
+    spatial: float = Field(default=0.25, ge=0.0)
+    transition: float = Field(default=0.10, ge=0.0)
+    confidence: float = Field(default=0.05, ge=0.0)
+
+    @property
+    def total(self) -> float:
+        return (
+            self.appearance + self.time + self.spatial + self.transition + self.confidence
+        )
+
+    @model_validator(mode="after")
+    def _at_least_one_weight(self) -> ReIDWeights:
+        if self.total <= 0:
+            raise ValueError("all re-ID weights are zero, so every score would be 0/0")
+        return self
+
+
+class ReIDConfig(_Strict):
+    """Cross-camera re-identification settings. Phase 08.
+
+    The threshold here is the one C-019 is about: it must come from a
+    measurement, not from habit. D-014 records where this value came from and,
+    just as importantly, what it is not — a probe of six identities is a
+    starting value, not a settled operating point.
+    """
+
+    backend: Literal["onnx-osnet", "timm", "ultralytics"] = "onnx-osnet"
+    samples_per_track: int = Field(default=8, ge=1)
+    sample_stride: int = Field(default=12, ge=1)
+    min_crop_confidence: float = Field(default=0.4, ge=0.0, le=1.0)
+    min_crop_height: int = Field(default=48, ge=1)
+    match_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
+    ambiguity_margin: float = Field(default=0.05, ge=0.0, le=1.0)
+    max_gap_seconds: float = Field(default=120.0, gt=0.0)
+    max_walk_speed_mps: float = Field(default=3.0, gt=0.0)
+    overlap_tolerance_m: float = Field(default=1.5, gt=0.0)
+    weights: ReIDWeights = Field(default_factory=ReIDWeights)
+
+    @model_validator(mode="after")
+    def _threshold_is_reachable(self) -> ReIDConfig:
+        """A threshold no score can reach silently disables matching.
+
+        With `transition` and `time` both capped at 1.0 and appearance rarely
+        above 0.9, a threshold near 1.0 means every person becomes a new
+        identity and the system looks like it is working while doing nothing.
+        """
+        if self.match_threshold >= 0.95:
+            raise ValueError(
+                f"match_threshold={self.match_threshold} is effectively unreachable; "
+                "no cross-camera match would ever be made and every person would "
+                "become a new identity."
+            )
+        if self.ambiguity_margin >= self.match_threshold:
+            raise ValueError(
+                f"ambiguity_margin ({self.ambiguity_margin}) is not smaller than "
+                f"match_threshold ({self.match_threshold}), so every match would be "
+                "reported ambiguous."
+            )
+        return self
+
+
 class ModelsConfig(_Strict):
     detector: DetectorConfig
     tracker: TrackerConfig = Field(default_factory=TrackerConfig)
+    reid: ReIDConfig = Field(default_factory=ReIDConfig)
 
 
 @lru_cache(maxsize=1)

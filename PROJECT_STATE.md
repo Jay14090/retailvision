@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 07 — Floor Plan & Zones** · COMPLETE (zones carry their own error)
+**Phase 08 — Cross-Camera Re-ID** · COMPLETE (spike, then implementation; D-007 resolved)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 08 — Cross-Camera Re-ID** · NEXT (opens with a spike, D-007)
+**Phase 09 — Employee Configuration** · NEXT
 
 ## Completed Phases
 
@@ -30,23 +30,23 @@
 | 04 — Person Detection | **COMPLETE** | `YoloPersonDetector` behind the Phase 01 protocol, fully config-driven. Benchmarked here: 62-98 MiB peak VRAM, ~11 ms/frame at 640 batch 1. `retailvision detect` runs it. |
 | 05 — Local Tracking | **COMPLETE** | Two backends behind one contract (`bytetrack`, `iou`), buffers in seconds, `retailvision track` writes a watchable preview. D-005 resolved by D-011. |
 | 06 — Spatial Mapping | **COMPLETE** | Config-driven homography per camera, degenerate sets refused, no floor position invented for points above the horizon. Foot-point error measured (D-012). |
-| 07 — Floor Plan & Zones | **COMPLETE** | Seven editable polygons, `OUTSIDE` as a real value, assignments carrying their distance to the nearest edge, dwell intervals with a flicker guard. D-013 records that the zones are too small for the measured error. 344 tests. |
+| 07 — Floor Plan & Zones | **COMPLETE** | Seven editable polygons, `OUTSIDE` as a real value, assignments carrying their distance to the nearest edge, dwell intervals with a flicker guard. D-013 records that the zones are too small for the measured error. |
+| 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. 411 tests. |
 
 ## Current Objective
 
-Phase 08 — cross-camera re-identification, the hardest phase in the project and
-the one D-007 deliberately left open. It **opens with a spike**, not an
-implementation: measure ONNX-OSNet via `onnxruntime`, a `timm` backbone and
-Ultralytics embeddings on a public re-ID benchmark under the 4 GiB ceiling,
-record the numbers, pick a winner, write the ADR. No OSNet is assumed to be
-available, and Python 3.13 rules out `torchreid` (D-002).
+Phase 09 — employee configuration. Employees come from a registry in
+`config/employees.yaml` (employee_id, initialization_zone, expected shift start
+and end), not from a hidden heuristic, and a GlobalID can be assigned to an
+employee by hand.
 
-Two things constrain it. The operating similarity threshold must come from the
-measured benchmark — no blind 0.5 ships (C-019). And the fixture can rehearse the
-*plumbing* (a person walking from cam01's band into cam02's, with a known
-identity) but cannot evaluate the matching: its people are composited cut-outs,
-so appearance similarity there means nothing about appearance similarity in a
-shop.
+The phase's real requirement is a labelling one, and it is easy to fail by
+accident: identification must not rest solely on "whoever starts behind the
+cashier". Where that initialization-zone mechanism is used it has to be marked a
+**prototype assumption** in code, in config and in the UI — because whoever
+stands in the employee area is not necessarily an employee, and an employee does
+not have to start there. Nothing in the output may present employee identity as
+certain.
 
 Phase 02 acquisition remains blocked on two human steps and remains the critical
 path for anything that will be *evaluated*.

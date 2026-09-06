@@ -6,7 +6,8 @@ worse than a missing command. `status` reports what the project can actually do;
 `detect` runs the Phase 04 person detector over an image or a configured camera;
 `track` adds Phase 05 tracking and, where a camera is calibrated, Phase 06 floor
 positions and Phase 07 zone assignment, with a zoned top-down plan beside the
-camera view.
+camera view; `identify` spans cameras and resolves Phase 08 global identities,
+printing the reason and confidence behind every association.
 """
 
 from __future__ import annotations
@@ -405,6 +406,95 @@ def _cmd_track(args: argparse.Namespace) -> int:
 
 
 
+def _cmd_identify(args: argparse.Namespace) -> int:
+    """Run every camera and resolve cross-camera identities. Phase 08.
+
+    This is the first command that spans cameras, and it is where the project's
+    central caution becomes visible output: every association is printed with
+    its similarity, its confidence and the reason it was made, because a global
+    id asserted without a reason is exactly the kind of claim this system is not
+    allowed to make.
+    """
+    from retailvision.config import load_app_config
+    from retailvision.cv.detector import DetectorError
+    from retailvision.cv.reid import ReIDError
+    from retailvision.pipeline.processor import process_cameras
+    from retailvision.utils.logging import configure_logging
+
+    configure_logging()
+    output_dir = load_app_config().paths.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        results, resolver = process_cameras(args.cameras, limit=args.limit)
+    except (DetectorError, ReIDError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    for result in results:
+        print(
+            f"  {result.camera.camera_id}: {result.frames} frame(s), "
+            f"{len(result.track_ids)} track(s), {len(result.crops)} crop(s) embedded, "
+            f"{len(result.zone_events)} zone event(s)"
+            + (f", {result.failed_frames} frame(s) failed" if result.failed_frames else "")
+        )
+
+    stats = resolver.stats()
+    print(
+        f"\n{stats['local_tracks']} local track(s) -> "
+        f"{stats['global_identities']} global identit(y/ies), "
+        f"{stats['cross_camera_identities']} spanning more than one camera, "
+        f"{stats['ambiguous']} ambiguous"
+    )
+    for identity in sorted(resolver.identities, key=lambda i: (i.global_id, i.camera_id)):
+        similarity = (
+            f"{identity.reid_similarity:.3f}" if identity.reid_similarity is not None else "  -  "
+        )
+        print(
+            f"  {identity.global_id}  {identity.camera_id}/#{identity.local_track_id:<3} "
+            f"{identity.first_seen:6.2f}-{identity.last_seen:6.2f}s  "
+            f"sim {similarity}  conf {identity.match_confidence:.2f}  "
+            f"{identity.match_reason}"
+        )
+
+    target = output_dir / "identities.json"
+    target.write_text(
+        json.dumps(
+            {
+                "stats": stats,
+                "identities": [
+                    {
+                        "global_id": i.global_id,
+                        "camera_id": i.camera_id,
+                        "local_track_id": i.local_track_id,
+                        "first_seen": round(i.first_seen, 4),
+                        "last_seen": round(i.last_seen, 4),
+                        "reid_similarity": (
+                            round(i.reid_similarity, 4)
+                            if i.reid_similarity is not None
+                            else None
+                        ),
+                        "match_reason": i.match_reason,
+                        "match_confidence": round(i.match_confidence, 4),
+                        "is_employee": i.is_employee,
+                        "employee_id": i.employee_id,
+                    }
+                    for i in resolver.identities
+                ],
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print(f"\nWrote {target}")
+    print(
+        "Re-identification accuracy is NOT EVALUATED: the footage is the synthetic\n"
+        "fixture, whose people are composited from two cut-outs (D-010, D-014)."
+    )
+    return 0
+
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="retailvision", description=__doc__)
     parser.add_argument("--version", action="version", version=f"retailvision {__version__}")
@@ -462,6 +552,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="seconds a zone visit must last to be recorded (flicker guard)",
     )
     track.set_defaults(func=_cmd_track)
+
+    identify = sub.add_parser(
+        "identify",
+        help="run every camera and resolve cross-camera identities (Phase 08)",
+    )
+    identify.add_argument(
+        "--cameras", nargs="+", help="camera ids (default: all configured)"
+    )
+    identify.add_argument(
+        "--limit", type=int, default=0, help="frames per camera (0 = the whole video)"
+    )
+    identify.set_defaults(func=_cmd_identify)
 
     # `demo` lands in Phase 27; declared here so the gap is visible, not silent.
     demo = sub.add_parser("demo", help="run the end-to-end demo (not implemented until Phase 27)")

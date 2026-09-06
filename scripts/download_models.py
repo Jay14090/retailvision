@@ -81,6 +81,17 @@ ASSETS: tuple[Asset, ...] = (
         licence="AGPL-3.0 (Ultralytics)",
     ),
     Asset(
+        name="osnet-onnx",
+        url=(
+            "https://huggingface.co/anriha/osnet_x0_25_msmt17/resolve/main/"
+            "osnet_x0_25_msmt17.onnx"
+        ),
+        target=ROOT / "models" / "osnet_x0_25_msmt17.onnx",
+        purpose="re-ID embeddings (Phase 08 default, D-014) - runs on CPU via onnxruntime",
+        default=True,
+        licence="MIT (model card); weights trained on MSMT17 - see docs/dataset.md",
+    ),
+    Asset(
         name="yolo11s",
         url=f"{ASSETS_BASE}/yolo11s.pt",
         target=ROOT / "models" / "yolo11s.pt",

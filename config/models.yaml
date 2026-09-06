@@ -114,3 +114,76 @@ tracker:
   # spurious box should not create a customer; the cost is that a real person is
   # invisible for their first frame or two.
   min_hits: 2
+
+# --------------------------------------------------------------------------- #
+# Cross-camera re-identification. Phase 08.
+# --------------------------------------------------------------------------- #
+reid:
+  # onnx-osnet | timm | ultralytics
+  #
+  # Chosen by measurement, not assumption — DECISIONS.md D-014, measured in
+  # docs/benchmarks/reid-spike.md. `ultralytics` was disqualified there: it
+  # scored two visibly different people at 0.88 mean similarity, i.e. it
+  # measures "is this a person", which every crop already satisfies.
+  #
+  # `onnx-osnet` runs on the CPU (plain onnxruntime has no CUDA provider), which
+  # on this 4 GiB card is a feature rather than a compromise: a re-ID model that
+  # never touches the GPU cannot be co-resident with the detector, so C-001 is
+  # satisfied structurally instead of by scheduling.
+  backend: onnx-osnet
+
+  # Crops embedded per track. The spike measured ~3 ms per crop, so embedding
+  # every person in every frame would cost ~375 ms per second of video at five
+  # shoppers and 25 fps. A handful of frames per track, averaged, is what makes
+  # the stage affordable — and the mean is also more stable than any single
+  # crop, which may have caught the person mid-stride or half occluded.
+  samples_per_track: 8
+
+  # Frames to skip between sampled crops for one track.
+  sample_stride: 12
+
+  # Crops below this detection confidence are not embedded at all: a weak box is
+  # usually a partial person, and a partial person poisons the running mean.
+  min_crop_confidence: 0.4
+
+  # Smallest crop worth embedding, in pixels. Below this there is not enough
+  # image left to identify anybody, and including them makes the mean worse.
+  min_crop_height: 48
+
+  # --- the operating point (C-019) ---
+  #
+  # NOT a blind 0.5. This comes from the spike's best-F1 threshold, adjusted for
+  # the fact that the score below is a weighted blend rather than raw appearance
+  # similarity. It is a STARTING VALUE derived from a probe of six identities,
+  # explicitly to be re-derived in Phase 21 against a real benchmark once
+  # Phase 02 unblocks. See docs/benchmarks/reid-spike.md.
+  match_threshold: 0.55
+
+  # If the best and second-best candidates are within this, the evidence has not
+  # separated them. The resolver records AMBIGUOUS and starts a new identity
+  # rather than guessing — one wrong merge fuses two people's journeys, and
+  # nothing downstream can detect it afterwards.
+  ambiguity_margin: 0.05
+
+  # A person reappearing after longer than this is treated as somebody new.
+  max_gap_seconds: 120.0
+
+  # Walking speed used for spatial feasibility. 1.4 m/s is an ordinary pace;
+  # this is the ceiling above which a "match" implies a sprint.
+  max_walk_speed_mps: 3.0
+
+  # How far apart two simultaneous sightings of one person may be placed by two
+  # overlapping cameras before they stop looking like the same person. Set from
+  # the measured foot-point error (D-012: p95 ~1 m), not from taste.
+  overlap_tolerance_m: 1.5
+
+  # How much each term contributes. Appearance leads, but deliberately does not
+  # dominate: the spike separated same from different people by 0.41 on a small
+  # probe, which is real evidence and nowhere near proof. Geometry and timing
+  # are what keep a plausible-looking coat from merging two shoppers.
+  weights:
+    appearance: 0.45
+    time: 0.15
+    spatial: 0.25
+    transition: 0.10
+    confidence: 0.05

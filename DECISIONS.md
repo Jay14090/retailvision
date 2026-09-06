@@ -425,3 +425,86 @@ person stood. Concretely:
 - Phases 12, 16 and 17 must carry this forward. A funnel built on zone
   transitions inherits every boundary error in it, and no downstream number may
   present a zone as a fact.
+
+---
+
+## D-014 — D-007 resolved: ONNX OSNet, chosen from a probe that could only disqualify
+
+**Date:** 2026-09-06 · **Phase:** 08 · **Status:** Accepted (resolves D-007)
+
+**Context.** D-002 ruled out `torchreid` (no Python 3.13 support), which is the
+usual route to OSNet, and D-007 refused to pick a replacement on paper: Phase 08
+had to open with a spike measuring an ONNX OSNet under `onnxruntime`, a `timm`
+backbone, and Ultralytics' own embeddings, under the 4 GiB ceiling.
+
+All three were implemented in `cv/reid.py` — running code, not documentation —
+and measured by `scripts/spike_reid.py` over 6 real identities from
+`data/samples/`, each expanded into 8 views (rescaled, blurred, JPEG-compressed,
+brightened, darkened, half-occluded).
+
+| Backend | Dim | Device | ms/crop | VRAM added | Same person | Different people | Separation | AUC |
+|---|---|---|---|---|---|---|---|---|
+| `onnx-osnet` | 512 | CPU | 3.12 | **0 MiB** | 0.832 | 0.422 | 0.411 | 0.986 |
+| `timm` (mobilenetv3) | 1024 | CUDA | 3.28 | 40 MiB | 0.803 | 0.287 | **0.517** | 0.993 |
+| `ultralytics` (yolo11n) | 256 | CUDA | 5.06 | 496 MiB | 0.984 | **0.885** | 0.099 | 0.903 |
+
+**Decision.** `reid.backend: onnx-osnet`.
+
+**Ultralytics is disqualified, and that verdict is safe.** It scored two visibly
+different people at 0.885 mean similarity, with a maximum of 0.991. It is
+measuring "is this a person", which every crop already satisfies. Six identities
+is nowhere near enough to rank candidates, but it is more than enough to rule
+out one whose different-people similarity sits at 0.99 — and it costs 496 MiB of
+a 4096 MiB card to do it.
+
+**OSNet over timm, despite timm scoring higher.** The probe's positives are
+augmented copies of the *same photograph*, so it rewards invariance to blur,
+scale and exposure — precisely what an ImageNet backbone is good at — and never
+tests the thing re-ID is actually hard at: the same person from a different
+angle, on a different day, in a different pose. The probe is therefore biased
+towards a generic backbone by construction, and reading its ranking as a result
+would be reading an artefact. On the axes it *can* measure honestly, OSNet is
+the better fit: it is the only candidate trained to discriminate identities
+rather than object classes, and it adds **zero VRAM** because plain
+`onnxruntime` has no CUDA provider and runs it on the CPU.
+
+That last point deserves stating plainly, because it looks like a limitation and
+is not. C-001 forbids two heavy models resident at once on this card. A re-ID
+model that never touches the GPU cannot violate that rule — the constraint is
+satisfied structurally rather than by scheduling — and 3 ms per crop on the CPU
+is affordable at the sampling rate this phase uses (8 crops per track, not per
+frame).
+
+**The accuracy comparison between OSNet and timm is NOT EVALUATED**, and stays
+that way until Phase 21 runs a real re-ID benchmark, which needs Phase 02.
+
+**The operating threshold (C-019).** The spike's best-F1 point for OSNet was
+0.543 on raw appearance similarity. The shipped `match_threshold` is 0.55 on the
+*weighted* score, of which appearance is 45%. Both numbers are starting values
+derived from a probe of six identities, and `config/models.yaml` says so where
+somebody changing them will read it. No blind 0.5 ships; nor does a number
+dressed up as more settled than it is.
+
+**Two things the fixture taught us, one of them a bug.**
+
+The fixture composites five walkers from two cut-outs, so measured appearance
+similarity between *different* fixture people runs 0.96-0.99. Appearance is
+near-useless there and geometry carries the score — which is exactly why
+`scripts/verify_reid.py` is labelled a plumbing check and not an accuracy
+measurement.
+
+And running it exposed a real defect: three concurrent cam02 tracks were each
+independently matched to the same cam01 track and all three collapsed into one
+identity. The same-camera veto only ever compared the *pair* being scored and
+never asked who was already in that identity. A concurrency veto now rejects any
+match to an identity that already holds an overlapping track on the same
+camera — one person cannot be two simultaneous tracks in one view. After the
+fix, over the full clip: 5 people, 10 global identities, **0 merges**, 4 splits,
+and 5 of 5 cross-camera identities covering exactly one person.
+
+**Consequence.** The trade is deliberate and one-directional: the threshold, the
+ambiguity margin and the vetoes buy *splits* (one person across several ids, which
+understates dwell and inflates the visitor count) to avoid *merges* (two people
+fused into one journey, which nothing downstream can detect). Phase 12's
+journeys and Phase 16's funnel inherit that bias and must describe it, not
+average over it.

@@ -4,6 +4,71 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 08 — Cross-Camera Re-ID (COMPLETE)
+
+**The spike D-007 demanded, then the implementation.**
+
+**Added**
+- `cv/reid.py` — all three candidates implemented, so the spike compared running
+  code rather than documentation: `OnnxOsnetEmbedder`, `TimmEmbedder`,
+  `UltralyticsEmbedder`, behind the Phase 01 protocol.
+- `scripts/spike_reid.py` + `docs/benchmarks/reid-spike.md` — 6 real identities
+  from `data/samples/`, each expanded into 8 views (rescale, blur, JPEG,
+  brightness, occlusion) standing in for a second camera. Reports separation and
+  a threshold-free AUC, and says in its own header that it can **disqualify** a
+  candidate but cannot **rank** the survivors.
+- `identity/global_identity.py` — weighted matching over appearance, time
+  feasibility, the camera transition graph, spatial feasibility and track
+  confidence. Two of those are vetoes rather than weights: a physically
+  impossible transition is rejected however similar two people look.
+- **AMBIGUOUS is a result.** Two candidates within the margin start a new
+  identity rather than forcing a choice, and the reason is recorded verbatim.
+- Every association stores `reid_similarity`, `match_confidence` and a
+  human-readable `match_reason`, so `retailvision identify` can print *why* two
+  tracks were joined instead of asserting that they were.
+- **One clock.** Every time comparison happens in scene time — video timestamp
+  plus that camera's start offset — because the fixture's second camera starts
+  1.4 s late and real recordings are worse.
+- `pipeline/processor.py` — the Phase 03-08 spine in one call, with the model
+  residency discipline C-001 requires: detectors load and unload per camera, then
+  the embedder loads into a card they have left. Never both.
+- `retailvision identify`, `scripts/verify_reid.py` +
+  `docs/benchmarks/reid-fixture.md`.
+- `tests/test_reid.py` (38) and `tests/test_global_identity.py` (29). The
+  embedder contract is parameterised across all three backends, because a
+  requirement only the default meets is not a contract.
+
+**Decisions**
+- **D-014** resolves D-007: `onnx-osnet`. Ultralytics was disqualified on
+  measurement (0.885 mean similarity between *different* people — it measures "is
+  this a person"). OSNet was chosen over `timm` despite scoring lower, because the
+  probe's positives are augmentations of one photograph and therefore reward
+  invariance rather than identity: reading its ranking as a result would be
+  reading an artefact. OSNet adds **zero VRAM** — plain `onnxruntime` has no CUDA
+  provider, so it runs on the CPU, which on this card satisfies C-001
+  structurally instead of by scheduling.
+
+**Measured, not quoted** (`docs/benchmarks/reid-spike.md`, `reid-fixture.md`)
+- Separation between same-person and different-people similarity: OSNet 0.411,
+  timm 0.517, Ultralytics 0.099.
+- VRAM added: OSNet 0 MiB, timm 40 MiB, Ultralytics 496 MiB of 4096.
+- Threshold 0.55 on the weighted score, from the spike's best-F1 point of 0.543
+  on raw appearance — a starting value from six identities, labelled as such
+  where somebody changing it will read it (C-019: no blind 0.5).
+- On the fixture: 5 people, 10 global identities, **0 merges**, 4 splits, 5/5
+  cross-camera identities covering exactly one person. Appearance is
+  near-degenerate there (different fixture people score 0.96-0.99 because they
+  share cut-outs), so this checks the plumbing and not the matching.
+
+**Fixed**
+- **Concurrency veto.** Three concurrent cam02 tracks were each independently
+  matched to the same cam01 track and all three collapsed into one identity: the
+  same-camera veto compared only the pair being scored and never asked who was
+  already in that identity. One person cannot be two simultaneous tracks in one
+  view. Found by running the pipeline, not by reading it.
+- Candidates are now scored per *identity* rather than per track, so one identity
+  can no longer occupy both top places and look ambiguous against itself.
+
 ### Phase 07 — Floor Plan & Zones (COMPLETE)
 
 **Added**

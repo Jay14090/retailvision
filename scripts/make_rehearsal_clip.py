@@ -126,6 +126,12 @@ class Walker:
     waypoints: list[tuple[float, float]]
     speed_mps: float
     crop: Cutout
+    # Which cut-out this walker was drawn from. Recorded because two walkers
+    # sharing one are a HARD NEGATIVE for re-identification - the same coat,
+    # mirrored and slightly re-tinted - and a spike that lumps those in with
+    # genuinely different-looking people reports an average of two different
+    # questions.
+    crop_index: int = 0
     phase: float = 0.0
     # Per-person brightness/tint, so two walkers sharing a cut-out are not
     # pixel-identical. Phase 08 has to distinguish people by appearance; giving
@@ -420,6 +426,7 @@ def make_walkers(count: int, crops: list[Cutout], rng: random.Random) -> list[Wa
                 # distinguish beyond appearance.
                 speed_mps=rng.uniform(0.7, 1.35),
                 crop=crops[i % len(crops)],
+                crop_index=i % len(crops),
                 phase=rng.uniform(0.0, 6.0),
                 # Small: enough that two walkers sharing a cut-out are not
                 # pixel-identical, not so much that a person turns pink and
@@ -729,6 +736,7 @@ def main(argv: list[str] | None = None) -> int:
                 "person_id": w.person_id,
                 "speed_mps": round(w.speed_mps, 3),
                 "mirrored": w.flip,
+                "crop_index": w.crop_index,
                 "waypoints": w.waypoints,
                 "phase_m": round(w.phase, 3),
             }

@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 07 of 31 complete — zoned floor plan.** Working today:
+**Phase 08 of 31 complete — people followed across cameras.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -37,8 +37,10 @@ homography putting every track on the floor in metres — with the foot-point
 assumption's cost measured
 ([`docs/benchmarks/homography.md`](docs/benchmarks/homography.md)) rather than
 assumed away — and seven editable zones turning those positions into dwell
-intervals. Next is Phase 08, cross-camera identity, which opens with a spike
-rather than an assumption.
+intervals, and cross-camera identity whose embedding backend was chosen by
+measuring three candidates rather than by assuming one
+([`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md)). Next is
+Phase 09, the employee registry.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -136,6 +138,20 @@ python -m retailvision track --camera cam01
 python scripts/verify_homography.py
 ```
 
+## Following people across cameras
+
+```bash
+# Every association is printed with its similarity, its confidence and the
+# reason it was made. A global id asserted without a reason is a claim this
+# system is not allowed to make.
+python -m retailvision identify
+
+# Re-run the spike that chose the embedding backend, or check the resolver
+# against the fixture's ground truth.
+python scripts/spike_reid.py
+python scripts/verify_reid.py
+```
+
 ## Configuration
 
 Nothing important is hard-coded. Everything tunable lives in `config/`:
@@ -168,8 +184,15 @@ reports `NOT EVALUATED` rather than inventing a number. See
 
 ## Limitations
 
-- Cross-camera identity is **probabilistic**. Every global ID carries a confidence;
-  the system does not pretend each one is correct.
+- Cross-camera identity is **probabilistic**. Every global ID carries a confidence,
+  a similarity and the reason it was assigned; the system does not pretend each one
+  is correct. Where the evidence does not separate two candidates it records
+  AMBIGUOUS and starts a new identity rather than guessing — so the system splits
+  people apart more often than it fuses them together, deliberately.
+- Re-identification accuracy is **NOT EVALUATED**. The embedding backend was chosen
+  from a six-identity probe that could disqualify a candidate but not rank the
+  survivors; a real Rank-1/mAP number needs a benchmark this project does not yet
+  have (`DECISIONS.md` D-014).
 - POS-to-person association has three outcomes — `MATCHED`, `AMBIGUOUS`,
   `UNMATCHED`. Transactions are never force-fitted onto a person.
 - Employee metrics describe **observed activity**, not productivity. Movement is
@@ -196,6 +219,8 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - [`docs/benchmarks/detector.md`](docs/benchmarks/detector.md) — measured on this machine
 - [`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md) — backend comparison, fixture diagnostics only
 - [`docs/benchmarks/homography.md`](docs/benchmarks/homography.md) — what the foot-point assumption costs
+- [`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md) — three embedding backends, measured
+- [`docs/benchmarks/reid-fixture.md`](docs/benchmarks/reid-fixture.md) — cross-camera plumbing check
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

@@ -12,6 +12,14 @@
 # person could plausibly get from this camera's field of view to that one.
 # Deliberately conservative: too small merely fails to reject an impossible
 # match, while too large rejects real ones.
+#
+# ZERO IS NOT A MISSING VALUE HERE. Two cameras whose fields of view overlap can
+# legitimately see the same person at the same instant, so their minimum travel
+# time is genuinely 0.0 - and a non-zero value would reject every real match
+# between them. cam01 and cam02 overlap across the 2.5-5.5 m band of the floor
+# (see config/cameras.yaml's calibration and docs/rehearsal-footage.md), so 0.0
+# is correct for this pair and would be wrong for two cameras at opposite ends
+# of a corridor.
 
 cameras:
   - camera_id: cam01
@@ -21,7 +29,7 @@ cameras:
     height: 1080
     description: Entrance and main aisle
     neighbours:
-      cam02: 4.0
+      cam02: 0.0    # overlapping fields of view - see the note above
 
     # Floor calibration (Phase 06). `source_points` are pixels in this camera's
     # frame; `map_points` are the floor positions in metres they correspond to,
@@ -48,7 +56,7 @@ cameras:
     height: 1080
     description: Checkout area
     neighbours:
-      cam01: 4.0
+      cam01: 0.0    # overlapping fields of view - see the note above
 
     # cam02 watches the far half of the store from the opposite end, so its
     # floor quad is listed starting from the (12, 8) corner. The overlap with
