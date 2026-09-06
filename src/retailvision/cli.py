@@ -5,7 +5,8 @@ real: a command that prints a plausible-looking result it did not compute is
 worse than a missing command. `status` reports what the project can actually do;
 `detect` runs the Phase 04 person detector over an image or a configured camera;
 `track` adds Phase 05 tracking and, where a camera is calibrated, Phase 06 floor
-positions with a top-down plan beside the camera view.
+positions and Phase 07 zone assignment, with a zoned top-down plan beside the
+camera view.
 """
 
 from __future__ import annotations
@@ -169,16 +170,23 @@ def _cmd_track(args: argparse.Namespace) -> int:
     """
     import cv2
 
-    from retailvision.config import load_app_config, load_cameras, load_models_config
+    from retailvision.config import (
+        ConfigError,
+        load_app_config,
+        load_cameras,
+        load_models_config,
+    )
     from retailvision.cv.detector import DetectorError, build_detector
     from retailvision.cv.tracker import TrackerError, build_tracker, track_stream
     from retailvision.ingestion.video_loader import VideoStream, VideoStreamError
     from retailvision.spatial.homography import HomographyError, load_homographies
+    from retailvision.spatial.zones import ZoneError, ZoneEventBuilder, load_zone_map
     from retailvision.utils.logging import configure_logging
     from retailvision.utils.visualise import (
         draw_floor_plan,
         draw_footer,
         draw_tracks,
+        draw_zones,
         side_by_side,
     )
 
@@ -218,12 +226,30 @@ def _cmd_track(args: argparse.Namespace) -> int:
         if homography is None:
             print(f"  {camera.camera_id} has no calibration - floor positions omitted")
 
+    # Phase 07: names for those positions. Zones need a floor position, so a
+    # camera with no calibration has no zones either - stated, not silent.
+    zone_map = None
+    zone_events = None
+    # Every assignment's distance to the nearest zone edge. Kept in full rather
+    # than counted against one threshold: a single "94% near a boundary" number
+    # depends entirely on which error percentile the margin was set from, and
+    # the distribution says what the threshold cannot.
+    boundary_distances: list[float] = []
+    if homography is not None and not args.no_zones:
+        try:
+            zone_map = load_zone_map()
+        except (ConfigError, ZoneError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        zone_events = ZoneEventBuilder(min_dwell_seconds=args.min_dwell)
+
     jsonl_path = output_dir / f"tracks_{camera.camera_id}.jsonl"
     preview_path = output_dir / f"tracking_preview_{camera.camera_id}.mp4"
     # Recent foot positions per id. Bounded: an unbounded trail would grow
     # without limit over a long run and clutter the frame beyond reading.
     trails: dict[int, list[tuple[float, float]]] = {}
     floor_trails: dict[int, list[tuple[float, float]]] = {}
+    last_timestamp = 0.0
     off_floor: set[int] = set()
     writer = None
     frames_seen = 0
@@ -235,9 +261,17 @@ def _cmd_track(args: argparse.Namespace) -> int:
             for frame, tracks in track_stream(tracker, detector.detect_stream(stream)):
                 frames_seen += 1
                 total_tracks += len(tracks)
+                last_timestamp = frame.timestamp
 
                 if homography is not None:
                     homography.locate_all(tracks)
+                if zone_map is not None:
+                    for track in tracks:
+                        assignment = zone_map.assign(track.floor_xy)
+                        track.zone = assignment.zone_id
+                        if track.floor_xy is not None:
+                            boundary_distances.append(assignment.distance_to_boundary_m)
+                    zone_events.update_tracks(tracks)
 
                 for track in tracks:
                     x1, _, x2, y2 = track.bbox
@@ -265,6 +299,9 @@ def _cmd_track(args: argparse.Namespace) -> int:
                             "floor_xy": (
                                 [round(v, 4) for v in t.floor_xy] if t.floor_xy else None
                             ),
+                            # OUTSIDE is a real answer - an aisle between two
+                            # zones - and is never the same as an absent one.
+                            "zone": t.zone,
                         }
                         for t in tracks
                     ],
@@ -290,6 +327,13 @@ def _cmd_track(args: argparse.Namespace) -> int:
                             },
                             trails=floor_trails,
                         )
+                        if zone_map is not None:
+                            draw_zones(
+                                plan,
+                                zone_map.zones,
+                                60,
+                                boundary_margin_m=zone_map.boundary_margin_m,
+                            )
                         annotated = side_by_side(annotated, plan)
                     if writer is None:
                         writer = cv2.VideoWriter(
@@ -325,6 +369,34 @@ def _cmd_track(args: argparse.Namespace) -> int:
         if off_floor:
             print(f"  {len(off_floor)} track(s) mapped outside the floor plan: "
                   f"{sorted(off_floor)}")
+    if zone_map is not None and boundary_distances:
+        events = zone_events.close(timestamp=last_timestamp)
+        dwell: dict[str, float] = {}
+        for event in events:
+            if event.duration_seconds is not None:
+                dwell[event.zone_id] = dwell.get(event.zone_id, 0.0) + event.duration_seconds
+        print(f"  zones: {len(events)} dwell interval(s) over {len(zone_map)} zone(s)")
+        for zone_id, seconds in sorted(dwell.items(), key=lambda kv: -kv[1]):
+            print(f"    {zone_id:<14} {seconds:7.1f} s")
+
+        # How far assignments sat from the nearest edge, against the measured
+        # foot-point error (D-012). The margin is set from the p95, so the
+        # figure against it is the pessimistic reading and the one against the
+        # median is the optimistic one. Both are printed because quoting either
+        # alone would be a choice dressed as a measurement.
+        total = len(boundary_distances)
+        for label, radius in (
+            ("median foot-point error (0.05 m)", 0.05),
+            ("half the margin", zone_map.boundary_margin_m / 2),
+            (f"the full margin ({zone_map.boundary_margin_m} m, ~p95)",
+             zone_map.boundary_margin_m),
+        ):
+            safe = sum(1 for d in boundary_distances if d > radius)
+            print(f"    {safe / total:6.1%} of assignments were further than "
+                  f"{label} from a zone edge")
+        print("    a zone within that distance is a claim, not a fact (D-012, D-013)")
+        print(f"  flicker suppressed: {zone_events.stats()['suppressed_flicker']} "
+              "sub-threshold visit(s)")
     print(f"Wrote {jsonl_path}")
     if not args.no_preview and frames_seen:
         print(f"Wrote {preview_path}  <- watch this: the ids are the claim")
@@ -379,6 +451,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-floor",
         action="store_true",
         help="skip Phase 06 floor mapping even where a calibration exists",
+    )
+    track.add_argument(
+        "--no-zones", action="store_true", help="skip Phase 07 zone assignment"
+    )
+    track.add_argument(
+        "--min-dwell",
+        type=float,
+        default=0.5,
+        help="seconds a zone visit must last to be recorded (flicker guard)",
     )
     track.set_defaults(func=_cmd_track)
 

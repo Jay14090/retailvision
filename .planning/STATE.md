@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 0
   completed_plans: 0
-  percent: 19
+  percent: 22
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 07 — Floor Plan & Zones (Phase 02 acquisition still blocked on human steps)
+**Current focus:** Phase 08 — Cross-Camera Re-ID (spike first, D-007; Phase 02 still blocked)
 
 ## Current Position
 
-Phase: 07 of 32 (Floor Plan & Zones) — **NEXT**
-Phases 00, 01, 03, 04, 05, 06 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 08 of 32 (Cross-Camera Re-ID) — **NEXT**
+Phases 00, 01, 03, 04, 05, 06, 07 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03, 04, 05, 06 COMPLETE; 02 researched — 317 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 06 built: config-driven homography per camera, floor plan preview, foot-point error measured (D-012)
+Status: Phases 00 (local half), 01, 03, 04, 05, 06, 07 COMPLETE; 02 researched — 344 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 07 built: seven editable zones, OUTSIDE as a real value, dwell intervals with a flicker guard, D-013
 
-Progress: [██░░░░░░░░] 19%
+Progress: [██░░░░░░░░] 22%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -87,6 +87,11 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
   real footage, and none may be reported as if it did.
+- D-013 (locked): zone assignment carries its own error, and the zones as drawn are too small
+  for it. Only 5.8% of assignments sat further than the 1.0 m margin from a zone edge (92.8%
+  beyond the median error). Entrance, Checkout and EmployeeArea have NO trustworthy interior.
+  The lever is fewer, larger zones — a config edit. Phases 12, 16 and 17 must carry this: a
+  funnel built on zone transitions inherits every boundary error in it.
 - D-012 (locked): Phase 06 reports the calibration residual (self-consistency, metres) and the
   foot-point error on the fixture (a LOWER BOUND), and leaves positional accuracy on a real floor
   NOT EVALUATED. The foot-point error's tail is systematic — a raised box bottom always places a
@@ -136,12 +141,19 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 06 complete — homography module, calibration tooling, floor-plan preview,
-foot-point error measured, D-012. 317 tests, ruff clean.
+Stopped at: Phase 07 complete — zone map, dwell intervals, zoned floor-plan preview, D-013.
+344 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 07 — floor plan and zones. Seven named polygons in `config/zones.yaml`,
-point-in-polygon assignment (shapely is already installed), points outside every zone labelled
-explicitly rather than dropped, every track resolving to `(GlobalID, timestamp, X, Y, zone)`, and
-editing a polygon changing behaviour with no code change. Carry D-012's caveat: near a boundary
-the assignment is inside the foot-point error, so a zone is a claim rather than a fact.
+**Next action:** Phase 08 — cross-camera re-ID, and it **opens with the spike D-007 requires**,
+not with an implementation. Measure ONNX-OSNet (`onnxruntime`, not yet installed), a `timm`
+backbone and Ultralytics embeddings on a public re-ID benchmark under the 4 GiB ceiling; record
+the numbers; pick a winner; write the ADR. The operating threshold comes from that benchmark —
+no blind 0.5 (C-019). The fixture can rehearse the plumbing (known identity crossing between
+camera bands, camera transition graph, spatial and time feasibility) but CANNOT evaluate the
+matching: composited cut-outs say nothing about appearance similarity in a shop.
+
+Note the honest ordering problem: a real re-ID benchmark needs Phase 02's blocked datasets. If
+none is available, the spike measures what it can (throughput and VRAM under the ceiling, which
+are real constraints) and records the accuracy comparison as NOT EVALUATED rather than
+substituting the fixture for it.

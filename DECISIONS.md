@@ -364,3 +364,64 @@ a matrix with the other sign, every real floor position was being rejected as
 behind the camera. The matrix is now normalised against its own calibration
 points at construction. Found by a test, not by a run; a run would have shown an
 empty floor plan and no error.
+
+---
+
+## D-013 — Zone assignment is reported with its error, and the zones are too small for it
+
+**Date:** 2026-09-06 · **Phase:** 07 · **Status:** Accepted
+
+**Context.** Phase 07 turns floor positions into named zones. D-012 had already
+measured the foot-point error: median a few centimetres, p95 roughly a metre,
+and systematically biased — an occluded or clipped box always places a person
+*further* from the camera than they are. Zone assignment is where that error
+stops being a number in a benchmark file and starts changing what the analytics
+say.
+
+**Decision.** Three things, none of which is "pick a threshold and move on".
+
+1. `assign()` returns a `ZoneAssignment`, not a string: the zone id, the
+   distance to the nearest edge, and whether that distance is inside the
+   configured margin. A caller that wants the bare id can still take it, but the
+   uncertainty is there to be used rather than absent by design.
+2. `OUTSIDE` is a real value. A person in an aisle between two zones is in no
+   zone, and that is a fact about them. Dropping those rows would delete the
+   aisle traffic a store cares about and quietly understate every dwell total.
+3. `ZoneEventBuilder` suppresses visits shorter than `min_dwell_seconds`. This
+   is not tidiness — it is the direct consequence of (1). A person standing on a
+   boundary oscillates across it frame to frame, and recorded naively that is
+   dozens of fictional half-second visits alternating between two zones.
+
+**The uncomfortable measurement.** Running the shipped zones over the fixture,
+with the margin set from D-012's p95:
+
+| Distance from the nearest zone edge | Share of assignments beyond it |
+|---|---|
+| 0.05 m (the *median* foot-point error) | 92.8% |
+| 0.50 m (half the margin) | 39.2% |
+| 1.00 m (the full margin, ~p95) | **5.8%** |
+
+Read pessimistically, 94% of zone assignments are inside the error. The zones as
+drawn are 2.4 m across, so a one-metre margin eats almost all of them, and
+Entrance, Checkout and EmployeeArea — all under 1.5 m deep — have **no
+trustworthy interior at all**. The floor-plan preview shades that band, and on
+those three zones the shading covers the whole polygon.
+
+**Consequence.** Both readings are printed, and neither is quoted alone:
+choosing the median makes the system look reliable and choosing the p95 makes it
+look useless, and the honest position is that it depends where in the zone a
+person stood. Concretely:
+
+- Zone dwell is trustworthy for someone standing *in* an area and unreliable for
+  someone at its edge — which is exactly the shopper browsing a shelf, i.e. the
+  one an analytic most wants to describe.
+- The lever a store actually has is **drawing fewer, larger zones**, and that is
+  a config edit, not a code change. Zones comparable in size to the error are
+  not worth having.
+- The other lever, reducing the error, is real but out of scope here: it needs a
+  better foot estimate than the bottom edge of a box (pose keypoints, or
+  rejecting boxes clipped by the frame). Recorded as a known limitation rather
+  than a to-do, since Phase 10's pose model runs on employees only.
+- Phases 12, 16 and 17 must carry this forward. A funnel built on zone
+  transitions inherits every boundary error in it, and no downstream number may
+  present a zone as a fact.

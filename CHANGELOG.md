@@ -4,6 +4,53 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 07 — Floor Plan & Zones (COMPLETE)
+
+**Added**
+- `spatial/zones.py` — the seven zones the brief names, as editable polygons in
+  `config/zones.yaml`, with shapely point-in-polygon lookup. Self-intersecting
+  ("bow-tie") polygons are refused rather than accepted: shapely will answer
+  containment questions about them, inconsistently, and the usual cause is
+  corners typed in the wrong order.
+- **`OUTSIDE` is a value, not an absence.** Somebody in an aisle between two
+  zones belongs to no zone, and that is a fact about them. Dropping those rows
+  would delete the aisle traffic a store cares about and quietly understate every
+  dwell total.
+- `assign()` returns the zone id **plus** the distance to the nearest edge and
+  whether that is inside the configured margin. A zone id alone reads as a fact;
+  paired with the distance it reads as what it is.
+- `ZoneEventBuilder` turns per-frame assignments into `ZoneEvent` dwell
+  intervals — the brief's rule that event data beats millions of frame rows — and
+  suppresses sub-threshold visits. That guard is not tidiness: it is the direct
+  consequence of the boundary error, which makes a person standing on an edge
+  oscillate across it and generate dozens of fictional half-second visits.
+- Zone overlaps are allowed with an explicit `priority` (a checkout queue inside
+  a wider area is real) and warned about without one, because then the winner
+  depends on the order zones happen to appear in the file.
+- The floor-plan preview now draws the zones and **shades the untrustworthy band
+  inside each edge**, so the margin is something you look at rather than read
+  about.
+- `tests/test_zones.py` (27), including the fourth acceptance criterion tested
+  rather than asserted: editing a polygon in a temporary config changes the
+  assignment with no code change.
+
+**Decisions**
+- **D-013** — zone assignment is reported with its error, and the zones as drawn
+  are too small for it.
+
+**Measured, not quoted**
+- Share of assignments further than a given distance from the nearest zone edge:
+  92.8% beyond the *median* foot-point error (0.05 m), 39.2% beyond 0.5 m,
+  **5.8%** beyond the full 1.0 m margin (~p95 of the measured error).
+- The zones as drawn are 2.4 m across, so a one-metre margin eats almost all of
+  them. Entrance, Checkout and EmployeeArea are all under 1.5 m deep and have no
+  trustworthy interior at all — visible in the preview as shading that covers the
+  entire polygon.
+- Both readings are printed and neither is quoted alone: the median makes the
+  system look reliable, the p95 makes it look useless, and the truth is that it
+  depends where in the zone the person stood. The lever a store has is drawing
+  fewer, larger zones, which is a config edit.
+
 ### Phase 06 — Spatial Mapping (COMPLETE)
 
 **Added**

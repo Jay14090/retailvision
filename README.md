@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 06 of 31 complete — tracks on the floor plan.** Working today:
+**Phase 07 of 31 complete — zoned floor plan.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -36,7 +36,9 @@ tracking with two interchangeable backends
 homography putting every track on the floor in metres — with the foot-point
 assumption's cost measured
 ([`docs/benchmarks/homography.md`](docs/benchmarks/homography.md)) rather than
-assumed away. Next is Phase 07, naming those positions as zones.
+assumed away — and seven editable zones turning those positions into dwell
+intervals. Next is Phase 08, cross-camera identity, which opens with a spike
+rather than an assumption.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -143,7 +145,7 @@ Nothing important is hard-coded. Everything tunable lives in `config/`:
 | `app.yaml` | paths, device, log level, VRAM budget |
 | `aws.yaml` | region, S3 prefixes, resource tags, budget limit |
 | `cameras.yaml` | per-camera video, FPS, floor calibration, camera transition graph |
-| `zones.yaml` | floor-plan zone polygons |
+| `zones.yaml` | zone polygons, and the boundary margin the measured error implies |
 | `employees.yaml` | employee registry and shift windows |
 | `models.yaml` | detector weights and thresholds, tracker backend and buffers |
 | `pos.yaml` | POS matching time windows and score weights |
@@ -177,6 +179,11 @@ reports `NOT EVALUATED` rather than inventing a number. See
   of a detection box is where the person's feet are, which fails whenever they
   are occluded or clipped by the frame — always in the same direction, placing
   them further away than they are.
+- A zone is a claim, not a fact. On the current floor plan only 5.8% of
+  assignments sit further from a zone edge than the measured error's p95, and
+  three of the seven zones are narrower than that error. Dwell is trustworthy for
+  someone standing in the middle of an area and unreliable for someone browsing
+  its edge (`DECISIONS.md` D-013).
 - No number in this repository has been measured on real retail footage. The
   benchmarks describe this laptop running synthetic clips; that is a narrower
   claim than it may look, and it is the only one being made.

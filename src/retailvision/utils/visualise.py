@@ -26,6 +26,7 @@ __all__ = [
     "draw_floor_plan",
     "draw_footer",
     "draw_tracks",
+    "draw_zones",
     "side_by_side",
     "track_colour",
 ]
@@ -262,6 +263,48 @@ def draw_floor_plan(
             cv2.FONT_HERSHEY_SIMPLEX, 0.45, colour, 1, cv2.LINE_AA,
         )
 
+    return canvas
+
+
+def draw_zones(
+    canvas: np.ndarray,
+    zones: list,
+    pixels_per_metre: int,
+    *,
+    boundary_margin_m: float = 0.0,
+) -> np.ndarray:
+    """Outline zone polygons on a floor plan, in place.
+
+    When `boundary_margin_m` is given, the untrustworthy band inside each edge
+    is shaded rather than described. D-012 measured the foot-point error at a
+    p95 of about a metre, and seeing how much of a zone that band swallows is
+    the fastest way to notice that the zones are drawn too small to survive it.
+    """
+    for zone in zones:
+        points = np.array(
+            [[round(x * pixels_per_metre), round(y * pixels_per_metre)]
+             for x, y in zone.polygon.exterior.coords],
+            np.int32,
+        )
+        if boundary_margin_m > 0:
+            shrunk = zone.polygon.buffer(-boundary_margin_m)
+            if not shrunk.is_empty and shrunk.geom_type == "Polygon":
+                inner = np.array(
+                    [[round(x * pixels_per_metre), round(y * pixels_per_metre)]
+                     for x, y in shrunk.exterior.coords],
+                    np.int32,
+                )
+                overlay = canvas.copy()
+                cv2.fillPoly(overlay, [points], (70, 60, 50))
+                cv2.fillPoly(overlay, [inner], (40, 55, 40))
+                cv2.addWeighted(overlay, 0.35, canvas, 0.65, 0, canvas)
+        cv2.polylines(canvas, [points], True, (120, 140, 160), 1, cv2.LINE_AA)
+        cx, cy = zone.polygon.centroid.x, zone.polygon.centroid.y
+        cv2.putText(
+            canvas, zone.zone_id,
+            (round(cx * pixels_per_metre) - 40, round(cy * pixels_per_metre)),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.4, (150, 170, 190), 1, cv2.LINE_AA,
+        )
     return canvas
 
 

@@ -1,0 +1,90 @@
+# Store zones. Phase 07.
+#
+# Polygons in FLOOR METRES, matching the coordinate system fixed in schemas.py:
+# origin at the top-left of the floor plan, x to the right, y away from the
+# entrance. The same metres `config/cameras.yaml`'s `map_points` are expressed
+# in — if these two files disagree about where the origin is, every zone in the
+# system is silently wrong and nothing will complain.
+#
+# Editing a polygon here changes zone behaviour with no code change. That is the
+# point: nobody gets these right first time, and the first person to look at a
+# real floor plan will want to move three of them.
+#
+# Points are listed anticlockwise as (x, y) pairs. Order matters only in that
+# the corners must trace the outline — listing them out of order makes a
+# self-intersecting "bow-tie", which shapely will answer containment questions
+# about inconsistently rather than refusing. `load_zone_map()` rejects those.
+#
+# WHAT IS NOT COVERED IS NOT A MISTAKE. The aisles between these zones belong to
+# no zone, and somebody standing in one is reported as OUTSIDE — an answer, not
+# a missing value. Dropping those people would delete the aisle traffic a store
+# actually cares about and quietly understate every dwell total.
+
+floor:
+  width_m: 12.0
+  depth_m: 8.0
+
+# How close to a boundary an assignment stops being trustworthy, in metres.
+#
+# This is not a preference. DECISIONS.md D-012 measured the foot-point error's
+# p95 at roughly one metre on the fixture, and the error is systematic rather
+# than random: an occluded or frame-clipped box places the person FURTHER away
+# than they are, always in the same direction. Within this distance of an edge,
+# `assign()` flags the result as near_boundary and the zone should be read as a
+# claim rather than a fact — which is precisely the person browsing a shelf
+# edge, i.e. the most interesting shopper in the building.
+boundary_margin_m: 1.0
+
+zones:
+  - zone_id: Entrance
+    name: Entrance
+    kind: entrance
+    description: >-
+      The strip inside the doors. Every journey should start here; one that does
+      not is either somebody the detector missed on the way in or a person who
+      was already inside when the recording started.
+    points: [[0.0, 0.0], [12.0, 0.0], [12.0, 1.0], [0.0, 1.0]]
+
+  - zone_id: Electronics
+    name: Electronics
+    description: The aisle around the electronics shelving unit.
+    points: [[0.5, 1.0], [4.8, 1.0], [4.8, 3.4], [0.5, 3.4]]
+
+  - zone_id: Clothing
+    name: Clothing
+    description: The aisle around the clothing shelving unit.
+    points: [[6.5, 1.0], [10.8, 1.0], [10.8, 3.4], [6.5, 3.4]]
+
+  - zone_id: Grocery
+    name: Grocery
+    description: The aisle around the grocery shelving unit.
+    points: [[0.5, 3.8], [4.8, 3.8], [4.8, 6.2], [0.5, 6.2]]
+
+  - zone_id: Accessories
+    name: Accessories
+    description: The aisle around the accessories shelving unit.
+    points: [[6.5, 3.8], [10.8, 3.8], [10.8, 6.2], [6.5, 6.2]]
+
+  - zone_id: Checkout
+    name: Checkout
+    kind: checkout
+    # Higher priority than the general areas so that a queue reaching back into
+    # the Grocery aisle is still counted as being at the checkout. Overlaps with
+    # equal priority are warned about at load time, because then the winner
+    # depends on file order.
+    priority: 10
+    description: >-
+      The customer side of the till. Phase 12 treats entering this zone as the
+      checkout event, and Phase 14 matches transactions against the people in it.
+    points: [[4.2, 6.0], [8.0, 6.0], [8.0, 7.4], [4.2, 7.4]]
+
+  - zone_id: EmployeeArea
+    name: Employee area
+    kind: employee
+    priority: 10
+    description: >-
+      Behind the till. Phase 09 uses this as the initialization zone for
+      identifying staff — which is a PROTOTYPE ASSUMPTION and labelled as one
+      wherever it is used: whoever stands here is not necessarily an employee,
+      and an employee does not have to start here.
+    points: [[4.2, 7.4], [8.0, 7.4], [8.0, 8.0], [4.2, 8.0]]
