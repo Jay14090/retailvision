@@ -116,6 +116,29 @@ CREATE TABLE IF NOT EXISTS activity_observations (
     PRIMARY KEY (run_id, global_id, camera_id, frame_index)
 );
 
+-- Sampled floor positions, for the Phase 19 map. The one table that is not an
+-- interval, and it earns the exception: an interval has no position in it, so a
+-- map drawn from zone visits alone could colour polygons and nothing else.
+--
+-- It is still not a frame dump. The rate is declared in config/zones.yaml,
+-- uniform, and independent of the detector's frame stride, so the row count is
+-- bounded by people x seconds x hz rather than by how fast the video happens to
+-- be. `zone_id` and `near_boundary` travel with each position for the same
+-- reason every other table here carries its uncertainty: a coordinate that does
+-- not say it may be a metre out is the row this project refuses to store.
+CREATE TABLE IF NOT EXISTS position_samples (
+    run_id        TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    global_id     TEXT NOT NULL,
+    camera_id     TEXT NOT NULL,
+    timestamp     REAL NOT NULL,  -- scene seconds, shared across cameras
+    x_m           REAL NOT NULL,
+    y_m           REAL NOT NULL,
+    zone_id       TEXT NOT NULL,  -- OUTSIDE is an answer, never a missing value
+    near_boundary INTEGER NOT NULL,
+    is_employee   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (run_id, global_id, camera_id, timestamp)
+);
+
 CREATE TABLE IF NOT EXISTS transactions (
     run_id         TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
     transaction_id TEXT NOT NULL,
@@ -148,6 +171,9 @@ CREATE INDEX IF NOT EXISTS idx_activity_person
     ON activity_observations (run_id, global_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_matches_state
     ON transaction_matches (run_id, state);
+-- The map's only query shape: everything in a time window, in order.
+CREATE INDEX IF NOT EXISTS idx_positions_time
+    ON position_samples (run_id, timestamp);
 """
 
 
@@ -304,6 +330,33 @@ class Database:
         self.connection.commit()
         return len(rows)
 
+    def insert_positions(self, run_id: str, samples) -> int:
+        """Store the sampled floor positions the Phase 19 map is drawn from.
+
+        `INSERT OR REPLACE` on the same key rather than accumulating: a person
+        can only be in one place at one instant, and re-running a camera should
+        correct that row, not add a second one beside it.
+        """
+        rows = [
+            (
+                run_id,
+                s.global_id,
+                s.camera_id,
+                s.timestamp,
+                s.x_m,
+                s.y_m,
+                s.zone_id,
+                int(s.near_boundary),
+                int(s.is_employee),
+            )
+            for s in samples
+        ]
+        self.connection.executemany(
+            "INSERT OR REPLACE INTO position_samples VALUES (?,?,?,?,?,?,?,?,?)", rows
+        )
+        self.connection.commit()
+        return len(rows)
+
     def insert_transactions(self, run_id: str, transactions, *, synthetic: bool = True) -> int:
         rows = [
             (
@@ -355,6 +408,7 @@ class Database:
             "zone_visits",
             "journeys",
             "activity_observations",
+            "position_samples",
             "transactions",
             "transaction_matches",
         )

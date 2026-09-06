@@ -704,3 +704,70 @@ which is a camera-placement decision rather than a software one; labelled data
 to validate against, which is Phase 02; and an explicit acceptance of a
 documented bias profile by somebody who owns the consequences. That last one is
 not a decision a student prototype can take on a shop's behalf.
+
+## D-018 — The map stores sampled positions, and may not draw them finer than their error
+
+**Date:** 2026-09-06 · **Phase:** 19 · **Status:** Accepted
+
+**Context.** Phase 19 asks for a store map showing customer density,
+trajectories and employee positions. Phase 15 stores **intervals, not frames**,
+and an interval has no position in it: a map built from `zone_visits` alone can
+colour seven polygons and nothing else. It cannot draw the path somebody took to
+reach one, which is the entire difference between "how much" and "where".
+
+So the map needs a position source, and there were three candidates.
+
+| Option | What it gives the map | Why it was not taken |
+|---|---|---|
+| Zone-centroid polylines | A path with no new storage | Every person walks the same seven-point route; the map would show the schema, not the shop |
+| Every detection row | Exact paths | ~250 000 rows for a ten-minute two-camera run, and Phase 15 rejected precisely this |
+| **Sampled positions at a declared rate** | Real paths, bounded rows | **Chosen** |
+
+**Decision.** A `position_samples` table holding one floor position per person
+per camera per time bucket, at `floorplan.sample_hz` in `config/zones.yaml`
+(default 2 Hz).
+
+This is not a retreat from "intervals, not frames". The rate is **declared,
+uniform and independent of the detector's frame stride**, so the same footage
+processed at a different stride draws the same map; the row count is bounded by
+`people x seconds x hz` rather than by the video's frame rate; and each row
+carries its own uncertainty (`zone_id`, `near_boundary`) like every other table
+in the store. The first sample in each bucket wins rather than an average of
+the bucket: averaging two positions either side of a zone edge invents a third
+position that is in neither, and the point of `zone_id` travelling with the row
+is that it names a place somebody actually was.
+
+**The constraint that matters more than the table.** `density_cell_m` is
+**refused below `boundary_margin_m`** — the configuration raises rather than
+clamping, and the error names this ADR. D-012 measured the foot-point error's
+p95 at roughly a metre, systematic in one direction, so a 10 cm grid over these
+positions is not a rendering preference. It is a claim about precision that
+nothing in this project has measured, and it is the most persuasive kind of
+false claim because a smooth heat map looks like science. The grid that ships is
+1 m, the same number the zone margin uses, and for the same reason.
+
+Three consequences follow, and each is enforced in code rather than left to the
+page that draws it:
+
+1. A cell counts **samples** — never people, never seconds. Two samples of one
+   person standing still are two samples, and calling them "2 s of dwell" would
+   re-derive from positions a number Phase 16 computes properly from intervals.
+2. A position off the declared floor plan is **counted separately, not clamped**
+   to the nearest edge. D-012's bias pushes people away from the camera, so
+   positions beyond a wall are that bias becoming visible; clamping them would
+   pile the artefact into the back row of cells and draw it as traffic.
+3. A track with **no floor position contributes nothing**, and a track with no
+   global identity is not drawn at all. A dot on a store map is a person, and
+   drawing one for a track Phase 08 declined to attach to anybody would assert
+   the association it refused to make.
+
+**What this map still cannot tell you.** Position accuracy on a real floor
+remains **NOT EVALUATED** (D-012). Every path may be a fragment rather than a
+whole visit (D-014), and somebody whose feet are hidden — the employee behind
+the counter, every time — has no position at all, which is not evidence that
+they were not there (D-015). The page says all three on screen, beside the
+drawing, rather than in a document nobody opens.
+
+**What would change the answer.** A smaller measured position error would earn
+a finer grid — in that order, never the reverse. Real annotated footage
+(Phase 02) would let the paths themselves be scored instead of merely drawn.

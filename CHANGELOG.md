@@ -4,6 +4,50 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 19 — Visual Floor Plan (COMPLETE)
+
+The map. Phases 07-18 answered *how much*; this answers *where*, which the event
+store deliberately could not — an interval has no position in it, so a map built
+from zone visits alone could colour seven polygons and nothing else.
+
+**Added**
+- `analytics/floorplan.py` — sampled floor positions, density binning,
+  trajectories and time windows. One sample per person per camera per bucket at
+  the rate `config/zones.yaml` declares (2 Hz), keeping the **first** in each
+  bucket: averaging two positions either side of a zone edge invents a third
+  position in neither.
+- `position_samples` in the event store — the one table that is not an interval,
+  carrying `zone_id` and `near_boundary` like every other table here, because a
+  coordinate that cannot say it may be a metre out is not a row this project
+  stores.
+- `floorplan:` block in `config/zones.yaml` (`sample_hz`, `density_cell_m`), in
+  the zones file rather than a new one: whoever moves a polygon is the person
+  who decides how coarsely the floor is counted.
+- `dashboard/pages/9_Floor_Plan.py` — zones from config, density cells,
+  trajectories, current positions with the measured error drawn to scale around
+  them, customers and employees distinguished, and a stepped time window over
+  the run.
+- `python -m retailvision identify` now samples and stores positions, and says
+  so — including when it cannot.
+- `tests/test_floorplan.py` (32).
+
+**The refusal that is the phase's real content**
+- `density_cell_m` is **rejected below `boundary_margin_m`**, with an error that
+  names D-018. A 10 cm grid over positions good to a metre (D-012) is not a
+  rendering preference; it is an unmeasured claim about precision, and a smooth
+  heat map is the most persuasive way to make one. The shipped grid is 1 m.
+- A cell counts **samples** — never people, never seconds.
+- Positions off the floor plan are **counted, not clamped**: D-012's error
+  pushes people away from the camera, so a position beyond a wall is that bias
+  becoming visible, and clamping it would draw the artefact as traffic in the
+  back row of cells.
+- A track with no floor position, or no global identity, is not drawn at all.
+
+**Measured on the fixture**
+- 501 position samples for 19 identities over a 27 s two-camera run at 2 Hz —
+  the bound the sampling rate promises, not the ~14 000 rows the detections
+  would have been.
+
 ### Phase 18 — Streamlit Dashboard (COMPLETE)
 
 The first part of this project you can look at. Nine pages over a **stored run**,

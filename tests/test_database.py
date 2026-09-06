@@ -205,6 +205,7 @@ class TestReads:
             "zone_visits",
             "journeys",
             "activity_observations",
+            "position_samples",
             "transactions",
             "transaction_matches",
         }

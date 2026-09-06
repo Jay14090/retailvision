@@ -35,6 +35,22 @@ floor:
 # edge, i.e. the most interesting shopper in the building.
 boundary_margin_m: 1.0
 
+# How the Phase 19 store map samples and draws what it has. Here rather than in
+# a file of its own because the map is driven by this document: whoever moves a
+# polygon is the same person who decides how coarsely the floor is counted.
+floorplan:
+  # Positions stored per person per second. A declared, uniform rate — NOT the
+  # detector's frame stride — so the same run at a different stride draws the
+  # same map. Row count is bounded by people x seconds x this.
+  sample_hz: 2.0
+
+  # Side of a density cell, in metres. REFUSED below boundary_margin_m above,
+  # and that refusal is the point: D-012 measured the foot-point error's p95 at
+  # roughly a metre, so a finer grid would draw a precision nobody has measured.
+  # It would look better and mean less. Widen the cell, or measure a smaller
+  # error first.
+  density_cell_m: 1.0
+
 zones:
   - zone_id: Entrance
     name: Entrance

@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 18
+  completed_phases: 19
   total_plans: 0
   completed_plans: 0
-  percent: 56
+  percent: 59
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 19 — Visual Floor Plan (18 done: the dashboard runs)
+**Current focus:** Phase 20 — Processing UI (19 done: the map runs)
 
 ## Current Position
 
-Phase: 19 of 32 (Visual Floor Plan) — **NEXT**
-Phases 00, 01, 03-15 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 20 of 32 (Processing UI) — **NEXT**
+Phases 00, 01, 03-19 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-18 COMPLETE; 02 researched — 654 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 16 customer analytics built (metrics from the DB alone, rates refused below n=20). Previously: Phase 15 built: SQLite event store, uncertainty columns NOT NULL, per-run isolation. Previously: Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
+Status: Phases 00 (local half), 01, 03-19 COMPLETE; 02 researched — 675 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 19 built: the store map. Sampled floor positions (`position_samples`, 2 Hz, declared in config/zones.yaml), zones + density + trajectories + employee positions on one Plotly map with a stepped time window, verified in a real browser. D-018 records the refusal that is the phase's content: a density cell finer than the measured position error is rejected by the config loader, not clamped. Previously: Phase 18 built: the Streamlit dashboard, nine pages over a stored run
 
-Progress: [██████░░░░] 56%
+Progress: [██████░░░░] 59%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on

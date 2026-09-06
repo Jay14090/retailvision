@@ -20,7 +20,14 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-__all__ = ["RunSummary", "connect", "latest_run", "list_runs", "load_run"]
+__all__ = [
+    "RunSummary",
+    "connect",
+    "latest_run",
+    "list_runs",
+    "load_positions",
+    "load_run",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +159,37 @@ def load_run(database, run_id: str) -> dict[str, Any]:
             )
         ],
     }
+
+
+def load_positions(database, run_id: str) -> list:
+    """The stored floor positions for one run, as `PositionSample` objects.
+
+    Read separately from `load_run` because it is the only page that needs them
+    and it is the largest table in the store — a page that shows no map should
+    not pay for one.
+
+    Rehydrated into the Phase 19 dataclass rather than handed over as rows, so
+    the page can call `density_grid`, `trajectories` and `window` where they are
+    tested instead of re-implementing the binning beside the drawing.
+    """
+    from retailvision.analytics.floorplan import PositionSample
+
+    return [
+        PositionSample(
+            global_id=row["global_id"],
+            camera_id=row["camera_id"],
+            timestamp=row["timestamp"],
+            x_m=row["x_m"],
+            y_m=row["y_m"],
+            zone_id=row["zone_id"],
+            near_boundary=bool(row["near_boundary"]),
+            is_employee=bool(row["is_employee"]),
+        )
+        for row in database.query(
+            "SELECT * FROM position_samples WHERE run_id = ? ORDER BY timestamp, global_id",
+            (run_id,),
+        )
+    ]
 
 
 def iter_preview_videos() -> Iterator[tuple[str, Path]]:

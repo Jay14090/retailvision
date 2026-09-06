@@ -19,7 +19,8 @@
 **Phase 15 — Database** · COMPLETE (intervals, with the uncertainty kept)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
 **Phase 18 — Streamlit Dashboard** · COMPLETE — nine pages, verified in a browser
-**Phase 19 — Visual Floor Plan** · NEXT
+**Phase 19 — Visual Floor Plan** · COMPLETE — the map, verified in a browser
+**Phase 20 — Processing UI** · NEXT
 
 ## Completed Phases
 
@@ -35,6 +36,9 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 19 — Visual Floor Plan | **COMPLETE** | Zones, density, trajectories and employee positions on one map, driven by `config/zones.yaml`, with a stepped time window. Adds `position_samples` — sampled at a declared 2 Hz, not per frame — and **refuses a density cell finer than the measured position error** (D-018). 675 tests. |
+| 18 — Streamlit Dashboard | **COMPLETE** | Nine pages over a stored run, never a live pipeline. A metric cannot render without its caveats. The first version returned HTTP 200 while rendering a traceback — only a browser found it, and there is now a regression test. 659 tests. |
+| 17 — Analytics (employee) | **COMPLETE** | Observations aggregated as counts of samples, never as a share of anybody's time. 643 tests. |
 | 16 — Analytics (customer) | **COMPLETE** | Metrics from the database alone; rates refuse to exist below n=20; every figure carries its caveats. 614 tests. |
 | 15 — Database | **COMPLETE** | SQLite event store: intervals not frames, uncertainty columns NOT NULL, per-run isolation, foreign keys enforced. 599 tests. |
 | 14 — POS Association | **COMPLETE** | MATCHED / AMBIGUOUS / UNMATCHED, never forced. Scored against Phase 13's ground truth: 2/2 correct, and the scorer refuses to report a rate below 20 transactions. 579 tests. |
@@ -44,7 +48,22 @@
 
 ## Current Objective
 
-Phase 16 — the analytics engine, computing customer metrics and the funnel from
+Phase 20 — the processing UI: selecting inputs and launching a run from the
+interface, with live progress. Phase 19 finished the read-only half of the
+dashboard; this is the half that writes. The care it needs is different — a bad
+or missing input must produce a readable warning rather than a stack trace, and
+a run that is still processing must be distinguishable on screen from one that
+finished, or the dashboard will show half a run as if it were whole.
+
+Superseded objective, kept for context — Phase 19 was: the store map. Phases 07-18 answered *how much*; this answers
+*where*. The event store deliberately holds intervals rather than frames, and an
+interval has no position in it, so the map needed a position source: sampled
+floor positions at a declared rate (D-018). The temptation the phase exists to
+refuse is the smooth per-pixel heat map — it would look like science over
+positions whose p95 error is a metre. The grid is 1 m, and a finer one is
+rejected by the config loader rather than clamped.
+
+Superseded objective, kept for context — Phase 16 was: the analytics engine, computing customer metrics and the funnel from
 the database alone. The hard part is not the SQL: a conversion rate built on
 zone transitions inherits every boundary error D-013 measured, and on the current
 floor plan almost every assignment sits inside that error. A percentage quoted

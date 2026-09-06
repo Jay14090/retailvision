@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 14 of 31 complete — purchases matched to people, or honestly not.** Working today:
+**Phase 19 of 32 complete — the store map: where people were, not just how many.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -50,7 +50,9 @@ and what is unreliable about that — and a seeded synthetic POS feed now suppli
 the one ground truth this project has — and Phase 14 matches transactions to
 people against it, with MATCHED, AMBIGUOUS and UNMATCHED all treated as real
 answers ([`docs/benchmarks/pos-matching.md`](docs/benchmarks/pos-matching.md)).
-Next is Phase 15, the event database.
+Those answers are stored as **intervals, not frames** in a SQLite event store, read back by an analytics layer that refuses to state a rate below twenty observations, and shown on a ten-page Streamlit dashboard over a stored run — including a store map with zone, density, trajectory and employee layers whose density cells are never drawn finer than the measured position error (D-018).
+
+Next is Phase 20, the processing UI.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a

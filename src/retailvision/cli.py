@@ -559,6 +559,37 @@ def _cmd_identify(args: argparse.Namespace) -> int:
         )
         print(f"Wrote {output_dir / 'journeys.json'}")
 
+    # Phase 19: the positions the store map is drawn from. Sampled at the rate
+    # config/zones.yaml declares, not at the detector's frame rate — see D-018.
+    from retailvision.analytics.floorplan import (
+        load_floorplan_settings,
+        sample_positions,
+    )
+
+    try:
+        floorplan_settings = load_floorplan_settings()
+        positions = sample_positions(results, resolver, employees, settings=floorplan_settings)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if positions:
+        people = len({p.global_id for p in positions})
+        print(
+            f"\n{len(positions)} floor position sample(s) for {people} "
+            f"identit(y/ies) at {floorplan_settings.sample_hz:g} Hz."
+        )
+        print(
+            "  Each is a place somebody was seen, good to about a metre (D-012), "
+            "not a\n  precise coordinate. Positions with no floor point are "
+            "absent, and their\n  absence is not evidence that nobody was there."
+        )
+    else:
+        print(
+            "\nNo floor positions could be sampled: no calibrated camera, or no "
+            "track\nwith a usable foot point. The store map will say so rather "
+            "than draw an\nempty floor as an empty shop."
+        )
+
     # Phase 15: the event store. Written last, so a database only ever contains
     # a run that completed - a half-written run would be indistinguishable from
     # a real one with people missing.
@@ -581,6 +612,8 @@ def _cmd_identify(args: argparse.Namespace) -> int:
             database.insert_journeys(run_id, journeys)
             if activity_observations:
                 database.insert_activity(run_id, activity_observations)
+            if positions:
+                database.insert_positions(run_id, positions)
             counts = database.counts(run_id)
         print(f"Stored run {run_id} in {load_app_config().paths.database}")
         print("  " + ", ".join(f"{k}: {v}" for k, v in counts.items() if v))
