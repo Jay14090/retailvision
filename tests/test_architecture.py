@@ -156,15 +156,22 @@ class TestProtocols:
         assert not isinstance(Missing(), Detector)
         assert not isinstance(object(), Detector)
 
-    def test_tracker_protocol_requires_update_and_reset(self) -> None:
+    def test_tracker_protocol_requires_update_reset_and_name(self) -> None:
+        # `name` was added to the contract in Phase 05, for the same reason the
+        # detector carries one: a comparison between two backends that cannot
+        # say which produced a row is not evidence.
         from retailvision.cv.tracker import Tracker
 
         class Conforming:
             def update(self, detections, frame_index): ...
             def reset(self) -> None: ...
+            @property
+            def name(self) -> str: return "candidate"
 
         class NoReset:
             def update(self, detections, frame_index): ...
+            @property
+            def name(self) -> str: return "candidate"
 
         assert isinstance(Conforming(), Tracker)
         assert not isinstance(NoReset(), Tracker)

@@ -80,7 +80,7 @@ Phase 22 must benchmark this machine rather than quote published numbers, and th
 
 ## D-005 — Ultralytics' built-in ByteTrack instead of a standalone tracker
 
-**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Provisional (confirm in Phase 05)
+**Date:** 2026-09-05 · **Phase:** 00 · **Status:** Provisional — **resolved in D-011** (Phase 05)
 
 **Context.** The standalone `ByteTrack` repo depends on `lap`/`cython_bbox`, which
 need a C toolchain on Windows and have a poor 3.13 story.
@@ -261,3 +261,55 @@ the fixture is easier than reality — no motion blur, no compression artefacts,
 no crowds, no lighting change, no people who look alike — so passing here is
 necessary and nowhere near sufficient. Phase 02 remains open and remains the
 critical path.
+
+---
+
+## D-011 — D-005 resolved: ByteTrack stays the default, with a second backend beside it
+
+**Date:** 2026-09-06 · **Phase:** 05 · **Status:** Accepted (supersedes the
+provisional status of D-005)
+
+**Context.** D-005 chose Ultralytics' bundled ByteTrack provisionally and
+required Phase 05 to confirm or replace it "on the basis of what actually ran on
+this machine". Two things were built to make that possible: a wrapper so the
+backend is a config value rather than an import, and a second backend —
+`IoUTracker`, this project's own Hungarian assignment over IoU with constant-
+velocity prediction — so the seam is exercised rather than merely claimed.
+
+**What actually ran.** `scripts/compare_trackers.py` over both rehearsal
+cameras, 500 frames each, five walkers, against ground truth
+(`docs/benchmarks/tracker.md`):
+
+| Camera | Backend | Mean coverage | ID switches | Fragments |
+|---|---|---|---|---|
+| cam01 | bytetrack | 96.1% | 2 | 7 |
+| cam01 | iou | 97.9% | 3 | 8 |
+| cam02 | bytetrack | 90.9% | 7 | 11 |
+| cam02 | iou | 91.0% | 2 | 7 |
+
+**Decision.** `tracker.backend: bytetrack` remains the default.
+
+**Why not switch, when the home-made tracker looked better on cam02.** Because
+the fixture is biased towards it, and the bias is structural rather than
+incidental. The rehearsal walkers move at constant velocity along straight legs
+between waypoints — which is exactly `IoUTracker`'s motion model, stated as an
+assumption in its own code. Real shoppers stop, turn, and change pace, and that
+is the case ByteTrack's Kalman filter exists for. The fixture also has no
+detector noise worth speaking of: every person is a clean composite, so
+ByteTrack's actual contribution — a second association pass over the
+low-confidence boxes most trackers discard — has almost nothing to work with
+here. The measurement therefore establishes that both backends run correctly on
+this machine and that neither is broken; it does not establish which is better
+at the job, and switching the default on evidence that cannot support the claim
+would be the same error as quoting a published FPS figure.
+
+**Consequence.** The default is unchanged and now has evidence behind it rather
+than an assumption. `IoUTracker` is a maintained fallback, not dead code: it is
+the escape hatch if the private `BYTETracker.update()` API this wrapper drives
+changes under us, and both backends are held to the same identity contract by
+the same parameterised tests. The question of which tracks better is explicitly
+**still open** and belongs to Phase 21, where a public benchmark with real
+annotations can settle it; until then no claim is made either way. One concrete
+consequence landed immediately: `lap` is now pinned in `requirements.txt`,
+because ultralytics downloads it at run time on first use and a tracking run
+should not perform a silent network install.

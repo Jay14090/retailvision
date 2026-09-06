@@ -62,3 +62,55 @@ detector:
   # a benchmark's first frame reads several hundred milliseconds slow and the
   # average is quietly wrong.
   warmup_iterations: 3
+
+# --------------------------------------------------------------------------- #
+# Tracking. Phase 05.
+# --------------------------------------------------------------------------- #
+tracker:
+  # bytetrack | iou
+  #
+  # `bytetrack` wraps Ultralytics' implementation and is the default (D-005,
+  # confirmed in Phase 05 by measurement, see DECISIONS.md D-011). `iou` is this
+  # project's own Hungarian-assignment tracker: the fallback if the Ultralytics
+  # API this wrapper drives changes, and the proof that the seam is real.
+  backend: bytetrack
+
+  # Detections below this never reach the tracker at all.
+  min_confidence: 0.1
+
+  # ByteTrack's two-stage association. Boxes at or above `high_confidence` are
+  # matched first; those between `low_confidence` and it get a second pass
+  # against whatever is still unmatched. That second pass is ByteTrack's whole
+  # idea, and it is aimed exactly at the half-occluded shopper this project
+  # cares about, so `low_confidence` should stay well below the detector's own
+  # threshold or the mechanism has nothing to work with.
+  high_confidence: 0.35
+  low_confidence: 0.1
+
+  # A detection this confident, matching nothing, starts a new person.
+  new_track_confidence: 0.35
+
+  # How long somebody may be hidden — behind a shelf, behind another shopper —
+  # and still be recognised as the same person on the far side.
+  #
+  # In SECONDS, deliberately. The underlying libraries count frames, which
+  # silently changes meaning between a 25 fps and a 30 fps camera. This is a
+  # question about the world, so it is configured in units of the world.
+  #
+  # Too small and one person becomes two whenever an aisle is busy; too large
+  # and two people become one whenever somebody leaves and another arrives in
+  # the same spot. 1.2 s is a starting point, not a measured optimum.
+  lost_track_seconds: 1.2
+
+  # Association threshold. ByteTrack reads this as its `match_thresh`; the `iou`
+  # backend uses `match_iou` directly as the minimum overlap it will accept.
+  match_thresh: 0.8
+  match_iou: 0.2
+
+  # Weight detection confidence into the association cost (ByteTrack only).
+  fuse_score: true
+
+  # Detections a new track needs before callers see it (`iou` backend). One
+  # spurious box should not create a customer; the cost is that a real person is
+  # invisible for their first frame or two.
+  min_hits: 2

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if TYPE_CHECKING:
     # Annotation only — the runtime import stays inside load_cameras() so
@@ -41,6 +41,7 @@ __all__ = [
     "PathsConfig",
     "ProjectConfig",
     "RuntimeConfig",
+    "TrackerConfig",
     "config_dir",
     "load_app_config",
     "load_aws_config",
@@ -308,8 +309,53 @@ class DetectorConfig(_Strict):
         return weights if weights.is_absolute() else (project_root() / weights).resolve()
 
 
+class TrackerConfig(_Strict):
+    """Per-camera tracking settings. Phase 05.
+
+    Buffers are expressed in seconds rather than frames on purpose: the
+    underlying libraries count frames, which makes the same configuration mean
+    different things on a 25 fps and a 30 fps camera. How long a person can be
+    hidden and still be the same person is a question about the world.
+    """
+
+    backend: Literal["bytetrack", "iou"] = "bytetrack"
+    min_confidence: float = Field(default=0.1, ge=0.0, le=1.0)
+    high_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    low_confidence: float = Field(default=0.1, ge=0.0, le=1.0)
+    new_track_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    lost_track_seconds: float = Field(default=1.2, gt=0.0)
+    match_thresh: float = Field(default=0.8, ge=0.0, le=1.0)
+    match_iou: float = Field(default=0.2, ge=0.0, le=1.0)
+    fuse_score: bool = True
+    min_hits: int = Field(default=2, ge=1)
+
+    @model_validator(mode="after")
+    def _thresholds_are_ordered(self) -> TrackerConfig:
+        """ByteTrack's second pass needs a band to work in.
+
+        With `low_confidence >= high_confidence` that band is empty, so the
+        low-score association silently never runs and the tracker quietly
+        degrades to an ordinary one — which looks like a tuning problem months
+        later rather than the configuration error it is.
+        """
+        if self.low_confidence >= self.high_confidence:
+            raise ValueError(
+                f"low_confidence ({self.low_confidence}) must be below "
+                f"high_confidence ({self.high_confidence}), or ByteTrack's "
+                "second association pass has no detections to consider."
+            )
+        if self.min_confidence > self.low_confidence:
+            raise ValueError(
+                f"min_confidence ({self.min_confidence}) filters out detections "
+                f"below low_confidence ({self.low_confidence}), so the low-score "
+                "pass would never see them."
+            )
+        return self
+
+
 class ModelsConfig(_Strict):
     detector: DetectorConfig
+    tracker: TrackerConfig = Field(default_factory=TrackerConfig)
 
 
 @lru_cache(maxsize=1)

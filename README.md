@@ -27,11 +27,13 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 04 of 31 complete — person detection.** Working today: configuration and
-schemas, multi-camera video ingestion with video-derived time, and a person
+**Phase 05 of 31 complete — per-camera tracking.** Working today: configuration
+and schemas, multi-camera video ingestion with video-derived time, a person
 detector measured on this machine rather than quoted
-([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)). Next is Phase 05,
-per-camera tracking.
+([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), and per-camera
+tracking with two interchangeable backends
+([`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md)). Next is Phase 06,
+mapping tracks onto the floor plan.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -99,6 +101,20 @@ python -m retailvision detect --camera cam01 --limit 100
 python scripts/benchmark_detector.py --weights yolo11n.pt yolov8n.pt --imgsz 320 640
 ```
 
+## Trying the tracker
+
+```bash
+# Writes outputs/tracking_preview_cam01.mp4 — watch it. The ids are the claim:
+# two people crossing without their ids crossing is the thing being asserted.
+python -m retailvision track --camera cam01
+python -m retailvision track --camera cam02 --backend iou
+
+# Score both backends against the fixture's ground truth. Fixture diagnostics,
+# not an evaluation — see docs/benchmarks/tracker.md for why that distinction
+# is load-bearing.
+python scripts/compare_trackers.py
+```
+
 ## Configuration
 
 Nothing important is hard-coded. Everything tunable lives in `config/`:
@@ -110,7 +126,7 @@ Nothing important is hard-coded. Everything tunable lives in `config/`:
 | `cameras.yaml` | per-camera video, FPS, homography points |
 | `zones.yaml` | floor-plan zone polygons |
 | `employees.yaml` | employee registry and shift windows |
-| `models.yaml` | model names, confidence thresholds, image size |
+| `models.yaml` | detector weights and thresholds, tracker backend and buffers |
 | `pos.yaml` | POS matching time windows and score weights |
 
 Copy `.env.example` to `.env` for environment-specific values. **Never commit `.env`.**
@@ -148,6 +164,7 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - [`docs/dataset.md`](docs/dataset.md) — sources and **licences**
 - [`docs/rehearsal-footage.md`](docs/rehearsal-footage.md) — the synthetic clips, and why they prove less than they look like they do
 - [`docs/benchmarks/detector.md`](docs/benchmarks/detector.md) — measured on this machine
+- [`docs/benchmarks/tracker.md`](docs/benchmarks/tracker.md) — backend comparison, fixture diagnostics only
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

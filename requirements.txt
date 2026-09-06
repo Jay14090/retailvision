@@ -15,6 +15,10 @@
 
 # --- Computer vision ---
 ultralytics==8.3.* # YOLO detection + built-in ByteTrack/BoT-SORT
+lap>=0.5,<1            # ByteTrack's assignment step. Pinned here deliberately:
+                       # ultralytics downloads it at RUN TIME on first use if it
+                       # is missing, which turns a tracking run into a silent
+                       # network install. Declared dependencies beat surprises.
 opencv-python==4.12.*
 numpy>=2.1,<3
 pillow>=11,<12

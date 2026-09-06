@@ -156,6 +156,124 @@ def _cmd_detect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_track(args: argparse.Namespace) -> int:
+    """Run detection and per-camera tracking over one configured camera.
+
+    Phase 05's acceptance is that a human can watch the result and see boxes
+    carrying persistent local ids. So the preview video is the point of this
+    command, not a side effect: track ids are a claim about identity, and the
+    only cheap way to check the claim is to watch two people cross and see
+    whether their ids cross with them.
+    """
+    import cv2
+
+    from retailvision.config import load_app_config, load_cameras, load_models_config
+    from retailvision.cv.detector import DetectorError, build_detector
+    from retailvision.cv.tracker import TrackerError, build_tracker, track_stream
+    from retailvision.ingestion.video_loader import VideoStream, VideoStreamError
+    from retailvision.utils.logging import configure_logging
+    from retailvision.utils.visualise import draw_footer, draw_tracks
+
+    configure_logging()
+    output_dir = load_app_config().paths.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    cameras, _ = load_cameras()
+    by_id = {c.camera_id: c for c in cameras}
+    camera = by_id.get(args.camera) if args.camera else cameras[0]
+    if camera is None:
+        print(f"error: no camera {args.camera!r} in config/cameras.yaml. "
+              f"Known: {', '.join(by_id)}", file=sys.stderr)
+        return 1
+
+    tracker_config = load_models_config().tracker
+    if args.backend:
+        tracker_config = tracker_config.model_copy(update={"backend": args.backend})
+
+    try:
+        detector = build_detector()
+        tracker = build_tracker(camera, tracker_config)
+    except (DetectorError, TrackerError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    jsonl_path = output_dir / f"tracks_{camera.camera_id}.jsonl"
+    preview_path = output_dir / f"tracking_preview_{camera.camera_id}.mp4"
+    # Recent foot positions per id. Bounded: an unbounded trail would grow
+    # without limit over a long run and clutter the frame beyond reading.
+    trails: dict[int, list[tuple[float, float]]] = {}
+    writer = None
+    frames_seen = 0
+    total_tracks = 0
+
+    try:
+        with VideoStream(camera) as stream, jsonl_path.open("w", encoding="utf-8") as sink:
+            detector.warmup((stream.probe.height, stream.probe.width))
+            for frame, tracks in track_stream(tracker, detector.detect_stream(stream)):
+                frames_seen += 1
+                total_tracks += len(tracks)
+
+                for track in tracks:
+                    x1, _, x2, y2 = track.bbox
+                    path = trails.setdefault(track.local_track_id, [])
+                    path.append(((x1 + x2) / 2, y2))
+                    del path[: max(0, len(path) - args.trail)]
+
+                print(json.dumps({
+                    "camera_id": frame.camera_id,
+                    "frame_index": frame.frame_index,
+                    "timestamp": round(frame.timestamp, 4),
+                    "tracks": [
+                        {
+                            "local_track_id": t.local_track_id,
+                            "bbox": [round(v, 2) for v in t.bbox],
+                            "confidence": round(t.confidence, 4),
+                        }
+                        for t in tracks
+                    ],
+                }), file=sink)
+
+                if not args.no_preview:
+                    annotated = draw_tracks(frame.image, tracks, trails=trails)
+                    draw_footer(
+                        annotated,
+                        f"{tracker.name}  frame {frame.frame_index}  "
+                        f"t={frame.timestamp:.2f}s  {len(tracks)} track(s)",
+                    )
+                    if writer is None:
+                        writer = cv2.VideoWriter(
+                            str(preview_path),
+                            cv2.VideoWriter_fourcc(*"mp4v"),
+                            stream.fps / detector.config.frame_stride,
+                            (annotated.shape[1], annotated.shape[0]),
+                        )
+                    writer.write(annotated)
+
+                if args.limit and frames_seen >= args.limit:
+                    break
+    except (VideoStreamError, TrackerError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if writer is not None:
+            writer.release()
+        detector.unload()
+
+    stats = tracker.stats()
+    print(f"Processed {frames_seen} frame(s) of {camera.camera_id} with {tracker.name}")
+    if frames_seen:
+        print(f"  {stats['tracks_created']} track(s) created, "
+              f"{total_tracks / frames_seen:.2f} live per frame")
+    else:
+        print("  no frames processed")
+    print(f"Wrote {jsonl_path}")
+    if not args.no_preview and frames_seen:
+        print(f"Wrote {preview_path}  <- watch this: the ids are the claim")
+    print(json.dumps({"detector": detector.stats(), "tracker": stats}, indent=2))
+    return 0
+
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="retailvision", description=__doc__)
     parser.add_argument("--version", action="version", version=f"retailvision {__version__}")
@@ -179,6 +297,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-preview", action="store_true", help="skip the annotated image/video"
     )
     detect.set_defaults(func=_cmd_detect)
+
+    track = sub.add_parser(
+        "track", help="detect and track people through one camera, with a watchable preview"
+    )
+    track.add_argument(
+        "--camera", help="camera_id from config/cameras.yaml (default: the first one)"
+    )
+    track.add_argument(
+        "--backend",
+        choices=["bytetrack", "iou"],
+        help="override tracker.backend from config/models.yaml",
+    )
+    track.add_argument(
+        "--limit", type=int, default=0, help="stop after N processed frames (0 = all)"
+    )
+    track.add_argument(
+        "--trail", type=int, default=40, help="foot-path points drawn per track"
+    )
+    track.add_argument("--no-preview", action="store_true", help="skip the preview video")
+    track.set_defaults(func=_cmd_track)
 
     # `demo` lands in Phase 27; declared here so the gap is visible, not silent.
     demo = sub.add_parser("demo", help="run the end-to-end demo (not implemented until Phase 27)")

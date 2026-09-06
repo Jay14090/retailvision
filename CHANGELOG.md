@@ -4,6 +4,53 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 05 — Local Tracking (COMPLETE)
+
+**Added**
+- `cv/tracker.py` — a `Tracker` protocol and **two** backends behind it.
+  `bytetrack` wraps Ultralytics' implementation but drives it with *our*
+  detections rather than calling `model.track()`, which would run its own
+  detector and quietly bypass Phase 04's configured, measured one. `iou` is this
+  project's own: Hungarian assignment over IoU with constant-velocity
+  prediction. The second exists because the first reaches through an API
+  ultralytics does not promise to keep, and because a swappable seam nobody has
+  swapped is a claim rather than a feature.
+- Buffers configured in **seconds, not frames**. "How long can somebody be
+  hidden behind a shelf and still be the same person" is a question about the
+  world; a frame count silently changes meaning between a 25 and a 30 fps
+  camera. `TrackerConfig` also refuses a configuration where
+  `low_confidence >= high_confidence`, which would leave ByteTrack's second
+  association pass with nothing to consider while looking like it still ran.
+- `retailvision track` — detection plus tracking over a camera, writing JSONL
+  tracks and `outputs/tracking_preview_<cam>.mp4` with per-id colours, labels
+  and foot trails. The preview is the deliverable, not a side effect: an id is a
+  claim about identity, and watching two people cross is the cheapest way to
+  check it.
+- `scripts/compare_trackers.py` + `docs/benchmarks/tracker.md` — both backends
+  scored against the rehearsal fixture's ground truth for coverage, ID switches,
+  fragments and ghost tracks. Labelled throughout as fixture diagnostics, not an
+  evaluation, and explicitly not comparable to any published MOTA or IDF1.
+- `utils/visualise.draw_tracks()` — stable per-id colours, so the same person
+  keeps their colour across a re-run and two previews can be compared.
+- `tests/test_tracker.py` (43) — the identity contract is parameterised over
+  **both** backends, because a requirement only one backend meets is not a
+  contract. Includes the failure this module exists to prevent: two people
+  crossing must not exchange ids.
+
+**Decisions**
+- **D-011** resolves D-005. ByteTrack stays the default — but *not* because it
+  won. On the fixture the home-made tracker matched or beat it (cam02: 2 ID
+  switches against 7). The fixture is structurally biased towards it: its
+  walkers move at constant velocity, which is exactly `IoUTracker`'s motion
+  model, and its clean composites give ByteTrack's low-confidence second pass
+  almost nothing to do. The measurement shows both backends run correctly here
+  and neither is broken; it cannot show which tracks better, so the default is
+  unchanged and the question is explicitly left open for Phase 21.
+
+**Fixed**
+- `lap` is now pinned in `requirements.txt`. Ultralytics downloads it at *run
+  time* on first use, so a tracking run was performing a silent network install.
+
 ### Phase 04 — Person Detection (COMPLETE)
 
 **Added**

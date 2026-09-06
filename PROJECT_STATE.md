@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 04 — Person Detection** · COMPLETE (measured on this machine)
+**Phase 05 — Local Tracking** · COMPLETE (two backends, compared on the fixture)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 05 — Local Tracking** · NEXT
+**Phase 06 — Spatial Mapping** · NEXT
 
 ## Completed Phases
 
@@ -27,15 +27,21 @@
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
 | 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
 | 03 — Video Ingestion | **COMPLETE** | `VideoStream`, `probe_video`, `check_synchronisation`, `config/cameras.yaml`. Verified against generated clips; not yet against real footage. |
-| 04 — Person Detection | **COMPLETE** | `YoloPersonDetector` behind the Phase 01 protocol, fully config-driven. Benchmarked here: 62-98 MiB peak VRAM, ~11 ms/frame at 640 batch 1. `retailvision detect` runs it. 246 tests. |
+| 04 — Person Detection | **COMPLETE** | `YoloPersonDetector` behind the Phase 01 protocol, fully config-driven. Benchmarked here: 62-98 MiB peak VRAM, ~11 ms/frame at 640 batch 1. `retailvision detect` runs it. |
+| 05 — Local Tracking | **COMPLETE** | Two backends behind one contract (`bytetrack`, `iou`), buffers in seconds, `retailvision track` writes a watchable preview. D-005 resolved by D-011. 289 tests. |
 
 ## Current Objective
 
-Phase 05 — local tracking. It is buildable now: Phase 04 supplies detections, and
-the synthetic rehearsal clips (D-010) supply two cameras of video with ground
-truth by construction, so a tracker can be checked against something rather than
-eyeballed. Phase 02 acquisition remains blocked on two human steps and remains
-the critical path for anything that will be *evaluated*.
+Phase 06 — spatial mapping. Every track has a foot point in pixels; Phase 06 puts
+it on the floor in metres through a per-camera homography read from
+configuration. The rehearsal fixture records the exact floor-to-image
+correspondences it was drawn with, so a recovered homography can be checked
+against the one that produced the pixels rather than eyeballed — but positional
+error in metres against a *real* floor stays NOT EVALUATED (D-008), because no
+surveyed floor points exist.
+
+Phase 02 acquisition remains blocked on two human steps and remains the critical
+path for anything that will be *evaluated*.
 
 ## Known Problems
 

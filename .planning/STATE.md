@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 0
   completed_plans: 0
-  percent: 12
+  percent: 16
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 05 — Local Tracking (Phase 02 acquisition still blocked on human steps)
+**Current focus:** Phase 06 — Spatial Mapping (Phase 02 acquisition still blocked on human steps)
 
 ## Current Position
 
-Phase: 05 of 32 (Local Tracking) — **NEXT**
-Phases 00, 01, 03, 04 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 06 of 32 (Spatial Mapping) — **NEXT**
+Phases 00, 01, 03, 04, 05 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03, 04 COMPLETE; 02 researched — 246 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 04 built, benchmarked and committed; synthetic rehearsal footage added (D-010) so Phases 05-08 no longer wait on Phase 02
+Status: Phases 00 (local half), 01, 03, 04, 05 COMPLETE; 02 researched — 289 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 05 built: two tracker backends behind one contract, compared on the fixture, D-005 resolved by D-011
 
-Progress: [█░░░░░░░░░] 12%
+Progress: [██░░░░░░░░] 16%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -86,7 +86,11 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
   footage exists) and Phase 21 settles it. One line of `config/models.yaml` reverses the choice.
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
-  real footage, and none may be reported as if it did. Phase 02 acquires benchmark sets, not
+  real footage, and none may be reported as if it did.
+- D-011 (locked): resolves D-005. `bytetrack` stays the default, with this project's own `iou`
+  backend beside it. Both run correctly here; the fixture is structurally biased towards the
+  `iou` one (constant-velocity walkers, clean composites), so it CANNOT settle which tracks
+  better. That question is open and belongs to Phase 21. Phase 02 acquires benchmark sets, not
   annotations.
 
 ### Pending Todos
@@ -127,11 +131,13 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 04 complete — detector, config, downloader, benchmark, CLI `detect`, synthetic
-rehearsal footage, 246 tests, ruff clean.
+Stopped at: Phase 05 complete — tracker contract, two backends, `retailvision track` preview,
+fixture comparison, D-011. 289 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 05 — local tracking. `update(detections, frame_index) -> list[Track]`
-behind the project's own `tracker.py` wrapper, verified end to end on `camera_01.mp4` with a
-watchable `outputs/tracking_preview.mp4`, and D-005 (Ultralytics ByteTrack, provisional) either
-confirmed or replaced on the basis of what actually runs here.
+**Next action:** Phase 06 — spatial mapping. Per-camera homography from `config/cameras.yaml`
+(`source_points` / `map_points`, nothing hard-coded), `cv2.findHomography` with RANSAC, explicit
+rejection of degenerate or insufficient point sets, and bottom-centre foot points mapped to floor
+coordinates. The rehearsal fixture records the exact correspondences it was drawn with, so the
+recovered homography can be checked against the one that made the pixels. Positional error in
+metres against a real floor stays NOT EVALUATED (D-008).
