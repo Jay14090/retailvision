@@ -1,0 +1,98 @@
+# Employee registry. Phase 09.
+#
+# READ THIS BEFORE TRUSTING ANY EMPLOYEE LABEL IN THIS SYSTEM.
+#
+# There are two ways a person here gets called an employee, and they are not
+# remotely equally trustworthy:
+#
+#   1. `manual` — a human looked at the footage and said "global id G003 is
+#      Priya". That is an assertion by a person, and the system records it as
+#      such. It is as reliable as the person who made it.
+#
+#   2. `initialization_zone` — the person's first zone was the employee area,
+#      so the system guessed they work here. This is a PROTOTYPE ASSUMPTION and
+#      it is wrong in both directions:
+#        - whoever stands behind the till is not necessarily staff (a customer
+#          leaning over the counter, a delivery driver walking through);
+#        - an employee does not have to start there (arriving from the
+#          stockroom, or the recording starting mid-shift).
+#
+# The brief is explicit that identification must not rest solely on "whoever
+# starts behind the cashier". It does not: the manual mapping below always wins,
+# the heuristic is clearly labelled wherever its result appears, and every
+# employee label carries a confidence and a method so nothing downstream can
+# mistake a guess for a fact.
+#
+# Phase 10 attaches activity states to whoever this file calls staff, and Phase
+# 17 builds analytics on those. A mislabelled shopper becomes a described
+# "employee" three phases later, so the uncertainty has to survive the journey.
+
+# Is employee identification switched on at all? With this false, everybody is
+# treated as a customer and the employee analytics are empty rather than wrong.
+enabled: true
+
+# --------------------------------------------------------------------------- #
+# When the recording started, in wall-clock time.
+# --------------------------------------------------------------------------- #
+#
+# Needed only if a shift below is written as a clock time. Video time starts at
+# zero and knows nothing about the hour of the day, so "shift_start: 09:00" is
+# meaningless without this. Leave it null and clock-time shifts are rejected
+# with an explanation rather than silently interpreted as seconds.
+recording_started_at: null   # e.g. "2026-09-06 09:00:00"
+
+# --------------------------------------------------------------------------- #
+# The registry.
+# --------------------------------------------------------------------------- #
+#
+# Per employee:
+#   employee_id           required, unique.
+#   name                  optional, for display.
+#   initialization_zone   the zone this person is expected to start in. Used by
+#                         the heuristic, which is a prototype assumption.
+#   shift_start/shift_end optional. Seconds from the start of the recording, or
+#                         a clock time if `recording_started_at` is set. Used to
+#                         reject an identification outside the expected shift —
+#                         somebody in the employee area at 3 a.m. is not this
+#                         employee arriving early.
+#   global_id             optional MANUAL assignment. When present, this is a
+#                         human's assertion and it overrides the heuristic
+#                         entirely. This is the field to fill in once somebody
+#                         has actually watched the footage.
+
+employees:
+  - employee_id: EMP001
+    name: Cashier (day)
+    initialization_zone: EmployeeArea
+    # Seconds from the start of the recording. The rehearsal clip is 20 s long,
+    # so this window covers all of it; a real shift would be 09:00-17:00 with
+    # `recording_started_at` set.
+    shift_start: 0
+    shift_end: 3600
+    global_id: null       # fill in after watching the footage
+
+  - employee_id: EMP002
+    name: Floor staff
+    initialization_zone: EmployeeArea
+    shift_start: 0
+    shift_end: 3600
+    global_id: null
+
+# --------------------------------------------------------------------------- #
+# How confident the system is allowed to be.
+# --------------------------------------------------------------------------- #
+#
+# These are not tuning knobs to be raised until the demo looks good. The
+# heuristic's confidence is deliberately below 0.5 because it is a guess that
+# fails in both directions, and the UI shows it wherever an employee label is
+# displayed.
+confidence:
+  # A human said so. Not the system's claim to be uncertain about — but still
+  # recorded as an assertion with an author, not as ground truth.
+  manual: 1.0
+  # First zone was the expected one, within the expected shift.
+  initialization_zone: 0.4
+  # First zone matched but the shift did not. Kept as a *possible* match rather
+  # than discarded, because a shift written down wrong is more likely than a
+  # customer standing behind the till.
+  initialization_zone_outside_shift: 0.2

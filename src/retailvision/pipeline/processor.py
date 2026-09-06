@@ -39,7 +39,16 @@ if TYPE_CHECKING:
     from retailvision.identity.global_identity import GlobalIdentityResolver
     from retailvision.schemas import CameraConfig, ZoneEvent
 
-__all__ = ["CameraResult", "CropSample", "process_cameras", "resolve_identities", "run_camera"]
+__all__ = [
+    "CameraResult",
+    "CropSample",
+    "first_zone_by_global_id",
+    "identify_employees",
+    "identities_off_plan",
+    "process_cameras",
+    "resolve_identities",
+    "run_camera",
+]
 
 log = get_logger(__name__)
 
@@ -254,6 +263,88 @@ def resolve_identities(
     for result in results:
         resolver.label(result.tracks)
     return resolver
+
+
+def first_zone_by_global_id(
+    results: Sequence[CameraResult], resolver: GlobalIdentityResolver
+) -> dict[str, str | None]:
+    """Where each global identity was first seen, in scene time. Phase 09.
+
+    "First" is across cameras and on the shared clock, not per camera: a person
+    who walks into cam02's view at video-second 0 may have entered the shop
+    seconds earlier on cam01, and the employee heuristic asks where somebody
+    *started*, which is a question about the store rather than about one feed.
+    """
+    earliest: dict[str, tuple[float, str | None]] = {}
+    for result in results:
+        for track in result.tracks:
+            if track.global_id is None:
+                continue
+            when = resolver.gallery.scene_time(track.camera_id, track.timestamp)
+            current = earliest.get(track.global_id)
+            if current is None or when < current[0]:
+                earliest[track.global_id] = (when, track.zone)
+    return {global_id: zone for global_id, (_, zone) in earliest.items()}
+
+
+def identities_off_plan(
+    results: Sequence[CameraResult], resolver: GlobalIdentityResolver
+) -> set[str]:
+    """Global ids whose floor positions mostly land outside the store. Phase 09.
+
+    Not a curiosity: this is what somebody standing behind a counter looks like.
+    Their legs are hidden, the detection box stops at the counter top, and the
+    bottom-of-box foot estimate therefore lands metres beyond the back wall
+    (D-012's bias, D-015's consequence). Filing those people as customers would
+    be inventing an answer, so they are reported unclassifiable instead.
+
+    Majority rather than any single frame: one bad frame is noise, and a person
+    who is off-plan for most of their track is telling us something structural.
+    """
+    homographies = load_homographies()
+    inside: dict[str, int] = {}
+    outside: dict[str, int] = {}
+    for result in results:
+        homography = homographies.get(result.camera.camera_id)
+        if homography is None:
+            continue
+        for track in result.tracks:
+            if track.global_id is None or track.floor_xy is None:
+                continue
+            bucket = inside if homography.within_floor(track.floor_xy) else outside
+            bucket[track.global_id] = bucket.get(track.global_id, 0) + 1
+    return {
+        global_id
+        for global_id in set(inside) | set(outside)
+        if outside.get(global_id, 0) > inside.get(global_id, 0)
+    }
+
+
+def identify_employees(
+    results: Sequence[CameraResult], resolver: GlobalIdentityResolver
+):
+    """Label global identities against the employee registry. Phase 09.
+
+    Returns `{global_id: EmployeeMatch}`. Every match carries its method, its
+    confidence and a reason — a bare boolean is deliberately not available,
+    because that is what would let a guess be rendered as a fact.
+    """
+    from retailvision.identity.employee import load_employee_registry
+
+    registry = load_employee_registry()
+    matches = registry.label(
+        resolver.identities,
+        first_zone_by_global_id(results, resolver),
+        off_plan=identities_off_plan(results, resolver),
+    )
+    inferred = sum(1 for m in matches.values() if m.method == "initialization_zone")
+    if inferred:
+        log.warning(
+            "employees identified by starting zone - a prototype assumption, "
+            "not a measurement",
+            extra={"inferred": inferred, "total": len(matches)},
+        )
+    return registry, matches
 
 
 def process_cameras(

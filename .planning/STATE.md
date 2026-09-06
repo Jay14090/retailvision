@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 8
+  completed_phases: 9
   total_plans: 0
   completed_plans: 0
-  percent: 25
+  percent: 28
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 09 — Employee Configuration (Phase 02 still blocked)
+**Current focus:** Phase 10 — Employee Activity (Phase 02 still blocked)
 
 ## Current Position
 
-Phase: 09 of 32 (Employee Configuration) — **NEXT**
-Phases 00, 01, 03, 04, 05, 06, 07, 08 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 10 of 32 (Employee Activity) — **NEXT**
+Phases 00, 01, 03-09 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-08 COMPLETE; 02 researched — 411 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 08 built: re-ID spike over three backends (D-014 resolves D-007), weighted matching with vetoes, 0 merges on the fixture
+Status: Phases 00 (local half), 01, 03-09 COMPLETE; 02 researched — 441 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 09 built: employee registry, manual assignment, `unclassifiable` as a real answer; D-015 measured why the zone heuristic cannot see staff
 
-Progress: [███░░░░░░░] 25%
+Progress: [███░░░░░░░] 28%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -87,6 +87,12 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
   real footage, and none may be reported as if it did.
+- D-015 (locked): the initialization-zone heuristic CANNOT see the people it targets. The
+  fixture's employee behind the counter has their legs hidden, so the detector's box stops at
+  the counter top and the foot estimate maps to 9.7 m in an 8 m store. Employees are by
+  definition the people behind counters. Manual assignment (`--assign`, or `global_id` in
+  employees.yaml) is therefore the PRIMARY mechanism; `unclassifiable` is a distinct answer
+  from `customer`; and `EmployeeArea` was widened 0.6 -> 1.1 m, which is D-013's own lever.
 - D-014 (locked): resolves D-007. `onnx-osnet` is the embedding backend. Ultralytics was
   DISQUALIFIED by measurement (0.885 mean similarity between different people). OSNet was
   chosen over `timm` despite a lower probe score, because the probe's positives are
@@ -148,13 +154,17 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 08 complete — three embedding backends implemented and measured, weighted
-matching with vetoes, `retailvision identify`, fixture verification. 411 tests, ruff clean.
+Stopped at: Phase 09 complete — employee registry, manual assignment, unclassifiable as a real
+answer, staff walker added to the fixture, D-015. 441 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 09 — employee configuration. `config/employees.yaml` with employee_id,
-initialization_zone and expected shift start/end; manual assignment of a GlobalID to an employee;
-and the labelling requirement that is the actual point of the phase — the initialization-zone
-mechanism must be marked a PROTOTYPE ASSUMPTION in code, config and UI, and nothing may present
-employee identity as certain. Phase 10 (pose on employees only, sampled frames, never co-resident
-with another heavy model) follows.
+**Next action:** Phase 10 — employee activity. Pose on employee tracks only and sampled frames
+only, never co-resident with another heavy model (C-001). Store the temporal movement features
+RAW (wrist/shoulder displacement, torso movement, velocity, acceleration, pose confidence,
+distance to customer, distance to work zone) so thresholds can be retuned without reprocessing
+video. States: STATIONARY / MOVING / CUSTOMER_INTERACTION_INDICATOR / WORK_ZONE_ACTIVITY /
+UNKNOWN, from configurable thresholds.
+
+The vocabulary rule is the hard part and it is CI-enforced: no definition, field name, comment or
+label may equate movement with work done. Carry D-015: the employee set comes from manual
+assignment on real footage, because a person behind a counter cannot be located by their feet.

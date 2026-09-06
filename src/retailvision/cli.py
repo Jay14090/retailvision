@@ -415,10 +415,10 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     id asserted without a reason is exactly the kind of claim this system is not
     allowed to make.
     """
-    from retailvision.config import load_app_config
+    from retailvision.config import ConfigError, load_app_config
     from retailvision.cv.detector import DetectorError
     from retailvision.cv.reid import ReIDError
-    from retailvision.pipeline.processor import process_cameras
+    from retailvision.pipeline.processor import identify_employees, process_cameras
     from retailvision.utils.logging import configure_logging
 
     configure_logging()
@@ -457,6 +457,62 @@ def _cmd_identify(args: argparse.Namespace) -> int:
             f"{identity.match_reason}"
         )
 
+    # Phase 09: who works here. Printed separately from the identities above
+    # because it is a different kind of claim — an inference about a role, not
+    # an association between tracks.
+    registry, employees = identify_employees(results, resolver)
+
+    # A human's assertion, applied after the heuristic has had its say and
+    # overriding it. This is Phase 09's third acceptance criterion, and it is the
+    # mechanism the phase actually recommends: D-015 measured that the
+    # starting-zone heuristic cannot see the people it targets.
+    for pair in args.assign or []:
+        if "=" not in pair:
+            print(f"error: --assign expects GLOBAL_ID=EMPLOYEE_ID, got {pair!r}",
+                  file=sys.stderr)
+            return 2
+        global_id, employee_id = (part.strip() for part in pair.split("=", 1))
+        try:
+            employees[global_id] = registry.assign(global_id, employee_id)
+        except ConfigError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        for identity in resolver.identities:
+            if identity.global_id == global_id:
+                identity.is_employee = True
+                identity.employee_id = employee_id
+
+    staff = {g: m for g, m in employees.items() if m.is_employee}
+    if staff:
+        print(f"\n{len(staff)} identit(y/ies) labelled as employees:")
+        for global_id, match in sorted(staff.items()):
+            print(
+                f"  {global_id} -> {match.employee_id}  "
+                f"confidence {match.confidence:.2f}  via {match.method}"
+            )
+            print(f"      {match.reason}")
+        if any(m.method == "initialization_zone" for m in staff.values()):
+            print(
+                "  ! Employee identity is never certain here. Assign a global id to "
+                "an\n    employee in config/employees.yaml once somebody has watched "
+                "the footage."
+            )
+    elif employees:
+        print("\nNo identities were labelled as employees.")
+
+    unclassifiable = {g: m for g, m in employees.items() if m.method == "unclassifiable"}
+    if unclassifiable:
+        print(
+            f"\n{len(unclassifiable)} identit(y/ies) could not be classified either "
+            "way — NOT recorded as customers:"
+        )
+        for global_id, match in sorted(unclassifiable.items()):
+            print(f"  {global_id}: {match.reason}")
+        print(
+            "  Assign one by hand with:  python -m retailvision identify "
+            f"--assign {next(iter(sorted(unclassifiable)))}=EMP001"
+        )
+
     target = output_dir / "identities.json"
     target.write_text(
         json.dumps(
@@ -478,6 +534,23 @@ def _cmd_identify(args: argparse.Namespace) -> int:
                         "match_confidence": round(i.match_confidence, 4),
                         "is_employee": i.is_employee,
                         "employee_id": i.employee_id,
+                        # An employee label without its method and confidence is
+                        # exactly the shape of claim this project forbids.
+                        "employee_method": (
+                            employees[i.global_id].method
+                            if i.global_id in employees
+                            else "none"
+                        ),
+                        "employee_confidence": (
+                            round(employees[i.global_id].confidence, 4)
+                            if i.global_id in employees
+                            else 0.0
+                        ),
+                        "employee_reason": (
+                            employees[i.global_id].reason
+                            if i.global_id in employees
+                            else ""
+                        ),
                     }
                     for i in resolver.identities
                 ],
@@ -562,6 +635,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     identify.add_argument(
         "--limit", type=int, default=0, help="frames per camera (0 = the whole video)"
+    )
+    identify.add_argument(
+        "--assign",
+        action="append",
+        metavar="GLOBAL_ID=EMPLOYEE_ID",
+        help=(
+            "assert by hand that a global id is an employee (repeatable). "
+            "Overrides the starting-zone heuristic, which D-015 measured cannot "
+            "see people standing behind a counter."
+        ),
     )
     identify.set_defaults(func=_cmd_identify)
 

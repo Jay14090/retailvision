@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 08 of 31 complete — people followed across cameras.** Working today:
+**Phase 09 of 31 complete — employees, and the honest limits of finding them.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -39,8 +39,9 @@ assumption's cost measured
 assumed away — and seven editable zones turning those positions into dwell
 intervals, and cross-camera identity whose embedding backend was chosen by
 measuring three candidates rather than by assuming one
-([`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md)). Next is
-Phase 09, the employee registry.
+([`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md)), and an
+employee registry whose guesses arrive marked as guesses. Next is Phase 10,
+observed employee activity.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -162,7 +163,7 @@ Nothing important is hard-coded. Everything tunable lives in `config/`:
 | `aws.yaml` | region, S3 prefixes, resource tags, budget limit |
 | `cameras.yaml` | per-camera video, FPS, floor calibration, camera transition graph |
 | `zones.yaml` | zone polygons, and the boundary margin the measured error implies |
-| `employees.yaml` | employee registry and shift windows |
+| `employees.yaml` | employee registry, shift windows, manual global-id assignment |
 | `models.yaml` | detector weights and thresholds, tracker backend and buffers |
 | `pos.yaml` | POS matching time windows and score weights |
 
@@ -197,6 +198,12 @@ reports `NOT EVALUATED` rather than inventing a number. See
   `UNMATCHED`. Transactions are never force-fitted onto a person.
 - Employee metrics describe **observed activity**, not productivity. Movement is
   not work. The UI, the schema and the docs all use this language deliberately.
+- Employee *identity* is never certain — not even when assigned by hand, which is
+  a person's assertion rather than a measurement. The automatic mechanism (whoever
+  starts in the employee area) is a labelled prototype assumption, and it cannot
+  see somebody standing behind a counter at all: their legs are hidden, so their
+  estimated floor position lands outside the shop. Those people are reported
+  **unclassifiable**, never quietly filed as customers (`DECISIONS.md` D-015).
 - Demographic estimation is optional and off by default.
 - A floor position is an estimate, not a measurement. It assumes the bottom edge
   of a detection box is where the person's feet are, which fails whenever they

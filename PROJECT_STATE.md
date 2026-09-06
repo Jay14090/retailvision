@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 08 — Cross-Camera Re-ID** · COMPLETE (spike, then implementation; D-007 resolved)
+**Phase 09 — Employee Configuration** · COMPLETE (and it found why the heuristic cannot work)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 09 — Employee Configuration** · NEXT
+**Phase 10 — Employee Activity** · NEXT
 
 ## Completed Phases
 
@@ -31,22 +31,25 @@
 | 05 — Local Tracking | **COMPLETE** | Two backends behind one contract (`bytetrack`, `iou`), buffers in seconds, `retailvision track` writes a watchable preview. D-005 resolved by D-011. |
 | 06 — Spatial Mapping | **COMPLETE** | Config-driven homography per camera, degenerate sets refused, no floor position invented for points above the horizon. Foot-point error measured (D-012). |
 | 07 — Floor Plan & Zones | **COMPLETE** | Seven editable polygons, `OUTSIDE` as a real value, assignments carrying their distance to the nearest edge, dwell intervals with a flicker guard. D-013 records that the zones are too small for the measured error. |
-| 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. 411 tests. |
+| 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
+| 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. 441 tests. |
 
 ## Current Objective
 
-Phase 09 — employee configuration. Employees come from a registry in
-`config/employees.yaml` (employee_id, initialization_zone, expected shift start
-and end), not from a hidden heuristic, and a GlobalID can be assigned to an
-employee by hand.
+Phase 10 — employee activity. Pose runs on **employee tracks only** and on
+**sampled frames only**, never on every person, never on every frame, and never
+with a second heavy model co-resident (C-001, D-004). Temporal movement features
+are stored raw so thresholds can be retuned later without reprocessing video, and
+states resolve to STATIONARY / MOVING / CUSTOMER_INTERACTION_INDICATOR /
+WORK_ZONE_ACTIVITY / UNKNOWN from configurable thresholds.
 
-The phase's real requirement is a labelling one, and it is easy to fail by
-accident: identification must not rest solely on "whoever starts behind the
-cashier". Where that initialization-zone mechanism is used it has to be marked a
-**prototype assumption** in code, in config and in the UI — because whoever
-stands in the employee area is not necessarily an employee, and an employee does
-not have to start there. Nothing in the output may present employee identity as
-certain.
+The vocabulary rule is the hard part and it is enforced in CI: no definition,
+field name, comment or label may equate movement with work done.
+`tests/test_language_guard.py` fails the build on the forbidden phrasing.
+
+Carry D-015 in: on real footage the employee set will come from **manual
+assignment**, not the zone heuristic, because a person behind a counter cannot be
+located by their feet. Phase 10's sampling budget should be planned on that basis.
 
 Phase 02 acquisition remains blocked on two human steps and remains the critical
 path for anything that will be *evaluated*.

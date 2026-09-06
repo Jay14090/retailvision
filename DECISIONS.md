@@ -508,3 +508,70 @@ understates dwell and inflates the visitor count) to avoid *merges* (two people
 fused into one journey, which nothing downstream can detect). Phase 12's
 journeys and Phase 16's funnel inherit that bias and must describe it, not
 average over it.
+
+---
+
+## D-015 — The employee heuristic cannot see the people it is meant to identify
+
+**Date:** 2026-09-06 · **Phase:** 09 · **Status:** Accepted
+
+**Context.** Phase 09 identifies employees from `config/employees.yaml`. The
+brief's fallback mechanism is an initialization zone: whoever starts in the
+employee area is probably staff. It also warns, twice, that identification must
+not rest solely on that — and building it produced a measurement showing exactly
+why.
+
+**What was measured.** The rehearsal fixture gained an employee walker confined
+behind the till. Running the pipeline over it, that person was never identified,
+and the reason was not a tuning problem:
+
+```
+truth  E01 at floor (7.05, 7.60), true bbox height 151 px
+got    track 5, bbox height 62 px, floor position (7.32, 9.71)
+```
+
+The checkout counter hides the employee's legs. The detector returns a box that
+stops at the counter top, the bottom-of-box foot estimate therefore sits on the
+counter rather than the floor, and the homography maps that pixel to **9.7 m —
+1.7 m beyond the back wall of a store that is 8 m deep**. This is D-012's
+systematic bias at full strength: an occluded lower body always pushes the
+estimate *away* from the camera, and a person standing behind furniture is the
+worst case of it.
+
+The consequence is structural rather than incidental. Employees are, by
+definition, the people who stand behind counters. A mechanism that locates
+people by their feet cannot locate the people this phase exists to find.
+
+**Decision.** Three things, in order of how much they matter.
+
+1. **Manual assignment is the primary mechanism, not the fallback.**
+   `retailvision identify --assign G006=EMP001` and the `global_id` field in
+   `config/employees.yaml` both exist, both override every heuristic, and both
+   are recorded with `method="manual"` — a person's assertion, attributed as
+   one.
+2. **"Unclassifiable" is a distinct answer from "customer".** A person whose
+   floor position lands outside the store for most of their track is reported
+   `method="unclassifiable"` and is explicitly *not* recorded as a shopper. The
+   reason names the likely cause. Filing them as customers would have been
+   inventing an answer, and it would have been invisible.
+3. **The heuristic stays, clearly labelled.** It still runs, it still carries
+   `PROTOTYPE_ASSUMPTION` in every reason string it produces, and its confidence
+   stays below 0.5. It is genuinely useful where an employee is visible in the
+   open — restocking a shelf, walking the floor — and useless behind the till.
+
+**Also changed, and worth recording as precedent.** `EmployeeArea` was 0.6 m
+deep. D-013 had already measured the foot-point error's p95 at about a metre, so
+that zone had no trustworthy interior at all, and in practice the employee was
+assigned to `Checkout` on nearly every frame. It was widened to 1.1 m. That is
+D-013's own stated lever — *fewer, larger zones* — being pulled, rather than a
+tweak to make a demo pass. A zone narrower than the position error cannot
+classify anybody, and the fix is a larger zone, not a smaller error bar.
+
+**Consequence.** Phase 10 runs pose on employees only, and this decides who
+those are — so on real footage the employee set will come from manual
+assignment, not from the zone rule, and Phase 10's sampling budget should be
+planned on that basis. Phase 17's employee analytics inherit a set whose
+membership is a human's assertion; that is a *better* provenance than an
+inference, and it still is not certainty. `EmployeeMatch.is_certain` returns
+False unconditionally, including for manual assignment, and that is not an
+oversight.

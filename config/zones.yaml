@@ -76,7 +76,7 @@ zones:
     description: >-
       The customer side of the till. Phase 12 treats entering this zone as the
       checkout event, and Phase 14 matches transactions against the people in it.
-    points: [[4.2, 6.0], [8.0, 6.0], [8.0, 7.4], [4.2, 7.4]]
+    points: [[4.2, 6.0], [8.0, 6.0], [8.0, 6.9], [4.2, 6.9]]
 
   - zone_id: EmployeeArea
     name: Employee area
@@ -87,4 +87,12 @@ zones:
       identifying staff — which is a PROTOTYPE ASSUMPTION and labelled as one
       wherever it is used: whoever stands here is not necessarily an employee,
       and an employee does not have to start here.
-    points: [[4.2, 7.4], [8.0, 7.4], [8.0, 8.0], [4.2, 8.0]]
+
+      WIDENED IN PHASE 09, and the reason is worth keeping. This zone was
+      originally 0.6 m deep, and D-013 had already measured that the foot-point
+      error's p95 is about a metre — so it had no trustworthy interior at all,
+      and in practice the employee standing in it was assigned to Checkout on
+      almost every frame. That is D-013's lever being pulled rather than a tweak
+      to make a demo pass: a zone narrower than the position error cannot
+      classify anybody, and the fix is a larger zone, not a smaller error bar.
+    points: [[3.8, 6.9], [8.4, 6.9], [8.4, 8.0], [3.8, 8.0]]

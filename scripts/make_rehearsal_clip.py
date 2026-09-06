@@ -123,6 +123,11 @@ class Walker:
     """
 
     person_id: str
+    # "customer" or "employee". The fixture needs at least one of the latter or
+    # Phase 09's registry, Phase 10's pose sampling and Phase 17's analytics
+    # have nobody to run on — the original routes never went behind the till, so
+    # the employee path was unexercised end to end.
+    role: str
     waypoints: list[tuple[float, float]]
     speed_mps: float
     crop: Cutout
@@ -392,7 +397,18 @@ def extract_person_crops(minimum: int) -> list[Cutout]:
     return crops
 
 
-def make_walkers(count: int, crops: list[Cutout], rng: random.Random) -> list[Walker]:
+# Behind the till, between the employee area and the customer side of the
+# checkout. Deliberately confined: an employee who wandered the whole shop would
+# be indistinguishable from a shopper, and the point of the fixture is to
+# exercise the *mechanism*, not to prove it works on real staff.
+EMPLOYEE_ROUTE = [
+    (4.6, 7.6), (7.6, 7.6), (7.6, 7.2), (5.8, 7.3), (4.6, 7.2),
+]
+
+
+def make_walkers(
+    count: int, crops: list[Cutout], rng: random.Random, staff: int = 1
+) -> list[Walker]:
     """Lay out routes that cross, linger and pass between the two camera views.
 
     The routes are chosen to produce the situations later phases have to handle:
@@ -420,6 +436,7 @@ def make_walkers(count: int, crops: list[Cutout], rng: random.Random) -> list[Wa
         walkers.append(
             Walker(
                 person_id=f"P{i + 1:02d}",
+                role="customer",
                 waypoints=route,
                 # Ordinary walking pace, varied per person so tracks do not
                 # move in lockstep and re-identification has something to
@@ -437,6 +454,27 @@ def make_walkers(count: int, crops: list[Cutout], rng: random.Random) -> list[Wa
                     rng.uniform(0.92, 1.08),
                 ),
                 flip=(i // max(1, len(crops))) % 2 == 1,
+            )
+        )
+
+    for j in range(staff):
+        walkers.append(
+            Walker(
+                person_id=f"E{j + 1:02d}",
+                role="employee",
+                waypoints=EMPLOYEE_ROUTE,
+                # Slower than a shopper crossing the store: somebody working
+                # behind a till moves in short steps, not in transit.
+                speed_mps=rng.uniform(0.3, 0.6),
+                crop=crops[(count + j) % len(crops)],
+                crop_index=(count + j) % len(crops),
+                phase=rng.uniform(0.0, 4.0),
+                tint=(
+                    rng.uniform(0.92, 1.08),
+                    rng.uniform(0.92, 1.08),
+                    rng.uniform(0.92, 1.08),
+                ),
+                flip=j % 2 == 1,
             )
         )
     return walkers
@@ -657,6 +695,7 @@ def render_camera(
                 frame_truth.append(
                     {
                         "person_id": walker.person_id,
+                        "role": walker.role,
                         "floor_xy": [round(floor_xy[0], 4), round(floor_xy[1], 4)],
                         "foot_px": [round(foot[0], 2), round(foot[1], 2)],
                         "bbox": [round(v, 2) for v in bbox] if bbox else None,
@@ -684,7 +723,13 @@ def main(argv: list[str] | None = None) -> int:
     use_utf8_stdout()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=float, default=20.0)
-    parser.add_argument("--people", type=int, default=5)
+    parser.add_argument("--people", type=int, default=5, help="customers")
+    parser.add_argument(
+        "--staff",
+        type=int,
+        default=1,
+        help="employees, confined to the area behind the till (Phase 09/10 need one)",
+    )
     parser.add_argument("--seed", type=int, default=20260906)
     parser.add_argument(
         "--force", action="store_true", help="overwrite existing clips"
@@ -711,12 +756,21 @@ def main(argv: list[str] | None = None) -> int:
     crops = extract_person_crops(minimum=1)
     print(f"  {len(crops)} crop(s) available")
 
-    walkers = make_walkers(args.people, crops, rng)
+    walkers = make_walkers(args.people, crops, rng, staff=args.staff)
 
     view_keys = ["default_a", "default_b"]
     truth: dict[str, object] = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "generator": "scripts/make_rehearsal_clip.py",
+        "roles": {
+            "customer": "walks the shop floor",
+            "employee": (
+                "stays behind the till. Present so Phase 09's registry and Phase "
+                "10's pose sampling have somebody to run on. Being an employee "
+                "here is true by construction, which is exactly why no accuracy "
+                "figure about identifying staff may come from this fixture."
+            ),
+        },
         "warning": (
             "SYNTHETIC. Real photographs of people composited onto a drawn store by a "
             "known ground-plane projection. Useful for exercising tracking, homography, "
@@ -734,6 +788,7 @@ def main(argv: list[str] | None = None) -> int:
         "people": [
             {
                 "person_id": w.person_id,
+                "role": w.role,
                 "speed_mps": round(w.speed_mps, 3),
                 "mirrored": w.flip,
                 "crop_index": w.crop_index,

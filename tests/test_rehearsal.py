@@ -57,6 +57,7 @@ class TestWalker:
         )
         return gen.Walker(
             person_id="P01",
+            role="customer",
             waypoints=[(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
             speed_mps=1.0,
             crop=crop,
@@ -190,6 +191,16 @@ class TestGeneratedTruth:
             fps = camera["fps"]
             for frame in camera["frames"][:50]:
                 assert frame["timestamp"] == pytest.approx(frame["frame_index"] / fps)
+
+    def test_the_fixture_contains_at_least_one_employee(self, truth) -> None:
+        """Phases 09, 10 and 17 need somebody behind the till to run on at all.
+
+        Being an employee here is true by construction, which is exactly why no
+        accuracy figure about identifying staff may come from this fixture.
+        """
+        roles = {p["person_id"]: p["role"] for p in truth["people"]}
+        assert "employee" in roles.values()
+        assert "customer" in roles.values()
 
     def test_the_two_cameras_are_not_frame_synchronised(self, truth) -> None:
         """Real recordings are not aligned, and the fixture must not pretend."""

@@ -4,6 +4,61 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 09 — Employee Configuration (COMPLETE)
+
+The code in this phase is short; the care in it is about labelling, because the
+failure mode is a shopper called staff who then acquires activity states in
+Phase 10 and appears in Phase 17's analytics as a described person who never
+worked here.
+
+**Added**
+- `config/employees.yaml` — employee_id, initialization_zone, expected shift, and
+  an optional `global_id` for manual assignment. Shifts accept seconds from the
+  start of the recording, or a clock time *only* when `recording_started_at` is
+  set: video time knows nothing about the hour of the day, and reading "09:00" as
+  9 seconds would be catastrophic and invisible.
+- `identity/employee.py` — `EmployeeMatch` is never a bare boolean. `is_employee`
+  cannot be obtained without also receiving the method, the confidence and a
+  readable reason, which is what stops a guess from being rendered as a fact.
+  `is_certain` returns False unconditionally, **including for manual assignment**.
+- `retailvision identify --assign G006=EMP001` — a human's assertion, recorded as
+  one, overriding every heuristic.
+- A staff walker in the rehearsal fixture, confined behind the till, so Phases 09,
+  10 and 17 have somebody to run on.
+- `tests/test_employee.py` (29), including a guard that the prototype warning is
+  present in the shipped config — so it cannot be dropped from one of the three
+  places the brief requires it.
+
+**Decisions**
+- **D-015** — the initialization-zone heuristic cannot see the people it is meant
+  to identify, and manual assignment is therefore the primary mechanism rather
+  than the fallback.
+
+**Measured, not quoted**
+- The fixture's employee stands behind the counter. Ground truth puts them at
+  floor (7.05, 7.60) with a 151 px box; the detector returns a 62 px box that
+  stops at the counter top, and the homography maps that foot estimate to **9.7 m
+  — 1.7 m beyond the back wall of an 8 m store**. D-012's systematic bias at full
+  strength: an occluded lower body always pushes the estimate away from the
+  camera, and standing behind furniture is its worst case.
+- The consequence is structural. Employees are by definition the people who stand
+  behind counters, so a mechanism that locates people by their feet cannot locate
+  the people this phase exists to find.
+
+**Changed**
+- **"Unclassifiable" is now a distinct answer from "customer".** A person whose
+  floor position lands outside the store for most of their track is reported as
+  unclassifiable and explicitly *not* recorded as a shopper. Filing them as
+  customers would have been inventing an answer, and it would have been invisible.
+- `EmployeeArea` widened from 0.6 m to 1.1 m deep. D-013 had already measured the
+  foot-point error's p95 at about a metre, so the original zone had no
+  trustworthy interior and the employee standing in it was assigned to `Checkout`
+  on nearly every frame. That is D-013's own stated lever — fewer, larger zones —
+  being pulled, not a tweak to make a demo pass.
+- `onnxruntime` and `timm` pinned in `requirements.txt`. The CPU build of
+  onnxruntime is deliberate: it is what makes OSNet add zero VRAM, and switching
+  to the GPU build would put a second model on the card and needs an ADR.
+
 ### Phase 08 — Cross-Camera Re-ID (COMPLETE)
 
 **The spike D-007 demanded, then the implementation.**
