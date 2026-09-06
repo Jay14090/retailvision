@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 14 — POS Association** · COMPLETE (and scored against real answers)
+**Phase 15 — Database** · COMPLETE (intervals, with the uncertainty kept)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 15 — Database** · NEXT
+**Phase 16 — Analytics Engine** · NEXT
 
 ## Completed Phases
 
@@ -34,6 +34,7 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 15 — Database | **COMPLETE** | SQLite event store: intervals not frames, uncertainty columns NOT NULL, per-run isolation, foreign keys enforced. 599 tests. |
 | 14 — POS Association | **COMPLETE** | MATCHED / AMBIGUOUS / UNMATCHED, never forced. Scored against Phase 13's ground truth: 2/2 correct, and the scorer refuses to report a rate below 20 transactions. 579 tests. |
 | 13 — POS Simulation | **COMPLETE** | Seeded, reproducible transactions attached to real observed checkouts, with the true pairing emitted as a first-class output. Deliberately non-trivial to match. 556 tests. |
 | 12 — Customer Journeys | **COMPLETE** | Event-based journeys with derived dwell metrics, flicker-split visits merged, and inherited uncertainty (D-013/14/15) carried into each record rather than averaged away. 531 tests. |
@@ -41,7 +42,14 @@
 
 ## Current Objective
 
-Phase 15 — the database. A SQLite event-oriented schema storing **intervals, not
+Phase 16 — the analytics engine, computing customer metrics and the funnel from
+the database alone. The hard part is not the SQL: a conversion rate built on
+zone transitions inherits every boundary error D-013 measured, and on the current
+floor plan almost every assignment sits inside that error. A percentage quoted
+without that caveat would be the most misleading number this project could
+produce.
+
+Superseded objective, kept for context — Phase 15 was: the database. A SQLite event-oriented schema storing **intervals, not
 frames**: the brief is explicit that event data beats millions of frame rows, and
 every stage from Phase 07 onward already produces intervals, so the schema should
 follow the data rather than the other way round.

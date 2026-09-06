@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 14
+  completed_phases: 15
   total_plans: 0
   completed_plans: 0
-  percent: 44
+  percent: 47
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 15 — Database (intervals, not frames)
+**Current focus:** Phase 16 — Analytics Engine (metrics from the database alone)
 
 ## Current Position
 
-Phase: 15 of 32 (Database) — **NEXT**
-Phases 00, 01, 03-14 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 16 of 32 (Analytics Engine) — **NEXT**
+Phases 00, 01, 03-15 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-14 COMPLETE; 02 researched — 579 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
+Status: Phases 00 (local half), 01, 03-15 COMPLETE; 02 researched — 599 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 15 built: SQLite event store, uncertainty columns NOT NULL, per-run isolation. Previously: Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
 
-Progress: [████░░░░░░] 44%
+Progress: [█████░░░░░] 47%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -169,7 +169,12 @@ Stopped at: Phase 14 complete — matcher, config with a weight-ordering guard, 
 project's only ground-truth-backed measurement. 579 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 15 — the database. SQLite, event-oriented, storing INTERVALS not
+**Next action:** Phase 16 — the analytics engine. Customer metrics and a funnel computed FROM THE
+DATABASE ALONE, not from in-memory objects, so the numbers can be reproduced from a stored run.
+Carry D-013 hard: a funnel built on zone transitions inherits every boundary error, and on the
+current floor plan almost every assignment is inside that error.
+
+Superseded — Phase 15 was: the database. SQLite, event-oriented, storing INTERVALS not
 frames. Everything upstream already produces intervals (`ZoneEvent`, journeys, activity
 observations, transaction matches), so the schema follows the data. Keep the uncertainty
 columns: `reid_similarity`, `match_reason`, `match_confidence`, `match_score`, `match_method`,
