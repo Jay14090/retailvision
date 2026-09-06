@@ -244,3 +244,37 @@ activity:
   # 1.4 m/s; this is well below that because shifting weight behind a till is
   # movement too, and calling it STATIONARY would be as wrong as the opposite.
   moving_speed_mps: 0.25
+
+# --------------------------------------------------------------------------- #
+# Demographics. Phase 11 — OPTIONAL, and shipped DISABLED.
+# --------------------------------------------------------------------------- #
+#
+# This is not a feature waiting to be finished. It is a feature that was
+# assessed and turned off, which the brief explicitly allows as a passing
+# outcome when the data or the model cannot support a defensible demonstration.
+#
+# The measurement is in docs/benchmarks/demographics-assessment.md. Briefly:
+# person crops here are around 207 px tall, implying a face of roughly 26 px,
+# against the ~224 px a face classifier expects — and 62 px even in close-range
+# photographs. Upscaling does not create information. There is also no ground
+# truth to validate an estimate against while Phase 02 is blocked, so a
+# plausible-looking number could not be checked even in principle.
+#
+# See DECISIONS.md D-017.
+demographics:
+  # Nothing in the pipeline depends on this. With it false the full analytics
+  # run unchanged, which is the phase's first acceptance criterion.
+  enabled: false
+
+  # `none` returns UNKNOWN with the reason attached, so turning `enabled` on
+  # without a validated model gives honest non-answers rather than a crash or,
+  # far worse, a fabricated number.
+  backend: none
+
+  # Crops smaller than this are not even offered to an estimator. Set from the
+  # measurement above rather than from taste: below roughly this height there is
+  # no face left to classify.
+  min_crop_height: 320
+
+  # Estimates below this confidence are reported as UNKNOWN rather than shown.
+  min_confidence: 0.6

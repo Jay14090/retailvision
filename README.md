@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 10 of 31 complete — observed employee activity.** Working today:
+**Phase 11 of 31 complete — demographics assessed, and switched off.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -41,9 +41,11 @@ intervals, and cross-camera identity whose embedding backend was chosen by
 measuring three candidates rather than by assuming one
 ([`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md)), and an
 employee registry whose guesses arrive marked as guesses, and pose-derived
-activity states that describe movement and stop there. Next is Phase 11,
-optional demographics — which the brief allows to ship disabled, with the reason
-written down.
+activity states that describe movement and stop there. Demographics were
+assessed and **ship disabled**: the implied face height in this footage is about
+26 px against the ~224 px a classifier needs
+([`docs/benchmarks/demographics-assessment.md`](docs/benchmarks/demographics-assessment.md)).
+Next is Phase 12, customer journeys.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a
@@ -210,7 +212,10 @@ reports `NOT EVALUATED` rather than inventing a number. See
   see somebody standing behind a counter at all: their legs are hidden, so their
   estimated floor position lands outside the shop. Those people are reported
   **unclassifiable**, never quietly filed as customers (`DECISIONS.md` D-015).
-- Demographic estimation is optional and off by default.
+- Demographic estimation is optional, off by default, and currently **has no
+  model behind it at all** — assessed, measured and switched off rather than
+  left unfinished. Turning it on today returns UNKNOWN with the reason attached
+  (`DECISIONS.md` D-017).
 - A floor position is an estimate, not a measurement. It assumes the bottom edge
   of a detection box is where the person's feet are, which fails whenever they
   are occluded or clipped by the frame — always in the same direction, placing
@@ -234,6 +239,7 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - [`docs/benchmarks/homography.md`](docs/benchmarks/homography.md) — what the foot-point assumption costs
 - [`docs/benchmarks/reid-spike.md`](docs/benchmarks/reid-spike.md) — three embedding backends, measured
 - [`docs/benchmarks/reid-fixture.md`](docs/benchmarks/reid-fixture.md) — cross-camera plumbing check
+- [`docs/benchmarks/demographics-assessment.md`](docs/benchmarks/demographics-assessment.md) — why that feature is off
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

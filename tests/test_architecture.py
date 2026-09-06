@@ -219,11 +219,22 @@ class TestProtocols:
         assert not isinstance(object(), PoseEstimator)
 
 
-def test_demographics_defines_no_interface_yet() -> None:
-    """Phase 11 is optional and may reasonably decide not to happen.
+def test_demographics_ships_an_interface_but_no_model() -> None:
+    """Phase 11 decided, and the decision was to ship the feature disabled.
 
-    Defining a Protocol here would imply a commitment the project has not made.
+    Phase 01 deliberately defined no interface here, on the grounds that one
+    would imply a commitment the project had not made. Phase 11 made the
+    commitment — to a *seam*, not to a model. `build_demographic_estimator`
+    returns something that answers UNKNOWN and explains why (D-017), so the
+    contract exists and nothing pretends to estimate anything.
     """
-    import retailvision.cv.demographics as demographics
+    from retailvision.cv.demographics import (
+        DemographicEstimator,
+        UnavailableEstimator,
+        build_demographic_estimator,
+    )
 
-    assert demographics.__all__ == []
+    estimator = build_demographic_estimator()
+    assert isinstance(estimator, DemographicEstimator)
+    assert isinstance(estimator, UnavailableEstimator)
+

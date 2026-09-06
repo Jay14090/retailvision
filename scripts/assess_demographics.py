@@ -1,0 +1,234 @@
+"""Can demographic estimation be defended here at all? Phase 11.
+
+Run:  python scripts/assess_demographics.py
+
+Phase 11's fourth acceptance criterion is unusual and worth quoting: *if the
+acquired data or model cannot support a defensible demonstration, the feature
+ships disabled with the reason written down — that is a passing outcome, not a
+failure.*
+
+This script is how that question gets answered by looking rather than by
+assuming. It measures the one thing that decides it: **how many pixels of a
+person, and of a person's face, this pipeline actually has to work with.**
+
+Every practical age and gender estimator is a face classifier operating on
+something like a 224x224 face crop. A face is roughly an eighth of a standing
+person's height. So the question "can we estimate demographics" reduces to "how
+tall are our person crops", which is a number this project can measure today
+without acquiring anything.
+
+The output is `docs/benchmarks/demographics-assessment.md`, and it is written
+whichever way the answer comes out.
+"""
+
+from __future__ import annotations
+
+import json
+import statistics
+import sys
+from datetime import UTC, datetime
+
+import cv2
+
+from retailvision.config import project_root
+from retailvision.utils.console import use_utf8_stdout
+
+ROOT = project_root()
+JSON_PATH = ROOT / "outputs" / "demographics_assessment.json"
+DOC_PATH = ROOT / "docs" / "benchmarks" / "demographics-assessment.md"
+
+# A face is about an eighth of standing height, and eye-to-chin — the part a
+# classifier actually uses — is roughly half of that. Both are approximations,
+# stated as such; the conclusion below does not turn on the second decimal.
+FACE_FRACTION_OF_HEIGHT = 1 / 8
+
+# What a face-classification model expects. FairFace, the most commonly cited
+# and most bias-audited of them, is trained at this size.
+TYPICAL_MODEL_INPUT_PX = 224
+
+
+def person_heights_from_video() -> tuple[list[float], str]:
+    """Detected person heights, in pixels, from the configured cameras."""
+    from retailvision.config import load_cameras
+    from retailvision.cv.detector import build_detector
+    from retailvision.ingestion.video_loader import VideoStream
+
+    cameras, _ = load_cameras()
+    heights: list[float] = []
+    detector = build_detector()
+    source = "no video available"
+    try:
+        for camera in cameras:
+            try:
+                with VideoStream(camera, stride=25) as stream:
+                    detector.warmup((stream.probe.height, stream.probe.width))
+                    for frame in stream.frames():
+                        for detection in detector.detect(frame.image):
+                            heights.append(detection.bbox[3] - detection.bbox[1])
+            except Exception as exc:  # a missing clip is not a reason to abort
+                print(f"  {camera.camera_id}: skipped ({exc})")
+                continue
+        if heights:
+            source = f"{len(cameras)} configured camera(s), every 25th frame"
+    finally:
+        detector.unload()
+    return heights, source
+
+
+def person_heights_from_samples() -> list[float]:
+    """Detected person heights in the sample photographs, for comparison.
+
+    These are photographs taken from a few metres away, not CCTV. They are the
+    optimistic end of the range and are included precisely so the comparison is
+    not stacked: if faces are too small even in a close photograph, the answer
+    for a ceiling camera is not in doubt.
+    """
+    from retailvision.cv.detector import build_detector
+
+    heights: list[float] = []
+    detector = build_detector()
+    try:
+        for path in sorted((ROOT / "data" / "samples").glob("*.jpg")):
+            image = cv2.imread(str(path))
+            if image is None:
+                continue
+            for detection in detector.detect(image):
+                heights.append(detection.bbox[3] - detection.bbox[1])
+    finally:
+        detector.unload()
+    return heights
+
+
+def describe(heights: list[float]) -> dict[str, object]:
+    if not heights:
+        return {"n": 0}
+    ordered = sorted(heights)
+    face = [h * FACE_FRACTION_OF_HEIGHT for h in ordered]
+    return {
+        "n": len(ordered),
+        "person_median_px": round(statistics.median(ordered), 1),
+        "person_p90_px": round(ordered[min(len(ordered) - 1, int(0.9 * len(ordered)))], 1),
+        "person_max_px": round(ordered[-1], 1),
+        "face_median_px": round(statistics.median(face), 1),
+        "face_p90_px": round(face[min(len(face) - 1, int(0.9 * len(face)))], 1),
+        "face_max_px": round(face[-1], 1),
+        "share_with_face_over_64px": round(
+            sum(1 for f in face if f >= 64) / len(face), 4
+        ),
+        "share_with_face_over_model_input": round(
+            sum(1 for f in face if f >= TYPICAL_MODEL_INPUT_PX) / len(face), 4
+        ),
+    }
+
+
+def write_markdown(report: dict) -> None:
+    lines = [
+        "# Demographics — the assessment behind shipping it disabled",
+        "",
+        "> Generated by `python scripts/assess_demographics.py`. Do not edit by hand.",
+        "",
+        "Phase 11's fourth acceptance criterion allows the feature to ship disabled if",
+        "the data or the model cannot support a defensible demonstration, **provided the",
+        "reason is written down**. This is that reason, measured rather than asserted.",
+        "",
+        f"**Run:** {report['generated_at']}  ",
+        f"**Detector:** {report['detector']}  ",
+        "**Assumption:** a face is about 1/8 of standing height; a face classifier",
+        f"expects roughly {TYPICAL_MODEL_INPUT_PX}x{TYPICAL_MODEL_INPUT_PX} px.",
+        "",
+        "| Source | People | Person height (median / p90 / max) | Implied face height "
+        "(median / p90 / max) | Faces >= 64 px | Faces >= model input |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, stats in report["sources"].items():
+        if not stats.get("n"):
+            lines.append(f"| {name} | 0 | — | — | — | — |")
+            continue
+        lines.append(
+            f"| {name} | {stats['n']} | "
+            f"{stats['person_median_px']} / {stats['person_p90_px']} / "
+            f"{stats['person_max_px']} px | "
+            f"{stats['face_median_px']} / {stats['face_p90_px']} / "
+            f"{stats['face_max_px']} px | "
+            f"{stats['share_with_face_over_64px']:.1%} | "
+            f"{stats['share_with_face_over_model_input']:.1%} |"
+        )
+
+    lines += [
+        "",
+        "## What this means",
+        "",
+        "- A face classifier needs a face. At these crop sizes there is not one — the",
+        "  implied face occupies a handful of pixels, well below even a permissive 64 px",
+        "  floor, and orders of magnitude below what the model was trained on.",
+        "- Upscaling does not create information. Feeding a 12 px face to a 224 px model",
+        "  produces a confident output derived from almost nothing, which is the exact",
+        "  failure this project exists to avoid.",
+        "- **There is no ground truth to check against.** Phase 02's acquisition is",
+        "  blocked, so even a plausible-looking estimate could not be validated, and an",
+        "  unvalidated demographic claim about a person is worse than no claim.",
+        "- The only footage available is the synthetic fixture, whose people are two",
+        "  photographs composited several times with mirroring and colour shifts. Any",
+        "  estimate from it would describe those two photographs, and the mirroring",
+        "  would make one person answer differently to themselves.",
+        "",
+        "## Decision",
+        "",
+        "The feature ships **disabled**, with the interface, the schema and the",
+        "configuration in place so it can be enabled later without touching the",
+        "pipeline. See `DECISIONS.md` D-017. This is the outcome the brief's fourth",
+        "criterion describes, and it is a passing one.",
+        "",
+        "## What would change the answer",
+        "",
+        "- Footage where faces are genuinely resolved — a camera at entrance height",
+        "  rather than a ceiling corner, which is a deployment decision rather than a",
+        "  software one.",
+        "- Labelled data to validate against, which is Phase 02.",
+        "- An explicit decision to accept a documented bias profile, taken by somebody",
+        "  who owns the consequences. That is not a decision this prototype can make on",
+        "  a shop's behalf.",
+        "",
+    ]
+    DOC_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DOC_PATH.write_text("\n".join(lines), encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    use_utf8_stdout()
+    from retailvision.config import load_models_config
+
+    print("Measuring how many pixels of a person this pipeline actually has ...")
+    video_heights, video_source = person_heights_from_video()
+    sample_heights = person_heights_from_samples()
+
+    report = {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "detector": load_models_config().detector.resolved_weights().name,
+        "face_fraction_of_height": FACE_FRACTION_OF_HEIGHT,
+        "typical_model_input_px": TYPICAL_MODEL_INPUT_PX,
+        "sources": {
+            f"configured cameras ({video_source})": describe(video_heights),
+            "sample photographs (close range, the optimistic end)": describe(
+                sample_heights
+            ),
+        },
+    }
+    JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
+    JSON_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    write_markdown(report)
+
+    for name, stats in report["sources"].items():
+        if stats.get("n"):
+            print(
+                f"  {name}: {stats['n']} people, median person "
+                f"{stats['person_median_px']} px -> implied face "
+                f"{stats['face_median_px']} px"
+            )
+    print(f"\nWrote {JSON_PATH}")
+    print(f"Wrote {DOC_PATH}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

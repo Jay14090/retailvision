@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 10
+  completed_phases: 11
   total_plans: 0
   completed_plans: 0
-  percent: 31
+  percent: 34
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 11 — Demographics, optional and off by default (Phase 02 still blocked)
+**Current focus:** Phase 12 — Customer Journeys (Phase 02 still blocked)
 
 ## Current Position
 
-Phase: 11 of 32 (Demographics, OPTIONAL) — **NEXT**
-Phases 00, 01, 03-10 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 12 of 32 (Customer Journeys) — **NEXT**
+Phases 00, 01, 03-11 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-10 COMPLETE; 02 researched — 487 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 10 built: pose on employee crops only as a second pass, raw features apart from thresholds, vocabulary tested at runtime (D-016)
+Status: Phases 00 (local half), 01, 03-11 COMPLETE; 02 researched — 506 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 11 assessed and SHIPPED DISABLED: implied face height 26 px vs the ~224 px a classifier needs, nothing to validate against (D-017)
 
-Progress: [███░░░░░░░] 31%
+Progress: [███░░░░░░░] 34%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -87,6 +87,11 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
   building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
   real footage, and none may be reported as if it did.
+- D-017 (locked): demographics SHIPS DISABLED, by measurement not assumption. Implied face
+  height is 25.9 px on the cameras and 61.8 px even in close-range photographs, against the
+  ~224 px a face classifier expects; 0% clear a permissive 64 px floor. There is also nothing
+  to validate against while Phase 02 is blocked. The seam ships; backend `none` answers UNKNOWN
+  with the reason attached. A test asserts no pipeline module imports it.
 - D-016 (locked): pose runs as a SECOND PASS over the video, after Phases 08/09 decide who is
   staff, over employee crops only. Holding every person's crops through pass one would mean
   keeping shoppers' pixels for a stage that must not look at shoppers. Features are stored raw
@@ -160,16 +165,16 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 10 complete — pose estimator, activity features and states, second-pass
-pipeline stage, runtime vocabulary tests, D-016. 487 tests, ruff clean.
+Stopped at: Phase 11 complete — assessed and shipped disabled with the measurement written
+down; seam, schema, config and the `none` backend in place. 506 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 11 — demographics, OPTIONAL and DISABLED BY DEFAULT. The pipeline must
-run unchanged with it off. When on: coarse `estimated_age_group` / `estimated_gender` with an
-explicit confidence, never asserted as truth, and the documented bias of these models plus the
-option to disable visible WHERE THE ESTIMATES ARE SHOWN — not only in a docs file.
+**Next action:** Phase 12 — customer journeys. ENTRY -> zones with dwell -> CHECKOUT -> EXIT
+per global identity, built from EVENTS not frames (Phase 07's `ZoneEvent` is already that
+shape). A journey must record what was not observed as clearly as what was: a person who never
+appeared in Entrance did not necessarily walk in through a wall, they were probably missed.
 
-Read the fourth criterion first: if the data or the model cannot support a defensible
-demonstration, the feature ships DISABLED with the reason written down, and that is a PASSING
-outcome. With Phase 02 blocked and the fixture's people being two composited cut-outs, that is
-the likely result — but it should be reached by looking, not by assuming.
+Carry three caveats INTO the journeys rather than averaging them away — D-013 (a zone near a
+boundary is inside the position error, and a funnel inherits every one), D-014 (the resolver
+splits more often than it merges, so a journey may be a fragment of a visit), D-015 (hidden feet
+mean no reliable position at all).

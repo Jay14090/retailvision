@@ -37,6 +37,7 @@ __all__ = [
     "AppConfig",
     "AwsConfig",
     "ConfigError",
+    "DemographicsConfig",
     "DetectorConfig",
     "ModelsConfig",
     "PathsConfig",
@@ -473,11 +474,28 @@ class ActivityConfig(_Strict):
         )
 
 
+class DemographicsConfig(_Strict):
+    """Optional demographic estimation. Phase 11.
+
+    Shipped disabled after assessment, not by omission — see D-017 and
+    `docs/benchmarks/demographics-assessment.md`. The validator below is the
+    guard that matters: enabling the feature while no validated backend exists
+    is allowed, because `none` answers UNKNOWN honestly, but selecting a backend
+    that does not exist must fail loudly rather than silently produce nothing.
+    """
+
+    enabled: bool = False
+    backend: Literal["none"] = "none"
+    min_crop_height: int = Field(default=320, ge=1)
+    min_confidence: float = Field(default=0.6, ge=0.0, le=1.0)
+
+
 class ModelsConfig(_Strict):
     detector: DetectorConfig
     tracker: TrackerConfig = Field(default_factory=TrackerConfig)
     reid: ReIDConfig = Field(default_factory=ReIDConfig)
     activity: ActivityConfig = Field(default_factory=ActivityConfig)
+    demographics: DemographicsConfig = Field(default_factory=DemographicsConfig)
 
 
 @lru_cache(maxsize=1)

@@ -640,3 +640,67 @@ constraint: it may report how many samples showed movement, and it may not repor
 what anybody achieved. `config/models.yaml` also refuses `sample_stride: 1`,
 because a one-character edit should not be able to turn pose into a per-frame
 model and put it back in contention for the card.
+
+---
+
+## D-017 — Demographics ships disabled, and here is the measurement
+
+**Date:** 2026-09-06 · **Phase:** 11 · **Status:** Accepted
+
+**Context.** Phase 11 is optional, and its fourth acceptance criterion is
+explicit: *if the acquired data or model cannot support a defensible
+demonstration, the feature ships disabled with the reason written down — that is
+a passing outcome, not a failure.* The temptation is to reach that conclusion by
+assuming it. `scripts/assess_demographics.py` reaches it by measuring.
+
+**What was measured.** Every practical age and gender estimator is a face
+classifier expecting roughly a 224x224 face crop. A face is about an eighth of
+standing height, so the question reduces to how tall this pipeline's person
+crops are — which is measurable today without acquiring anything.
+
+| Source | People | Median person | Implied median face | Faces >= 64 px |
+|---|---|---|---|---|
+| Configured cameras | 176 | 207 px | **25.9 px** | 0% |
+| Close-range sample photographs | 6 | 494 px | **61.8 px** | 0% |
+
+The second row matters as much as the first. Those are photographs taken from a
+few metres away, not CCTV — the optimistic end of the range, included so the
+comparison is not stacked. Even there the implied face falls short of a
+permissive 64 px floor, and both rows are an order of magnitude below what the
+model was trained on.
+
+**Decision.** The feature ships **disabled**, with the interface, the schema and
+the configuration in place.
+
+Three reasons, in order of weight.
+
+1. **There is no face to classify.** Upscaling does not create information.
+   Feeding a 26-pixel face to a 224-pixel model returns a confident answer
+   derived from almost nothing — the precise failure this project exists to
+   avoid, and one that would look entirely plausible in a dashboard.
+2. **There is nothing to validate against.** Phase 02 is blocked, so even a
+   sensible-looking estimate could not be checked. An unvalidated demographic
+   claim about a person is worse than no claim, because it will be believed.
+3. **The only footage available is the fixture**, whose people are two
+   photographs composited several times with mirroring and colour shifts. An
+   estimate from it would describe those two photographs, and the mirroring
+   would make one person answer differently to themselves.
+
+**What ships instead of nothing.** The seam, so enabling it later is a config
+change rather than a redesign — and a default backend, `none`, that returns
+`UNKNOWN` **with the reason attached**. Somebody who sets `enabled: true` today
+gets honest non-answers carrying the measurement, rather than a crash or a
+fabrication. Selecting a backend that does not exist fails loudly and names this
+ADR.
+
+`BIAS_WARNING` travels on every estimate rather than living in a docs page,
+because criterion 3 requires the documented bias and the option to disable to be
+visible *where the estimates are shown*. A test asserts that no pipeline module
+imports this one, which is criterion 1 in its strongest form: the feature cannot
+be a dependency if nothing can reach it.
+
+**What would change the answer.** Footage where faces are actually resolved,
+which is a camera-placement decision rather than a software one; labelled data
+to validate against, which is Phase 02; and an explicit acceptance of a
+documented bias profile by somebody who owns the consequences. That last one is
+not a decision a student prototype can take on a shop's behalf.

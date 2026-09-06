@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 10 — Employee Activity** · COMPLETE (observed movement, and nothing more)
+**Phase 11 — Demographics** · COMPLETE — **shipped disabled**, with the measurement recorded
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 11 — Demographics (Optional)** · NEXT
+**Phase 12 — Customer Journeys** · NEXT
 
 ## Completed Phases
 
@@ -33,24 +33,23 @@
 | 07 — Floor Plan & Zones | **COMPLETE** | Seven editable polygons, `OUTSIDE` as a real value, assignments carrying their distance to the nearest edge, dwell intervals with a flicker guard. D-013 records that the zones are too small for the measured error. |
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
-| 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). 487 tests. |
+| 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 11 — Demographics | **COMPLETE (disabled)** | Assessed and turned off: implied face height is 26 px against the ~224 px a classifier needs, and there is nothing to validate against. Seam, schema and config ship; `none` answers UNKNOWN with the reason (D-017). 506 tests. |
 
 ## Current Objective
 
-Phase 11 — demographics, and the brief makes it **optional and disabled by
-default**. Its acceptance criteria are unusual and worth reading before writing
-any code: the full pipeline must run unchanged with the feature off; when on, the
-output is coarse (`estimated_age_group`, `estimated_gender`) and carries an
-explicit confidence; the documented demographic bias of these models and the
-option to disable must be visible **where the estimates are shown**, not only in
-a docs file.
+Phase 12 — customer journeys. Every global identity becomes an event sequence:
+ENTRY, the zones they passed through with dwell, CHECKOUT where it happened, and
+EXIT. Built from **events, not frames** — the brief is explicit that interval
+data beats millions of frame rows, and Phase 07's `ZoneEvent` is already that
+shape.
 
-And the fourth criterion is the one that matters most: *if the acquired data or
-model cannot support a defensible demonstration, the feature ships disabled with
-the reason written down — that is a passing outcome, not a failure.* Given
-Phase 02 is still blocked and the fixture's people are two composited cut-outs,
-that outcome is the likely one, and it should be reached by looking rather than
-by assuming.
+Three inherited caveats have to travel into the journeys rather than being
+averaged away. D-013: a zone assignment near a boundary is inside the position
+error, and a funnel built on zone transitions inherits every one of them. D-014:
+the resolver splits people apart more often than it fuses them, so a journey may
+be a fragment of somebody's visit rather than the whole of it. D-015: a person
+whose feet are hidden has no reliable position at all.
 
 Phase 02 acquisition remains blocked on two human steps and remains the critical
 path for anything that will be *evaluated*.

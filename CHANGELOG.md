@@ -4,6 +4,47 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 11 — Demographics (COMPLETE — shipped disabled, deliberately)
+
+The brief allows this feature to ship disabled when the data or the model cannot
+support a defensible demonstration, *provided the reason is written down*. That
+is the outcome, and it was reached by measuring rather than by assuming.
+
+**Measured, not assumed** (`docs/benchmarks/demographics-assessment.md`)
+- Every practical age/gender estimator is a face classifier expecting roughly a
+  224x224 face. A face is about an eighth of standing height, so the question
+  reduces to how tall this pipeline's person crops are.
+- Configured cameras: 176 people, median person **207 px**, implying a face of
+  **25.9 px**. Close-range sample photographs — the optimistic end, included so
+  the comparison is not stacked: median person 494 px, implying **61.8 px**.
+- **0% of faces reach even a permissive 64 px floor** in either source, and both
+  are an order of magnitude below the model's training size.
+
+**Added**
+- `cv/demographics.py` — the seam, the schema and a default backend `none` that
+  returns UNKNOWN **with the reason attached**. Enabling the feature today
+  produces honest non-answers carrying the measurement, rather than a crash or a
+  fabrication. Selecting a backend that does not exist fails loudly.
+- `AgeGroup` bands rather than years, because a number would imply precision no
+  appearance model has; `Gender` values name *presentation*, because a guess
+  about how somebody looks is not a claim about who they are.
+- `BIAS_WARNING` travels on every estimate rather than living in a docs page —
+  the brief requires the documented bias and the option to disable to be visible
+  *where the estimates are shown*.
+- `scripts/assess_demographics.py`, which writes its report whichever way the
+  answer comes out.
+- `tests/test_demographics.py` (19), including a test that **no pipeline module
+  imports this one** — criterion 1 in its strongest form: the feature cannot be a
+  dependency if nothing can reach it.
+
+**Decisions**
+- **D-017** — demographics ships disabled, with the measurement recorded. Three
+  reasons in order of weight: there is no face to classify; there is nothing to
+  validate against while Phase 02 is blocked; and the only footage available is
+  two photographs composited several times, so an estimate would describe those
+  photographs and the mirroring would make one person answer differently to
+  themselves.
+
 ### Phase 10 — Employee Activity (COMPLETE)
 
 **Added**
