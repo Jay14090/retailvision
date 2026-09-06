@@ -39,4 +39,10 @@ cameras:
 # one most likely to be wrong and least likely to be noticed: get it wrong and
 # Phase 08 judges every transition against the wrong clock, either rejecting
 # real matches or accepting impossible ones.
-offsets: {}
+# cam02 started 1.4 s after cam01. For the synthetic rehearsal clips this is
+# true by construction (scripts/make_rehearsal_clip.py renders that offset);
+# for real footage it has to be measured, which is what
+# `check_synchronisation` in the ingestion module is for.
+offsets:
+  cam01: 0.0
+  cam02: 1.4

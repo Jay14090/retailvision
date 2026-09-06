@@ -8,16 +8,18 @@ Pydantic is used here (and deliberately *not* in `schemas.py` — see the note
 there) because config is read once at startup, where validation cost is free and
 a clear error beats a `KeyError` surfacing three stages later.
 
-Only the config files that actually exist today are modelled: `app.yaml` and
-`aws.yaml`. `cameras.yaml`, `zones.yaml`, `employees.yaml`, `pos.yaml` and
-`models.yaml` arrive with the phases that need them (06, 07, 09, 13, 04); each
-gets a model at that point. Inventing their shape now would be guessing, and the
-generic `load_yaml` below covers the interim.
+Modelled today: `app.yaml`, `aws.yaml` and `models.yaml` (Phase 04).
+`cameras.yaml` is loaded by hand into schema objects rather than through
+pydantic, because its output is the `CameraConfig` dataclass the hot path uses.
+`zones.yaml`, `employees.yaml` and `pos.yaml` arrive with the phases that need
+them (07, 09, 13) and get a model at that point. Inventing their shape now would
+be guessing, and the generic `load_yaml` below covers the interim.
 """
 
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -34,6 +36,8 @@ __all__ = [
     "AppConfig",
     "AwsConfig",
     "ConfigError",
+    "DetectorConfig",
+    "ModelsConfig",
     "PathsConfig",
     "ProjectConfig",
     "RuntimeConfig",
@@ -41,6 +45,7 @@ __all__ = [
     "load_app_config",
     "load_aws_config",
     "load_cameras",
+    "load_models_config",
     "load_yaml",
     "project_root",
 ]
@@ -228,6 +233,93 @@ def load_aws_config() -> AwsConfig:
     except ConfigError:
         return AwsConfig(deferred=True)
     return _validate(AwsConfig, data, "config/aws.yaml")
+
+
+# --------------------------------------------------------------------------- #
+# models.yaml
+# --------------------------------------------------------------------------- #
+
+
+class DetectorConfig(_Strict):
+    """Everything the person detector needs, and nothing it may hard-code.
+
+    Phase 04's acceptance is explicit that confidence, NMS and frame skipping
+    are read from configuration. They are validated here so a typo surfaces at
+    start-up rather than as an empty result set forty minutes into a run.
+    """
+
+    backend: Literal["ultralytics"] = "ultralytics"
+    weights: Path
+    imgsz: int = Field(default=640, gt=0)
+    confidence: float = Field(default=0.25, ge=0.0, le=1.0)
+    iou: float = Field(default=0.45, ge=0.0, le=1.0)
+    max_detections: int = Field(default=100, gt=0)
+    person_class_id: int = Field(default=0, ge=0)
+    half: bool = True
+    device: Literal["auto", "cuda", "cpu"] = "auto"
+    frame_stride: int = Field(default=1, ge=1)
+    warmup_iterations: int = Field(default=3, ge=0)
+
+    @field_validator("imgsz")
+    @classmethod
+    def _fits_the_card(cls, v: int) -> int:
+        """Phase 04 caps inference resolution at 640 (C-001, D-004).
+
+        Activation memory grows with the square of the input side, so 1280 on a
+        4 GiB laptop card is how a run turns into an OOM. A larger input is a
+        decision to be taken and recorded, not one to be typed into a YAML file
+        by accident.
+        """
+        if v > 640:
+            raise ValueError(
+                f"imgsz={v} exceeds the 640 ceiling this phase works under. "
+                "The GPU has 4096 MiB total (DECISIONS.md D-004); raising this "
+                "needs a measurement and an ADR, not a config edit."
+            )
+        if v % 32:
+            raise ValueError(
+                f"imgsz={v} is not a multiple of 32. YOLO strides down by 32, so "
+                "the model would silently pad to the next multiple and the "
+                "recorded resolution would not be the one that ran."
+            )
+        return v
+
+    @field_validator("weights")
+    @classmethod
+    def _is_a_permitted_scale(cls, v: Path) -> Path:
+        """Keep the `l`/`x` scales out of a 4 GiB budget.
+
+        Checked on the filename because that is all that exists before the file
+        is downloaded. A custom checkpoint whose name matches nothing is allowed
+        through — this guard exists to catch `yolo11x.pt` typed in optimism, not
+        to police names it cannot reason about.
+        """
+        stem = v.stem.lower()
+        if re.fullmatch(r"yolo(?:v)?\d+[lx](?:-\w+)?", stem):
+            raise ValueError(
+                f"{v.name} is an l/x-scale model. Phase 04 works at n/s scale "
+                "under the 4096 MiB ceiling (DECISIONS.md D-004)."
+            )
+        return v
+
+    def resolved_weights(self) -> Path:
+        """Absolute path to the checkpoint, anchored to the project root."""
+        weights = self.weights
+        return weights if weights.is_absolute() else (project_root() / weights).resolve()
+
+
+class ModelsConfig(_Strict):
+    detector: DetectorConfig
+
+
+@lru_cache(maxsize=1)
+def load_models_config() -> ModelsConfig:
+    """Load and validate `config/models.yaml`.
+
+    Cached like the app config; call `load_models_config.cache_clear()` in tests
+    that write a different one.
+    """
+    return _validate(ModelsConfig, load_yaml("models"), "config/models.yaml")
 
 
 # --------------------------------------------------------------------------- #

@@ -4,6 +4,63 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 04 — Person Detection (COMPLETE)
+
+**Added**
+- `cv/detector.py` — `YoloPersonDetector` implementing the Phase 01 `Detector`
+  protocol. Every knob (checkpoint, `imgsz`, confidence, NMS IoU, `max_det`,
+  person class index, FP16, device, frame stride, warmup) comes from
+  `config/models.yaml`; nothing is hard-coded. Class filtering happens once, in
+  the detector, because the pipeline treats every `Detection` as a person and one
+  call site out of a dozen would eventually forget. `unload()` and the
+  context-manager form exist so the card can be handed to the pose or re-ID model
+  later — two heavy models resident at once is the one thing 4 GiB cannot survive.
+- `config/models.yaml` + `config.ModelsConfig` — validated at start-up. `imgsz`
+  above 640 or off a multiple of 32 is rejected, as is an `l`/`x`-scale
+  checkpoint: a config edit should not be able to quietly break the VRAM budget.
+- `scripts/download_models.py` — resumable, verified fetches for weights and
+  sample media (this network kills large transfers), with licences recorded in
+  `models/downloads.json`. Nothing large is committed.
+- `scripts/benchmark_detector.py` + `docs/benchmarks/detector.md` — the measured
+  numbers Phase 04 requires. Warmup excluded, CUDA synchronised, three timed
+  passes per configuration with the spread reported as an error bar, and the
+  frame source named in the report so a figure cannot drift loose from what
+  produced it.
+- `scripts/make_rehearsal_clip.py` + `docs/rehearsal-footage.md` — synthetic
+  two-camera footage with ground truth by construction, so Phases 05–08 stop
+  waiting on the blocked dataset. Loudly and repeatedly labelled as a fixture,
+  not data (D-010).
+- `utils/visualise.py` — draws *our* `Detection` objects, not Ultralytics' raw
+  output, so what a reviewer sees is what the pipeline consumes.
+- `utils/console.py` — the Windows cp1252 fix lifted out of `cli.py`, where the
+  standalone scripts could not reach it.
+- `retailvision detect` — runs the detector over an image or a configured camera,
+  writing JSONL detections plus an annotated preview. Detection counts are easy
+  to accept on trust; the preview is there to be disagreed with.
+- `tests/test_detector.py` (43) and `tests/test_rehearsal.py` (21). The pure
+  filtering and device-resolution rules run in milliseconds with no GPU; the rest
+  load the real checkpoint and run it over real photographs of real people, because
+  a stub returning canned boxes would pass whether or not the detector worked.
+
+**Decisions**
+- **D-009** — `yolo11n` at 640 is the default, chosen from a benchmark on this
+  machine. Both candidates cleared the frame budget with room to spare and sat
+  within the pass-to-pass noise of each other; accuracy, which would have decided
+  it, is unmeasured because no annotated footage exists. Recorded as undecided on
+  accuracy rather than dressed up as a considered win.
+- **D-010** — the rehearsal footage is a fixture and never a dataset. It unblocks
+  building; it unblocks nothing about evaluation.
+
+**Measured, not quoted** (`docs/benchmarks/detector.md`)
+- Peak reserved VRAM 62–98 MiB against a 3500 MiB budget on a 4096 MiB card:
+  detection is not what the 4 GiB ceiling binds.
+- `imgsz` 320 and 640 timed within each other's spread — at nano scale the cost is
+  per-call overhead, not convolution — while 640 returned more boxes per frame. The
+  larger input is effectively free.
+- Batching four frames roughly halved the per-frame cost.
+- Every figure was measured on the synthetic rehearsal clip. None of it is a claim
+  about real retail footage.
+
 ### Phase 03 — Video Ingestion (COMPLETE)
 
 **Added**

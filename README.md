@@ -27,9 +27,19 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 00 of 31 — environment bootstrap.** See [`PROJECT_STATE.md`](PROJECT_STATE.md)
-for exactly what works today, and [`DECISIONS.md`](DECISIONS.md) for why it was
-built this way.
+**Phase 04 of 31 complete — person detection.** Working today: configuration and
+schemas, multi-camera video ingestion with video-derived time, and a person
+detector measured on this machine rather than quoted
+([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)). Next is Phase 05,
+per-camera tracking.
+
+Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
+human can take. Development runs on synthetic rehearsal clips, which are a
+fixture and never a dataset: see
+[`docs/rehearsal-footage.md`](docs/rehearsal-footage.md).
+
+See [`PROJECT_STATE.md`](PROJECT_STATE.md) for exactly what works today, and
+[`DECISIONS.md`](DECISIONS.md) for why it was built this way.
 
 ## Requirements
 
@@ -64,7 +74,29 @@ Verify the machine:
 ```bash
 python scripts/environment_report.py   # writes environment_report.json
 python scripts/check_gpu.py            # must report GPU READY
-python scripts/check_aws.py            # must report AUTHENTICATED
+python scripts/check_aws.py            # reports DEFERRED and exits 0 (D-006)
+```
+
+Fetch the model weights and sample media (nothing large is committed):
+
+```bash
+python scripts/download_models.py      # weights + sample photographs
+python scripts/download_models.py --list
+```
+
+## Trying the detector
+
+```bash
+python -m retailvision detect --image data/samples/bus.jpg
+
+# Generate two synthetic cameras to work against while Phase 02 is blocked,
+# then run the detector over one of them. Writes JSONL detections and an
+# annotated preview to outputs/.
+python scripts/make_rehearsal_clip.py
+python -m retailvision detect --camera cam01 --limit 100
+
+# Measure this machine. Never quote a published figure (constraint C-016).
+python scripts/benchmark_detector.py --weights yolo11n.pt yolov8n.pt --imgsz 320 640
 ```
 
 ## Configuration
@@ -106,11 +138,16 @@ reports `NOT EVALUATED` rather than inventing a number. See
 - Employee metrics describe **observed activity**, not productivity. Movement is
   not work. The UI, the schema and the docs all use this language deliberately.
 - Demographic estimation is optional and off by default.
+- No number in this repository has been measured on real retail footage. The
+  benchmarks describe this laptop running synthetic clips; that is a narrower
+  claim than it may look, and it is the only one being made.
 
 ## Documentation
 
 - [`docs/architecture.md`](docs/architecture.md)
 - [`docs/dataset.md`](docs/dataset.md) — sources and **licences**
+- [`docs/rehearsal-footage.md`](docs/rehearsal-footage.md) — the synthetic clips, and why they prove less than they look like they do
+- [`docs/benchmarks/detector.md`](docs/benchmarks/detector.md) — measured on this machine
 - [`docs/aws.md`](docs/aws.md)
 - [`docs/evaluation.md`](docs/evaluation.md)
 - [`docs/privacy.md`](docs/privacy.md)

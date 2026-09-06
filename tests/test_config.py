@@ -133,7 +133,11 @@ class TestLoadCameras:
 
         cameras, offsets = load_cameras()
         assert [c.camera_id for c in cameras] == ["cam01", "cam02"]
-        assert offsets == {}
+        # Offsets are declared, not empty: cam02 starts 1.4 s late in the
+        # rehearsal footage, and an offsets block that silently disappeared
+        # would put Phase 08 on the wrong clock without any error.
+        assert set(offsets) == {"cam01", "cam02"}
+        assert offsets["cam02"] > 0
 
     def test_video_paths_are_root_anchored(self) -> None:
         from retailvision.config import load_cameras, project_root

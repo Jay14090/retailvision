@@ -26,6 +26,10 @@ aws_credentials
 .aws/
 secrets.yaml
 
+# --- Third-party sample media (not ours to redistribute) ---
+data/samples/*
+!data/samples/.gitkeep
+
 # --- Models (large binaries) ---
 models/*
 !models/.gitkeep

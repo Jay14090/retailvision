@@ -169,3 +169,95 @@ so that row may remain permanently NOT EVALUATED. This is a real limitation and
 belongs in `docs/evaluation.md` and the README's Limitations section rather than
 being papered over. The brief's own rule stands either way: NOT EVALUATED beats
 an invented number.
+
+---
+
+## D-009 — `yolo11n` is the default detector, chosen from measurement on this machine
+
+**Date:** 2026-09-06 · **Phase:** 04 · **Status:** Accepted
+
+**Context.** Phase 04 requires an `n`/`s`-scale detector at `imgsz <= 640` whose
+VRAM and throughput are measured here rather than quoted (C-001, C-016, D-004).
+Two candidates were downloaded and benchmarked on the RTX 3050 Laptop:
+`yolo11n.pt` and `yolov8n.pt`, at 320/480/640 and batch 1/4, three timed passes
+each. The full table is `docs/benchmarks/detector.md`.
+
+**What the measurement actually said.**
+
+- **VRAM is not the binding constraint here.** Peak *reserved* memory ranged
+  62–98 MiB against a 3500 MiB budget on a 4096 MiB card. The 4 GiB ceiling
+  binds Phase 08 and Phase 10, where a second heavy model wants to be resident;
+  it does not bind detection at nano scale.
+- **Both models are far faster than the footage.** At batch 1, 640, the medians
+  were roughly 11 ms (`yolo11n`) and 8 ms (`yolov8n`) per frame, against a 25 fps
+  source that allows 40 ms. Either has ample headroom for the tracking, re-ID
+  and analytics stages that will share the frame budget.
+- **`imgsz` barely moved the clock, but did move the detections.** 320 and 640
+  timed within the pass-to-pass spread of each other, because at this scale the
+  cost is dominated by per-call overhead and preprocessing rather than by
+  convolution. 320 returned fewer boxes per frame than 640 on the same clip.
+  Buying the larger input for no measurable time is the easy side of that trade.
+- **Batching is the real lever.** Batch 4 roughly halved per-frame cost for both
+  models.
+- **The two models are not separated by anything that matters.** `yolov8n` was
+  faster in most rows, by a margin comparable to the pass-to-pass spread of a
+  thermally-managed laptop, and both sat at ~3.8 detections per frame.
+
+**Decision.** Default to `yolo11n.pt` at `imgsz: 640`, `conf: 0.25`, `iou: 0.45`,
+FP16 on CUDA. `yolov8n.pt` stays downloaded and one line of `config/models.yaml`
+away as the comparison baseline.
+
+**Why the slower model.** Speed was not the deciding axis, because both models
+clear the requirement with room to spare and the difference is inside the noise.
+Accuracy would be the deciding axis, and **accuracy has not been measured** — no
+annotated footage exists yet (Phase 02 is blocked), so any accuracy claim here
+would be invented. Faced with two adequate options and no measurement to
+separate them, the default goes to the newer architecture, the choice is
+recorded as *undecided on accuracy*, and Phase 21 settles it on a public
+benchmark. The one-line config change exists precisely so that this decision is
+cheap to reverse when a number finally exists.
+
+**Consequence.** Phase 05 gets its detections at ~80–100 fps on this machine with
+under 100 MiB of the card in use, which leaves the budget for the tracker. Two
+things are explicitly *not* claimed: that this throughput holds on real retail
+footage (it was measured on the synthetic rehearsal clip — see D-010), and that
+either model is more accurate than the other.
+
+---
+
+## D-010 — Synthetic rehearsal footage is a fixture, never a dataset
+
+**Date:** 2026-09-06 · **Phase:** 04 · **Status:** Accepted
+
+**Context.** Phase 02's acquisition is blocked on two steps only a human can
+take. Phases 05–08 — tracking, homography, zones, cross-camera identity — cannot
+be built or tested without multi-camera video in which the same person appears
+in two views. Waiting would idle four phases behind an email reply-time nobody
+here controls.
+
+**Decision.** `scripts/make_rehearsal_clip.py` renders two synthetic cameras:
+real person cut-outs, segmented per pixel from the sample photographs, composited
+onto a drawn store through a genuine ground-plane homography, with furniture
+occlusion, per-person appearance variation and a deliberate 1.4 s start offset
+between cameras. It emits `data/videos/rehearsal_truth.json` — every person's
+floor position in metres at every frame, their box in each image, a stable
+cross-camera identity, and the exact floor-to-image correspondences.
+
+**This is a fixture, not data.** It unblocks *building*; it unblocks nothing
+about *evaluation*. No accuracy, precision, recall, MOTA, error or FPS figure
+derived from it describes performance on real footage, and none may be reported
+as if it did. The warning is written into the truth file itself, into the video
+frames as an on-screen banner, and into `docs/rehearsal-footage.md`, so that a
+reader six months from now cannot mistake one for the other by accident. D-008
+is unaffected: Phase 21 still evaluates on public benchmarks or reports NOT
+EVALUATED.
+
+**Consequence.** Phases 05–08 become buildable today, and each gets a check that
+is genuinely meaningful *about the code*: a tracker that loses an identity behind
+a shelf, a homography that does not invert to the position it was built from, or
+a cross-camera match that links the wrong two tracks will all fail against
+ground truth that is true by construction. The risk taken on knowingly is that
+the fixture is easier than reality — no motion blur, no compression artefacts,
+no crowds, no lighting change, no people who look alike — so passing here is
+necessary and nowhere near sufficient. Phase 02 remains open and remains the
+critical path.

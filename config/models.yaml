@@ -1,0 +1,64 @@
+# Model configuration. Phase 04 onward.
+#
+# The brief's constraint C-001 is that changing the detector must be a one-line
+# edit here, never a code change. `weights` is that line.
+#
+# Every model this project loads has to fit under the 4096 MiB of an RTX 3050
+# Laptop (DECISIONS.md D-004), with room left for the display and the driver.
+# That rules out the `l`/`x` scales entirely and is why the detector defaults to
+# a nano model rather than the largest one that "should" fit.
+#
+# Weights are not committed (see .gitignore). Fetch them with:
+#     python scripts/download_models.py
+
+detector:
+  # ultralytics is the only backend implemented today. The key exists so a
+  # second one can be added without the config shape changing under users.
+  backend: ultralytics
+
+  # --- the one-line change (C-001) ---
+  # Verified to run on this machine: yolo11n.pt, yolov8n.pt.
+  # Also permitted by the phase's `n`/`s`-scale rule: yolo11s.pt, yolov8s.pt.
+  weights: models/yolo11n.pt
+
+  # Inference resolution. The phase caps this at 640: larger inputs cost VRAM
+  # superlinearly and this card has none to spare.
+  imgsz: 640
+
+  # Boxes below this score are dropped. 0.25 is Ultralytics' own default and is
+  # a starting point, not a measured operating point — Phase 21 is where a
+  # threshold gets chosen from a precision/recall curve rather than from habit.
+  confidence: 0.25
+
+  # NMS IoU. Two boxes overlapping more than this are treated as one person.
+  # Crowded retail aisles argue for a higher value than an open scene would.
+  iou: 0.45
+
+  # Hard ceiling on boxes per frame. A frame that somehow returns thousands of
+  # detections is a malfunction, and it should not be allowed to exhaust memory
+  # downstream before anyone notices.
+  max_detections: 100
+
+  # COCO class index for 'person'. Named rather than hard-coded because a
+  # custom-trained model may well number its classes differently.
+  person_class_id: 0
+
+  # FP16 weights. Roughly halves activation memory on CUDA and is ignored on
+  # CPU, where it is slower rather than faster.
+  half: true
+
+  # auto | cuda | cpu. `auto` follows app.yaml's runtime.device and falls back
+  # to CPU with a warning if CUDA is genuinely unavailable, so a machine
+  # without a GPU still runs instead of crashing.
+  device: auto
+
+  # Run the detector on every Nth frame. 1 = every frame. Raising this is the
+  # cheapest throughput lever there is, and it costs tracking continuity, so it
+  # belongs in config where the trade is visible.
+  frame_stride: 1
+
+  # Discarded inferences run at start-up so the first measured frame is not
+  # also paying for CUDA context creation and kernel autotuning. Without these,
+  # a benchmark's first frame reads several hundred milliseconds slow and the
+  # average is quietly wrong.
+  warmup_iterations: 3

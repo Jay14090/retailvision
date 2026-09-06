@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 0
+  completed_phases: 4
   total_plans: 0
   completed_plans: 0
-  percent: 0
+  percent: 12
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 04 — Person Detection (Phase 02 acquisition blocked on human steps)
+**Current focus:** Phase 05 — Local Tracking (Phase 02 acquisition still blocked on human steps)
 
 ## Current Position
 
-Phase: 04 of 32 (Person Detection) — **NEXT**
-Phases 00, 01, 03 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 05 of 32 (Local Tracking) — **NEXT**
+Phases 00, 01, 03, 04 COMPLETE. Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03 COMPLETE; 02 researched — 182 tests pass, ruff clean
-Last activity: 2026-09-06 — `.planning/` bootstrapped from `.planning/intel/` via ingest-docs (mode: new)
+Status: Phases 00 (local half), 01, 03, 04 COMPLETE; 02 researched — 246 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 04 built, benchmarked and committed; synthetic rehearsal footage added (D-010) so Phases 05-08 no longer wait on Phase 02
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 12%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -80,7 +80,13 @@ Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 - D-007 (resolved at ingest): Phase 08 = spike (measure ONNX-OSNet vs `timm` vs Ultralytics
   embeddings on a re-ID benchmark under 4 GiB) then implement the winner. Do NOT assume OSNet.
 - D-008 (resolved at ingest): Phase 21 uses the permissive reading — evaluate on public benchmarks
-  plus synthetic POS; demo footage stays NOT EVALUATED. Phase 02 acquires benchmark sets, not
+  plus synthetic POS; demo footage stays NOT EVALUATED.
+- D-009 (locked): `yolo11n` @ 640 is the default detector, chosen by benchmark on this machine.
+  Both candidates cleared the frame budget easily; accuracy was NOT measured (no annotated
+  footage exists) and Phase 21 settles it. One line of `config/models.yaml` reverses the choice.
+- D-010 (locked): the synthetic rehearsal footage is a **fixture, never a dataset**. It unblocks
+  building Phases 05-08. No accuracy, tracking or throughput number derived from it describes
+  real footage, and none may be reported as if it did. Phase 02 acquires benchmark sets, not
   annotations.
 
 ### Pending Todos
@@ -94,8 +100,13 @@ None captured yet.
 - **[Phase 02]** No dataset exists — no footage, no annotations, no POS data. This is the real
   critical path: no dataset means no models, no benchmarks and no ground truth. Phase 02's
   acceptance determines what Phase 21 can honestly report.
-- **[Phase 04+]** No model weights downloaded and no performance benchmarked. No FPS or VRAM
-  figure may be quoted until `scripts/benchmark.py` measures this machine in Phase 22.
+- **[Phase 04]** RESOLVED. Weights downloaded (`scripts/download_models.py`), detector measured
+  here (`docs/benchmarks/detector.md`): 62-98 MiB peak reserved, ~11 ms/frame at 640 batch 1.
+  Detection is not what the 4 GiB ceiling binds — Phases 08 and 10 are. The **end-to-end**
+  pipeline figure remains unmeasured until Phase 22, and none may be quoted before then.
+- **[Phases 05-08]** Now buildable against the synthetic rehearsal clips, but everything they
+  prove is about the code, not about real footage. Passing the rehearsal is necessary and
+  nowhere near sufficient.
 - **[Phase 21]** Zone-mapping positional error may remain permanently NOT EVALUATED — it needs
   surveyed floor coordinates in metres that no public benchmark supplies. Recorded as a known
   limitation, not a to-do.
@@ -116,8 +127,11 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: `.planning/` bootstrap written — PROJECT.md, REQUIREMENTS.md, ROADMAP.md, STATE.md
+Stopped at: Phase 04 complete — detector, config, downloader, benchmark, CLI `detect`, synthetic
+rehearsal footage, 246 tests, ruff clean.
 Resume file: None
 
-**Next action:** finish the Phase 00 GPU check once the cu126 wheel lands, then plan Phase 01 to
-fill in the remaining `src/retailvision/` submodules.
+**Next action:** Phase 05 — local tracking. `update(detections, frame_index) -> list[Track]`
+behind the project's own `tracker.py` wrapper, verified end to end on `camera_01.mp4` with a
+watchable `outputs/tracking_preview.mp4`, and D-005 (Ultralytics ByteTrack, provisional) either
+confirmed or replaced on the basis of what actually runs here.
