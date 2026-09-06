@@ -18,7 +18,7 @@
 
 **Phase 15 — Database** · COMPLETE (intervals, with the uncertainty kept)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 16 — Analytics Engine** · NEXT
+**Phase 16 — Analytics Engine** · customer half COMPLETE; employee half (Phase 17) NEXT
 
 ## Completed Phases
 
@@ -34,6 +34,7 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 16 — Analytics (customer) | **COMPLETE** | Metrics from the database alone; rates refuse to exist below n=20; every figure carries its caveats. 614 tests. |
 | 15 — Database | **COMPLETE** | SQLite event store: intervals not frames, uncertainty columns NOT NULL, per-run isolation, foreign keys enforced. 599 tests. |
 | 14 — POS Association | **COMPLETE** | MATCHED / AMBIGUOUS / UNMATCHED, never forced. Scored against Phase 13's ground truth: 2/2 correct, and the scorer refuses to report a rate below 20 transactions. 579 tests. |
 | 13 — POS Simulation | **COMPLETE** | Seeded, reproducible transactions attached to real observed checkouts, with the true pairing emitted as a first-class output. Deliberately non-trivial to match. 556 tests. |
