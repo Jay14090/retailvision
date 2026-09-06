@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 12
+  completed_phases: 13
   total_plans: 0
   completed_plans: 0
-  percent: 38
+  percent: 41
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 13 — POS Simulation (needs nothing external)
+**Current focus:** Phase 14 — POS Association (the one scorable phase)
 
 ## Current Position
 
-Phase: 13 of 32 (POS Simulation) — **NEXT**
-Phases 00, 01, 03-12 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 14 of 32 (POS Association) — **NEXT**
+Phases 00, 01, 03-13 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-12 COMPLETE; 02 researched — 531 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 12 built: event-based journeys carrying D-013/14/15's uncertainty into each record; flicker-split visits merged
+Status: Phases 00 (local half), 01, 03-13 COMPLETE; 02 researched — 556 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 13 built: seeded synthetic POS with ground truth by construction; fixture routes now run through the checkout
 
-Progress: [████░░░░░░] 38%
+Progress: [████░░░░░░] 41%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -165,11 +165,20 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 12 complete — journeys module, boundary uncertainty carried through the zone
-event builder, CLI output and journeys.json. 531 tests, ruff clean.
+Stopped at: Phase 13 complete — POS simulator, loader, generator script, fixture routes through
+the checkout. 556 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 13 — POS simulation. Reproducible synthetic transactions with ground
+**Next action:** Phase 14 — POS association. Probabilistic matching of transactions to people
+with THREE real outcomes: MATCHED, AMBIGUOUS, UNMATCHED. A transaction is never forced onto a
+person. Store `match_score`, `match_confidence`, `match_method` and the runner-up candidates, so
+an AMBIGUOUS verdict can be explained rather than asserted (the schema already carries these).
+
+This is the ONE phase Phase 21 can honestly score, because Phase 13's ground truth is known by
+construction — so the scoring script belongs here or in 21, and the temptation to tune the
+matcher until the number looks good must be resisted and recorded.
+
+Superseded — Phase 13 was: POS simulation. Reproducible synthetic transactions with ground
 truth BY CONSTRUCTION (the generator knows which person bought what), a seeded RNG so a run
 repeats exactly, and realistic-enough timing that Phase 14's matching is not trivial. This is
 the one part of the pipeline that CAN be honestly evaluated today (D-008), so the ground truth

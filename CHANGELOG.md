@@ -4,6 +4,44 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 13 — POS Simulation (COMPLETE)
+
+The only ground truth this project has. Everything else is NOT EVALUATED for
+want of it; this is the exception, and only because it is manufactured (D-008).
+
+**Added**
+- `pos/simulator.py` — seeded, reproducible transactions generated for the people
+  the pipeline actually saw reach a checkout, so their timing lines up with the
+  footage rather than floating free of it.
+- **The truth is a first-class output**, written alongside the CSV rather than
+  reconstructable from it. A ground truth that has to be rebuilt later is one
+  somebody will rebuild differently.
+- Deliberately not trivial to match: a transaction lands 3-25 s after the buyer
+  reaches the till, never at the exact instant, and category is *biased* by dwell
+  rather than determined by it — a perfect function of dwell would let Phase 14
+  cheat by reading the journey instead of the timing.
+- Unattributed transactions, whose truth row carries an empty `global_id`. That
+  is a claim, not a gap: the transaction belongs to nobody observed, and a
+  matcher that pairs it with somebody is wrong rather than unlucky.
+- `pos/loader.py` — validates the header rather than trusting column order, and
+  refuses duplicate ids because totals are aggregated per id.
+- Every CSV row carries a `synthetic` column, so a file that escapes its
+  directory still announces what it is.
+- `scripts/generate_pos.py`, `tests/test_pos.py` (25).
+
+**Deliberately not used**
+- No external retail dataset, not even for price distributions. The brief permits
+  that as a source of distributions but forbids passing it off as a synchronised
+  store feed; using none at all removes the question rather than answering it.
+
+**Changed**
+- Two fixture routes now run entrance -> browse -> checkout -> exit. The original
+  routes barely touched the till, so exactly one journey reached a checkout and
+  the generator had almost nobody to attach a transaction to. A store fixture
+  where nobody ever buys anything cannot exercise the half of the pipeline that
+  is about buying. One route still ends without a purchase, because the shopper
+  who leaves empty-handed is a case Phase 14 has to handle.
+
 ### Phase 12 — Customer Journeys (COMPLETE)
 
 **Added**

@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 12 — Customer Journeys** · COMPLETE (readable, and honest about what they are not)
+**Phase 13 — POS Simulation** · COMPLETE (the only ground truth this project has)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 13 — POS Simulation** · NEXT
+**Phase 14 — POS Association** · NEXT
 
 ## Completed Phases
 
@@ -34,12 +34,20 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 13 — POS Simulation | **COMPLETE** | Seeded, reproducible transactions attached to real observed checkouts, with the true pairing emitted as a first-class output. Deliberately non-trivial to match. 556 tests. |
 | 12 — Customer Journeys | **COMPLETE** | Event-based journeys with derived dwell metrics, flicker-split visits merged, and inherited uncertainty (D-013/14/15) carried into each record rather than averaged away. 531 tests. |
 | 11 — Demographics | **COMPLETE (disabled)** | Assessed and turned off: implied face height is 26 px against the ~224 px a classifier needs, and there is nothing to validate against. Seam, schema and config ship; `none` answers UNKNOWN with the reason (D-017). 506 tests. |
 
 ## Current Objective
 
-Phase 13 — POS simulation, which depends on nothing external at all and is
+Phase 14 — POS association, and it is the phase whose output Phase 21 will
+actually score. Transactions are matched to people probabilistically, with three
+outcomes that are all real answers: MATCHED, AMBIGUOUS and UNMATCHED. The brief
+is explicit that a transaction must never be forced onto a person, and Phase 13
+deliberately generated transactions belonging to nobody observed so that
+UNMATCHED has to work rather than merely exist.
+
+Superseded objective, kept for context — Phase 13 was: POS simulation, which depends on nothing external at all and is
 therefore fully buildable while Phase 02 stays blocked. Reproducible synthetic
 transactions with **ground truth by construction**: the generator knows which
 person each transaction belongs to, which is what makes Phase 14's association

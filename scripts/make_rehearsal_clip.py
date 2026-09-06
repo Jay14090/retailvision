@@ -417,18 +417,25 @@ def make_walkers(
     the checkout (a dwell interval for Phase 12).
     """
     routes: list[list[tuple[float, float]]] = [
+        # Entrance, browse, checkout, leave — the whole funnel, and the route
+        # every other phase's output is read against. Added in Phase 13: the
+        # original routes barely touched the checkout, so the POS generator had
+        # almost nobody to attach a transaction to and Phase 14 would have had
+        # nothing to match. A store fixture where nobody ever buys anything
+        # cannot exercise the half of the pipeline that is about buying.
+        [(6.0, 0.5), (2.5, 2.5), (2.6, 4.5), (5.5, 6.4), (6.5, 6.4), (6.0, 0.6)],
+        # The same shape from the other side of the shop.
+        [(9.5, 0.5), (9.4, 4.8), (7.2, 6.4), (5.0, 6.4), (9.6, 0.6)],
+        # Aisle browsing that never reaches a till — the shopper who leaves
+        # empty-handed, which Phase 14 has to report as an unmatched person
+        # rather than as a failure.
+        [(2.5, 2.4), (8.8, 2.4), (8.8, 3.4), (2.5, 3.4)],
         # A long circuit through both camera bands — the cross-camera case.
         [(1.0, 0.6), (10.5, 0.9), (10.8, 7.2), (1.4, 7.0)],
-        # The reverse circuit, so two people meet head-on somewhere in the middle.
-        [(10.5, 7.0), (1.2, 7.2), (1.0, 0.8), (10.8, 0.6)],
-        # Aisle browsing, entirely inside camera A.
-        [(2.5, 2.4), (8.8, 2.4), (8.8, 3.4), (2.5, 3.4)],
-        # Straight to the checkout and back — the dwell case.
-        [(6.0, 0.8), (6.1, 6.0), (5.2, 6.2), (6.0, 6.1), (6.2, 1.0)],
         # A diagonal that crosses every other route at some point.
         [(0.8, 7.4), (11.2, 0.8), (11.0, 3.5), (0.9, 4.0)],
-        # A short loop in the far corner, mostly camera B.
-        [(9.5, 5.0), (11.0, 5.2), (11.0, 7.4), (9.4, 7.2)],
+        # The reverse circuit, so two people meet head-on somewhere in the middle.
+        [(10.5, 7.0), (1.2, 7.2), (1.0, 0.8), (10.8, 0.6)],
     ]
     walkers: list[Walker] = []
     for i in range(count):
