@@ -424,7 +424,8 @@ def _cmd_identify(args: argparse.Namespace) -> int:
         observe_employee_activity,
         process_cameras,
     )
-    from retailvision.utils.logging import configure_logging
+    from retailvision.storage.database import open_database
+    from retailvision.utils.logging import configure_logging, current_run_id
 
     configure_logging()
     output_dir = load_app_config().paths.output_dir
@@ -521,8 +522,10 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     # Phase 10: what the employees were observed doing. Only runs when somebody
     # is an employee, and only on their crops.
     activity_summary: dict[str, dict[str, int]] = {}
+    activity_observations: list = []
     if staff and not args.no_activity:
         tracker, activity_stats = observe_employee_activity(results, resolver, employees)
+        activity_observations = tracker.observations
         activity_summary = tracker.summary()
         if activity_summary:
             print(
@@ -555,6 +558,32 @@ def _cmd_identify(args: argparse.Namespace) -> int:
             encoding="utf-8",
         )
         print(f"Wrote {output_dir / 'journeys.json'}")
+
+    # Phase 15: the event store. Written last, so a database only ever contains
+    # a run that completed - a half-written run would be indistinguishable from
+    # a real one with people missing.
+    if not args.no_database:
+        from datetime import UTC, datetime
+
+        from retailvision.config import load_models_config
+
+        models = load_models_config()
+        run_id = current_run_id()
+        with open_database() as database:
+            database.start_run(
+                run_id,
+                started_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                detector=models.detector.resolved_weights().name,
+                tracker=models.tracker.backend,
+                reid_backend=models.reid.backend,
+            )
+            database.insert_identities(run_id, resolver.identities, employees)
+            database.insert_journeys(run_id, journeys)
+            if activity_observations:
+                database.insert_activity(run_id, activity_observations)
+            counts = database.counts(run_id)
+        print(f"Stored run {run_id} in {load_app_config().paths.database}")
+        print("  " + ", ".join(f"{k}: {v}" for k, v in counts.items() if v))
 
     target = output_dir / "identities.json"
     target.write_text(
@@ -678,6 +707,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     identify.add_argument(
         "--limit", type=int, default=0, help="frames per camera (0 = the whole video)"
+    )
+    identify.add_argument(
+        "--no-database",
+        action="store_true",
+        help="skip writing the Phase 15 event store",
     )
     identify.add_argument(
         "--no-activity",
