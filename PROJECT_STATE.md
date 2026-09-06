@@ -16,9 +16,9 @@
 
 ## Current Phase
 
-**Phase 11 — Demographics** · COMPLETE — **shipped disabled**, with the measurement recorded
+**Phase 12 — Customer Journeys** · COMPLETE (readable, and honest about what they are not)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 12 — Customer Journeys** · NEXT
+**Phase 13 — POS Simulation** · NEXT
 
 ## Completed Phases
 
@@ -34,11 +34,20 @@
 | 08 — Cross-Camera Re-ID | **COMPLETE** | Spike over three embedding backends (D-014), weighted matching with two vetoes, AMBIGUOUS as a result, every association carrying its reason. 0 merges on the fixture. |
 | 09 — Employee Configuration | **COMPLETE** | Registry, manual assignment overriding every heuristic, `unclassifiable` as a distinct answer from `customer`. D-015 measured that a person behind a counter maps 1.7 m beyond the back wall. |
 | 10 — Employee Activity | **COMPLETE** | Pose on employee crops only, as a second pass; raw features stored apart from thresholds; states with an ordered precedence; vocabulary tested at runtime as well as in source (D-016). |
+| 12 — Customer Journeys | **COMPLETE** | Event-based journeys with derived dwell metrics, flicker-split visits merged, and inherited uncertainty (D-013/14/15) carried into each record rather than averaged away. 531 tests. |
 | 11 — Demographics | **COMPLETE (disabled)** | Assessed and turned off: implied face height is 26 px against the ~224 px a classifier needs, and there is nothing to validate against. Seam, schema and config ship; `none` answers UNKNOWN with the reason (D-017). 506 tests. |
 
 ## Current Objective
 
-Phase 12 — customer journeys. Every global identity becomes an event sequence:
+Phase 13 — POS simulation, which depends on nothing external at all and is
+therefore fully buildable while Phase 02 stays blocked. Reproducible synthetic
+transactions with **ground truth by construction**: the generator knows which
+person each transaction belongs to, which is what makes Phase 14's association
+the one thing in this project that can be honestly evaluated today (D-008). The
+ground truth therefore has to be recorded deliberately rather than fall out as a
+side effect.
+
+Superseded objective, kept for context — Phase 12 was: customer journeys. Every global identity becomes an event sequence:
 ENTRY, the zones they passed through with dwell, CHECKOUT where it happened, and
 EXIT. Built from **events, not frames** — the brief is explicit that interval
 data beats millions of frame rows, and Phase 07's `ZoneEvent` is already that

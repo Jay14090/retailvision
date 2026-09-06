@@ -245,6 +245,12 @@ class _OpenVisit:
     zone_id: str
     entered_at: float
     last_seen_at: float
+    # How many of this visit's samples sat within the boundary margin. Carried
+    # so D-013's uncertainty reaches Phase 12's journeys instead of being lost
+    # between stages — a visit that was mostly near an edge may have been in
+    # the neighbouring zone entirely.
+    samples: int = 0
+    near_boundary_samples: int = 0
 
 
 @dataclass(slots=True)
@@ -265,20 +271,40 @@ class ZoneEventBuilder:
     """
 
     min_dwell_seconds: float = 0.5
+    # Optional, and only used to record how close each sample was to a zone
+    # edge. Absent it, `near_boundary_shares` stays empty and Phase 12 simply
+    # reports less — never something false.
+    zone_map: ZoneMap | None = None
     _open: dict[str, _OpenVisit] = field(default_factory=dict, init=False)
     _closed: list[ZoneEvent] = field(default_factory=list, init=False)
     _suppressed: int = field(default=0, init=False)
+    # (global_id, zone_id, entered_at) -> share of samples near a boundary.
+    near_boundary_shares: dict[tuple[str, str, float], float] = field(
+        default_factory=dict, init=False
+    )
 
-    def update(self, person_id: str, zone_id: str, timestamp: float) -> None:
+    def update(
+        self,
+        person_id: str,
+        zone_id: str,
+        timestamp: float,
+        *,
+        near_boundary: bool = False,
+    ) -> None:
         """Record where one person was at one moment."""
         current = self._open.get(person_id)
 
         if current is None:
-            self._open[person_id] = _OpenVisit(zone_id, timestamp, timestamp)
+            self._open[person_id] = _OpenVisit(
+                zone_id, timestamp, timestamp, samples=1,
+                near_boundary_samples=1 if near_boundary else 0,
+            )
             return
 
         if zone_id == current.zone_id:
             current.last_seen_at = timestamp
+            current.samples += 1
+            current.near_boundary_samples += 1 if near_boundary else 0
             return
 
         # They moved. Close the previous visit — unless it was too short to
@@ -293,9 +319,19 @@ class ZoneEventBuilder:
                     exited_at=timestamp,
                 )
             )
+            self._record_share(person_id, current)
         else:
             self._suppressed += 1
-        self._open[person_id] = _OpenVisit(zone_id, timestamp, timestamp)
+        self._open[person_id] = _OpenVisit(
+            zone_id, timestamp, timestamp, samples=1,
+            near_boundary_samples=1 if near_boundary else 0,
+        )
+
+    def _record_share(self, person_id: str, visit: _OpenVisit) -> None:
+        if visit.samples:
+            self.near_boundary_shares[(person_id, visit.zone_id, visit.entered_at)] = (
+                visit.near_boundary_samples / visit.samples
+            )
 
     def update_tracks(self, tracks: Iterable[Track]) -> None:
         """Record a frame's worth of tracks.
@@ -309,7 +345,10 @@ class ZoneEventBuilder:
             if track.zone is None:
                 continue
             person = track.global_id or f"{track.camera_id}:{track.local_track_id}"
-            self.update(person, track.zone, track.timestamp)
+            near = False
+            if track.floor_xy is not None and self.zone_map is not None:
+                near = self.zone_map.assign(track.floor_xy).near_boundary
+            self.update(person, track.zone, track.timestamp, near_boundary=near)
 
     def close(self, timestamp: float | None = None) -> list[ZoneEvent]:
         """Finish every open visit and return the complete list.
@@ -333,6 +372,7 @@ class ZoneEventBuilder:
                     exited_at=timestamp,
                 )
             )
+            self._record_share(person, visit)
         self._open.clear()
         return list(self._closed)
 

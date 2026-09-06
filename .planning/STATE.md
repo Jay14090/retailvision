@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 0
   completed_plans: 0
-  percent: 34
+  percent: 38
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 12 — Customer Journeys (Phase 02 still blocked)
+**Current focus:** Phase 13 — POS Simulation (needs nothing external)
 
 ## Current Position
 
-Phase: 12 of 32 (Customer Journeys) — **NEXT**
-Phases 00, 01, 03-11 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 13 of 32 (POS Simulation) — **NEXT**
+Phases 00, 01, 03-12 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-11 COMPLETE; 02 researched — 506 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 11 assessed and SHIPPED DISABLED: implied face height 26 px vs the ~224 px a classifier needs, nothing to validate against (D-017)
+Status: Phases 00 (local half), 01, 03-12 COMPLETE; 02 researched — 531 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 12 built: event-based journeys carrying D-013/14/15's uncertainty into each record; flicker-split visits merged
 
-Progress: [███░░░░░░░] 34%
+Progress: [████░░░░░░] 38%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -165,11 +165,17 @@ None captured yet.
 ## Session Continuity
 
 Last session: 2026-09-06
-Stopped at: Phase 11 complete — assessed and shipped disabled with the measurement written
-down; seam, schema, config and the `none` backend in place. 506 tests, ruff clean.
+Stopped at: Phase 12 complete — journeys module, boundary uncertainty carried through the zone
+event builder, CLI output and journeys.json. 531 tests, ruff clean.
 Resume file: None
 
-**Next action:** Phase 12 — customer journeys. ENTRY -> zones with dwell -> CHECKOUT -> EXIT
+**Next action:** Phase 13 — POS simulation. Reproducible synthetic transactions with ground
+truth BY CONSTRUCTION (the generator knows which person bought what), a seeded RNG so a run
+repeats exactly, and realistic-enough timing that Phase 14's matching is not trivial. This is
+the one part of the pipeline that CAN be honestly evaluated today (D-008), so the ground truth
+must be recorded deliberately rather than as a side effect.
+
+Superseded — Phase 12 was: customer journeys. ENTRY -> zones with dwell -> CHECKOUT -> EXIT
 per global identity, built from EVENTS not frames (Phase 07's `ZoneEvent` is already that
 shape). A journey must record what was not observed as clearly as what was: a person who never
 appeared in Entrance did not necessarily walk in through a wall, they were probably missed.

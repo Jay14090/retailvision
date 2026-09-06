@@ -4,6 +4,43 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 12 — Customer Journeys (COMPLETE)
+
+**Added**
+- `analytics/journeys.py` — one readable account per person: when they arrived,
+  where they went, how long each stay lasted, whether they reached a checkout,
+  and when they left. `Journey.describe()` is one line a person can follow
+  without replaying video, which is the phase's fourth criterion.
+- Built from Phase 07's `ZoneEvent` intervals, so it is event-based by
+  construction rather than by convention.
+- The checkout and entrance are found by zone **kind**, not by name — a shop that
+  calls its checkout "Tills" should not silently lose its funnel.
+- `Journey.completeness` names what is unreliable, in sentences rather than
+  flags, because the audience is a person reading one record and `fragment=True`
+  tells them nothing about what to do with it.
+- `tests/test_journeys.py` (25).
+
+**Uncertainty that now travels instead of stopping**
+- `ZoneEventBuilder` records, per visit, what share of its samples sat within the
+  boundary margin, and that share reaches the journey. D-013 measured that only
+  about 6% of assignments clear the margin, so on the fixture **every** visit is
+  marked uncertain — which is the honest reading, not a bug.
+- A journey that does not begin at an entrance is called a **fragment**: D-014
+  says the resolver splits people apart more often than it fuses them, so a
+  person who appears mid-shop was more likely missed than teleported.
+- No observed checkout is reported as exactly that, and explicitly *not* as
+  "did not buy anything".
+- An unfinished visit contributes nothing to dwell rather than being estimated,
+  and the journey says the person was still in the shop when the recording ended.
+
+**Fixed**
+- Adjacent visits to the same zone are merged. Two records for one continuous
+  stay is an artefact of boundary flicker — a momentary assignment to the
+  neighbour, suppressed as sub-threshold, leaving a split. Reading it as "visited
+  Grocery twice" would turn a measurement artefact into a claim about behaviour,
+  and `repeat_zone_visits` is precisely the metric it would corrupt. A genuine
+  return, separated by a real gap, is preserved.
+
 ### Phase 11 — Demographics (COMPLETE — shipped disabled, deliberately)
 
 The brief allows this feature to ship disabled when the data or the model cannot

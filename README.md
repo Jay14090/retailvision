@@ -27,7 +27,7 @@ Multiple CCTV cameras
 
 ## Status
 
-**Phase 11 of 31 complete — demographics assessed, and switched off.** Working today:
+**Phase 12 of 31 complete — readable customer journeys.** Working today:
 configuration and schemas, multi-camera video ingestion with video-derived time,
 a person detector measured on this machine rather than quoted
 ([`docs/benchmarks/detector.md`](docs/benchmarks/detector.md)), per-camera
@@ -45,7 +45,9 @@ activity states that describe movement and stop there. Demographics were
 assessed and **ship disabled**: the implied face height in this footage is about
 26 px against the ~224 px a classifier needs
 ([`docs/benchmarks/demographics-assessment.md`](docs/benchmarks/demographics-assessment.md)).
-Next is Phase 12, customer journeys.
+Journeys now read as one line per person — where they went, how long they
+stayed, and what is unreliable about that. Next is Phase 13, the synthetic POS
+feed.
 
 Real footage has **not** been acquired — Phase 02 is blocked on two steps only a
 human can take. Development runs on synthetic rehearsal clips, which are a

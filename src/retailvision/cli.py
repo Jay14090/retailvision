@@ -419,6 +419,7 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     from retailvision.cv.detector import DetectorError
     from retailvision.cv.reid import ReIDError
     from retailvision.pipeline.processor import (
+        build_customer_journeys,
         identify_employees,
         observe_employee_activity,
         process_cameras,
@@ -535,6 +536,25 @@ def _cmd_identify(args: argparse.Namespace) -> int:
                 "  These describe movement that was seen. They do not describe how "
                 "much\n  work was done, and no share of anybody's time is claimed."
             )
+
+    # Phase 12: the journeys, which is the first output a person can read
+    # without replaying video.
+    journeys = build_customer_journeys(results, resolver, employees)
+    if journeys:
+        print(f"\n{len(journeys)} journey(s):")
+        for journey in journeys:
+            print(f"  {journey.describe()}")
+        fragments = sum(1 for j in journeys if j.completeness)
+        print(
+            f"  {fragments} of {len(journeys)} carry a caveat about what is "
+            "unreliable in them. A journey with no caveat is not the same as a\n"
+            "  journey that is certainly complete."
+        )
+        (output_dir / "journeys.json").write_text(
+            json.dumps([j.as_row() for j in journeys], indent=2, default=str),
+            encoding="utf-8",
+        )
+        print(f"Wrote {output_dir / 'journeys.json'}")
 
     target = output_dir / "identities.json"
     target.write_text(

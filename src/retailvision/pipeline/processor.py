@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 __all__ = [
     "CameraResult",
     "CropSample",
+    "build_customer_journeys",
     "first_zone_by_global_id",
     "identify_employees",
     "identities_off_plan",
@@ -86,6 +87,10 @@ class CameraResult:
     failed_frames: int = 0
     detector_stats: dict[str, object] = field(default_factory=dict)
     tracker_stats: dict[str, object] = field(default_factory=dict)
+    # (global_id, zone_id, entered_at) -> share of the visit spent near an edge.
+    near_boundary_shares: dict[tuple[str, str, float], float] = field(
+        default_factory=dict
+    )
 
     @property
     def track_ids(self) -> set[int]:
@@ -126,7 +131,12 @@ def run_camera(
     models = load_models_config()
     homography = load_homographies([camera.camera_id]).get(camera.camera_id)
     zone_map = load_zone_map() if homography is not None else None
-    zone_events = ZoneEventBuilder(min_dwell_seconds=min_dwell_seconds)
+    # The zone map is handed to the event builder so each visit can record how
+    # much of it sat near a zone edge — D-013's uncertainty reaching Phase 12
+    # rather than stopping at Phase 07.
+    zone_events = ZoneEventBuilder(
+        min_dwell_seconds=min_dwell_seconds, zone_map=zone_map
+    )
 
     result = CameraResult(camera=camera)
     detector = build_detector()
@@ -192,6 +202,7 @@ def run_camera(
         detector.unload()
 
     result.zone_events = zone_events.close(timestamp=last_timestamp)
+    result.near_boundary_shares = dict(zone_events.near_boundary_shares)
     log.info(
         "camera processed",
         extra={
@@ -513,6 +524,65 @@ def _work_zone_for(global_id: str, employees: dict, zone_map) -> str:
             return record.initialization_zone
     employee_zones = [z.zone_id for z in zone_map.zones if z.kind == "employee"]
     return employee_zones[0] if employee_zones else ""
+
+
+def build_customer_journeys(
+    results: Sequence[CameraResult],
+    resolver: GlobalIdentityResolver,
+    employees: dict | None = None,
+):
+    """Assemble one journey per person from the zone events. Phase 12.
+
+    Zone events are produced per camera and keyed by whatever identity was known
+    at the time — a `camera:track` string before Phase 08 has run. This re-keys
+    them onto global ids first, because a journey that treated one person's two
+    cameras as two people would read as two half-visits.
+    """
+    from retailvision.analytics.journeys import build_journeys
+    from retailvision.schemas import ZoneEvent
+
+    zone_map = load_zone_map()
+    staff = [g for g, m in (employees or {}).items() if m.is_employee]
+
+    # `camera:local_track_id` -> global id, so the events can be re-keyed.
+    global_by_local: dict[str, str] = {}
+    for identity in resolver.identities:
+        global_by_local[f"{identity.camera_id}:{identity.local_track_id}"] = (
+            identity.global_id
+        )
+
+    events: list[ZoneEvent] = []
+    shares: dict[tuple[str, str, float], float] = {}
+    for result in results:
+        for event in result.zone_events:
+            global_id = global_by_local.get(event.global_id, event.global_id)
+            events.append(
+                ZoneEvent(
+                    global_id=global_id,
+                    zone_id=event.zone_id,
+                    entered_at=resolver.gallery.scene_time(
+                        result.camera.camera_id, event.entered_at
+                    ),
+                    exited_at=(
+                        resolver.gallery.scene_time(
+                            result.camera.camera_id, event.exited_at
+                        )
+                        if event.exited_at is not None
+                        else None
+                    ),
+                )
+            )
+        for (local, zone_id, entered), share in result.near_boundary_shares.items():
+            global_id = global_by_local.get(local, local)
+            shares[
+                (
+                    global_id,
+                    zone_id,
+                    resolver.gallery.scene_time(result.camera.camera_id, entered),
+                )
+            ] = share
+
+    return build_journeys(events, zone_map, employees=staff, near_boundary=shares)
 
 
 def process_cameras(
