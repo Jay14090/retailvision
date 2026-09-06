@@ -4,6 +4,28 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 16 — Analytics Engine, customer half (COMPLETE)
+
+**Added**
+- `analytics/customer.py` — metrics computed **from the database alone**, in SQL
+  a reader can check, so a number a dashboard shows is reproducible from a stored
+  run by somebody who was not there when it ran.
+- **A bare float is not available.** Every figure arrives inside a `Metric`
+  carrying its count, its denominator and its caveats. The failure this project
+  guards against is a plausible number arriving without its context, and a
+  dataclass makes that impossible rather than merely discouraged.
+- **Rates refuse to exist below n=20**, the same rule and the same reasoning as
+  Phase 14's scorer. On the current fixture that means the checkout rate reports
+  NOT REPORTED rather than "100%".
+- The funnel is **counts, not percentages**, for the same reason.
+- Caveats that travel with the numbers: the visitor count says it is an upper
+  bound (D-014 splits people apart more often than it fuses them); the checkout
+  rate carries D-013's boundary error; the attribution rate says it is not an
+  accuracy figure; and mean duration excludes unfinished visits rather than
+  estimating them.
+- Employees are excluded from every customer metric explicitly, not incidentally.
+- `tests/test_analytics.py` (15).
+
 ### Phase 14 — POS Association (COMPLETE)
 
 **Added**

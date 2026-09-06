@@ -26,8 +26,8 @@ Phase: 16 of 32 (Analytics Engine) — **NEXT**
 Phases 00, 01, 03-15 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-15 COMPLETE; 02 researched — 599 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 15 built: SQLite event store, uncertainty columns NOT NULL, per-run isolation. Previously: Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
+Status: Phases 00 (local half), 01, 03-15 COMPLETE, 16 customer half done; 02 researched — 614 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 16 customer analytics built (metrics from the DB alone, rates refused below n=20). Previously: Phase 15 built: SQLite event store, uncertainty columns NOT NULL, per-run isolation. Previously: Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
 
 Progress: [█████░░░░░] 47%
 
