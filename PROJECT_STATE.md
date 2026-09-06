@@ -18,7 +18,8 @@
 
 **Phase 15 — Database** · COMPLETE (intervals, with the uncertainty kept)
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
-**Phase 16 — Analytics Engine** · customer half COMPLETE; employee half (Phase 17) NEXT
+**Phase 18 — Streamlit Dashboard** · COMPLETE — nine pages, verified in a browser
+**Phase 19 — Visual Floor Plan** · NEXT
 
 ## Completed Phases
 

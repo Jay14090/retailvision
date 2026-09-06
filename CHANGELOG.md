@@ -4,6 +4,34 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 18 — Streamlit Dashboard (COMPLETE)
+
+The first part of this project you can look at. Nine pages over a **stored run**,
+never over a live pipeline: everything on screen comes from the Phase 15 event
+store, so a figure can be checked by somebody who was not there when it ran, and
+the dashboard cannot become a second untested implementation of the analytics.
+
+**Added**
+- `dashboard/app.py` (Overview) plus eight pages: Customer Analytics, Store
+  Heatmap, Customer Journeys, Zones, POS & Sales, Employees, Camera Monitor,
+  System & Processing.
+- `components/ui.py` — dark theme and `metric_tile`, the component that decides
+  whether this dashboard is honest. A metric **cannot be rendered without its
+  caveats**, and a metric with no value renders NOT REPORTED rather than a dash
+  that reads as zero.
+- `components/data.py` — every read goes through one place, and none of them
+  computes a metric.
+- The Store Heatmap is drawn **per zone, not per pixel**: the position error's
+  p95 is about a metre, so a smooth density map would look better and mean less.
+- `tests/test_dashboard.py` (16).
+
+**Fixed before it shipped**
+- The first version returned **HTTP 200 and rendered a traceback**. `connect()`
+  held only the value yielded by a context manager, so the generator was
+  collected and the SQLite connection closed underneath the page. Streamlit
+  responds before it runs the script, so a curl check could not see it — only
+  loading the page in a real browser did. There is now a regression test.
+
 ### Phase 16 — Analytics Engine, customer half (COMPLETE)
 
 **Added**

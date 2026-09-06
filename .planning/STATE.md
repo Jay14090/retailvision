@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 15
+  completed_phases: 18
   total_plans: 0
   completed_plans: 0
-  percent: 47
+  percent: 56
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 16 — Analytics Engine (metrics from the database alone)
+**Current focus:** Phase 19 — Visual Floor Plan (18 done: the dashboard runs)
 
 ## Current Position
 
-Phase: 16 of 32 (Analytics Engine) — **NEXT**
+Phase: 19 of 32 (Visual Floor Plan) — **NEXT**
 Phases 00, 01, 03-15 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-15 COMPLETE, 16 customer half done; 02 researched — 614 tests pass, ruff clean
+Status: Phases 00 (local half), 01, 03-18 COMPLETE; 02 researched — 654 tests pass, ruff clean
 Last activity: 2026-09-06 — Phase 16 customer analytics built (metrics from the DB alone, rates refused below n=20). Previously: Phase 15 built: SQLite event store, uncertainty columns NOT NULL, per-run isolation. Previously: Phase 14 built: MATCHED/AMBIGUOUS/UNMATCHED association, scored 2/2 against ground truth, with rate reporting refused below n=20
 
-Progress: [█████░░░░░] 47%
+Progress: [██████░░░░] 56%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
