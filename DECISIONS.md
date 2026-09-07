@@ -771,3 +771,62 @@ drawing, rather than in a document nobody opens.
 **What would change the answer.** A smaller measured position error would earn
 a finer grid — in that order, never the reverse. Real annotated footage
 (Phase 02) would let the paths themselves be scored instead of merely drawn.
+
+## D-019 — A run in flight is its own table, and the UI launches a subprocess
+
+**Date:** 2026-09-06 · **Phase:** 20 · **Status:** Accepted
+
+**Context.** Phase 20 asks for a screen that starts a run and shows it working:
+frames processed, people detected, tracks, identities, transactions matched,
+per-camera status and warnings. Two structural questions had to be answered
+before any of that could be drawn.
+
+**Question one: where does progress live?** Phase 15's `runs` table is written
+*last*, deliberately — a database should never contain half a run, because half
+a run is indistinguishable from a whole one with people missing. That is right
+for a record of provenance and useless for a progress bar: a run still decoding
+video has no row there, and a run that *crashed* never gets one at all. The two
+states a launch screen exists to distinguish — working, and died — look
+identical from the event store.
+
+So `processing_runs` is a separate table, written **first** and updated as the
+run proceeds, with **no foreign key to `runs`**. The absence of that key is the
+design: a run that dies before it can write the event store must still leave a
+row saying so, and a foreign key would make the failure case unrepresentable.
+A killed process leaves `status = 'running'` with a stale `updated_at`, which
+reads as "nobody has heard from this run since" — also a true statement.
+
+**Question two: where does the pipeline run?** Three options:
+
+| Option | Why not |
+|---|---|
+| In the Streamlit process | A rerun happens on every click; CUDA init and a stray click in the same process is a crash nobody can reproduce. A pipeline exception takes the dashboard down with it |
+| In a background thread | Same process, so the same fate; plus SQLite and CUDA both dislike being shared across a thread whose lifetime the framework controls |
+| **A subprocess** | **Chosen** |
+
+The subprocess gets its own memory, its own GPU context and its own exit code.
+Closing the browser does not kill ten minutes of video processing. A pipeline
+crash leaves a `failed` row instead of a broken dashboard. And because progress
+travels through the database rather than through a pipe, the page is not the
+only thing that can see the run — the same row is readable from the CLI, from a
+second browser, or tomorrow.
+
+**What this forced, and was worth forcing.** The dashboard cannot launch a run
+without a single entry point to launch, so the sequencing moved out of
+`cli.py` into `pipeline/orchestrator.run_analysis`. Before this phase the only
+way for a second caller to run the pipeline was to re-implement the order of
+its stages — and a second implementation is a second set of answers, drifting
+apart one commit at a time. The CLI now prints an outcome it did not sequence;
+Phases 27 and 31 use the same function.
+
+`RunInputs.problems()` is shared for the same reason: the page and the terminal
+must not disagree about what a usable input is. It returns *every* problem
+rather than raising on the first, because somebody who picked three wrong files
+should learn all three now rather than one per attempt — which is Phase 20's
+fourth criterion, "a readable warning, not a stack trace", taken literally.
+
+**What is deliberately not here.** No cancel button. Killing a run mid-write is
+how a half-written database happens, and the honest way to stop one is to close
+the process — which the `running` row with a stale `updated_at` then reports.
+No queue: two concurrent runs would compete for 4 GiB of VRAM (D-004) and both
+would be slower for it, so the launch button is disabled while one is in flight.

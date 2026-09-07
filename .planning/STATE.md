@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 19
+  completed_phases: 20
   total_plans: 0
   completed_plans: 0
-  percent: 59
+  percent: 62
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 20 — Processing UI (19 done: the map runs)
+**Current focus:** Phase 21 — Evaluation (20 done)
 
 ## Current Position
 
-Phase: 20 of 32 (Processing UI) — **NEXT**
-Phases 00, 01, 03-19 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 21 of 32 (Evaluation) — **NEXT**
+Phases 00, 01, 03-20 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-19 COMPLETE; 02 researched — 675 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 19 built: the store map. Sampled floor positions (`position_samples`, 2 Hz, declared in config/zones.yaml), zones + density + trajectories + employee positions on one Plotly map with a stepped time window, verified in a real browser. D-018 records the refusal that is the phase's content: a density cell finer than the measured position error is rejected by the config loader, not clamped. Previously: Phase 18 built: the Streamlit dashboard, nine pages over a stored run
+Status: Phases 00 (local half), 01, 03-20 COMPLETE; 02 researched — 703 tests pass, ruff clean
+Last activity: 2026-09-06 — Phase 20 (Processing UI) complete. The dashboard can now launch a run and watch it: subprocess, database-backed progress, shared validation.
 
-Progress: [██████░░░░] 59%
+Progress: [██████░░░░] 62%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on

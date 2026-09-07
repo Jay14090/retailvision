@@ -20,12 +20,14 @@
 **Phase 02 — Dataset Acquisition** · RESEARCH DONE, acquisition still blocked on two human steps
 **Phase 18 — Streamlit Dashboard** · COMPLETE — nine pages, verified in a browser
 **Phase 19 — Visual Floor Plan** · COMPLETE — the map, verified in a browser
-**Phase 20 — Processing UI** · NEXT
+**Phase 20 — Processing UI** · COMPLETE
+**Phase 21 — Evaluation** · NEXT
 
 ## Completed Phases
 
 | Phase | Status | Note |
 |-------|--------|------|
+| 20 — Processing UI | **COMPLETE** | One pipeline path (`run_analysis`) shared by the CLI, the dashboard and the demo; `processing_runs` written first so a crash is visible (D-019); inputs validated into sentences, not tracebacks; POS association now runs inside an ordinary run. 703 tests. |
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
 | 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
 | 03 — Video Ingestion | **COMPLETE** | `VideoStream`, `probe_video`, `check_synchronisation`, `config/cameras.yaml`. Verified against generated clips; not yet against real footage. |

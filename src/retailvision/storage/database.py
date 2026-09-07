@@ -116,6 +116,42 @@ CREATE TABLE IF NOT EXISTS activity_observations (
     PRIMARY KEY (run_id, global_id, camera_id, frame_index)
 );
 
+-- A run in flight, and what became of it. Phase 20.
+--
+-- Separate from `runs`, and deliberately NOT a foreign key to it (D-019).
+-- `runs` records a run that finished: it is written last, so that a database
+-- never contains half a run. That is exactly why it cannot answer the two
+-- questions a launch screen exists to answer — "is it still going?" and "did it
+-- die?" — because a run that is still processing has no row there, and one that
+-- crashed never gets one at all.
+--
+-- So this row is written FIRST and updated as the run proceeds. A crashed run
+-- leaves `status = 'failed'` with the error that killed it; a killed process
+-- leaves `status = 'running'` with a stale `updated_at`, which is itself
+-- readable as "nobody has heard from this run since".
+CREATE TABLE IF NOT EXISTS processing_runs (
+    run_id               TEXT PRIMARY KEY,
+    started_at           TEXT NOT NULL,
+    updated_at           TEXT NOT NULL,
+    finished_at          TEXT,
+    status               TEXT NOT NULL,   -- running | completed | failed
+    stage                TEXT NOT NULL,
+    frames_processed     INTEGER NOT NULL DEFAULT 0,
+    -- Detections, NOT distinct people: one person standing for ten frames is
+    -- ten detections. The column is named for what it counts so that a screen
+    -- cannot label it "visitors" without someone noticing.
+    detections           INTEGER NOT NULL DEFAULT 0,
+    tracks_generated     INTEGER NOT NULL DEFAULT 0,
+    global_identities    INTEGER NOT NULL DEFAULT 0,
+    transactions_matched INTEGER NOT NULL DEFAULT 0,
+    failed_frames        INTEGER NOT NULL DEFAULT 0,
+    -- Warnings are part of the result, not a side channel: a run that finished
+    -- with three warnings is not the same run as one that finished with none.
+    warnings             TEXT NOT NULL DEFAULT '',
+    error                TEXT,
+    inputs               TEXT NOT NULL DEFAULT ''  -- JSON: what was selected
+);
+
 -- Sampled floor positions, for the Phase 19 map. The one table that is not an
 -- interval, and it earns the exception: an interval has no position in it, so a
 -- map drawn from zone visits alone could colour polygons and nothing else.
@@ -232,6 +268,84 @@ class Database:
 
     def runs(self) -> list[sqlite3.Row]:
         return list(self.connection.execute("SELECT * FROM runs ORDER BY started_at"))
+
+    # -- processing runs (Phase 20) ----------------------------------------- #
+
+    #: Columns a progress update is allowed to set. An unknown field is dropped
+    #: rather than interpolated into SQL — the reporter takes free-form fields,
+    #: and free-form input reaching a query string is how a typo becomes an
+    #: injection.
+    PROGRESS_FIELDS = (
+        "status",
+        "stage",
+        "frames_processed",
+        "detections",
+        "tracks_generated",
+        "global_identities",
+        "transactions_matched",
+        "failed_frames",
+        "warnings",
+        "error",
+        "finished_at",
+        "inputs",
+    )
+
+    def start_processing_run(
+        self,
+        run_id: str,
+        *,
+        started_at: str,
+        inputs: str = "",
+        stage: str = "starting",
+    ) -> None:
+        """Register a run at its beginning, before any work is done."""
+        self.connection.execute(
+            "INSERT OR REPLACE INTO processing_runs "
+            "(run_id, started_at, updated_at, status, stage, inputs) "
+            "VALUES (?, ?, ?, 'running', ?, ?)",
+            (run_id, started_at, started_at, stage, inputs),
+        )
+        self.connection.commit()
+
+    def update_processing_run(self, run_id: str, **fields: object) -> int:
+        """Merge fields into a run's progress row. Unknown fields are ignored."""
+        from datetime import UTC, datetime
+
+        allowed = {k: v for k, v in fields.items() if k in self.PROGRESS_FIELDS}
+        assignments = ", ".join(f"{name} = ?" for name in allowed)
+        assignments = f"{assignments}, updated_at = ?" if assignments else "updated_at = ?"
+        values = [*allowed.values(), datetime.now(UTC).isoformat(timespec="seconds"), run_id]
+        cursor = self.connection.execute(
+            f"UPDATE processing_runs SET {assignments} WHERE run_id = ?", values
+        )
+        self.connection.commit()
+        return cursor.rowcount
+
+    def finish_processing_run(
+        self, run_id: str, *, status: str, error: str | None = None, **fields: object
+    ) -> None:
+        """Close a run out. `status` is 'completed' or 'failed', never blank."""
+        from datetime import UTC, datetime
+
+        self.update_processing_run(
+            run_id,
+            status=status,
+            error=error,
+            finished_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            **fields,
+        )
+
+    def processing_runs(self, limit: int = 20) -> list[sqlite3.Row]:
+        return list(
+            self.connection.execute(
+                "SELECT * FROM processing_runs ORDER BY started_at DESC LIMIT ?", (limit,)
+            )
+        )
+
+    def processing_run(self, run_id: str) -> sqlite3.Row | None:
+        return self.connection.execute(
+            "SELECT * FROM processing_runs WHERE run_id = ?", (run_id,)
+        ).fetchone()
 
     # -- writes ------------------------------------------------------------- #
 

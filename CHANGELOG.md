@@ -4,6 +4,39 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 20 — Processing UI (COMPLETE)
+
+The half of the dashboard that writes. Inputs are chosen on screen, a run is
+launched, and its progress is watched — from a table, not from a pipe, so the
+run is visible to anybody with the database rather than only to the tab that
+started it.
+
+**Added**
+- `pipeline/orchestrator.py` — `run_analysis()`, the one path the CLI, the
+  dashboard and (from Phase 27) the demo all drive. The sequencing used to live
+  inside the CLI command, which meant a second caller could only re-implement
+  it; a second implementation is a second set of answers.
+- `RunInputs.problems()` — every problem with the selected inputs, in sentences,
+  shared by the page and the terminal so the two cannot disagree about what a
+  usable input is.
+- `processing_runs` — a run in flight, written first and updated as it goes,
+  with **no foreign key to `runs`** (D-019): a run that dies before writing the
+  event store must still leave a row saying so.
+- `pipeline/progress.py` — a throttled, never-fatal progress reporter. A write
+  per frame would make the progress channel the bottleneck it was measuring, and
+  a locked database must never end a run that has processed ten minutes of video.
+- `dashboard/pages/10_Run_Analysis.py` — video, zone, employee and POS selection,
+  a validated launch, live counters, warnings, and the last five runs.
+- POS association now runs **inside** the pipeline rather than only in a scoring
+  script, so `transactions` and `transaction_matches` are populated by an
+  ordinary run. `--pos`, `--no-pos`, `--video`, `--zones` and `--employees` flags.
+- `tests/test_orchestrator.py` (27).
+
+**The distinction the phase is built around**
+- Counters say **detections**, not people: one person standing for ten frames is
+  ten detections. The count of distinct people is `global identities`, and the
+  page says even that is a claim (D-014).
+
 ### Phase 19 — Visual Floor Plan (COMPLETE)
 
 The map. Phases 07-18 answered *how much*; this answers *where*, which the event

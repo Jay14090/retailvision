@@ -19,7 +19,7 @@ Frame-level failures are counted and logged, and the run continues.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -123,14 +123,23 @@ def run_camera(
     limit: int = 0,
     collect_crops: bool = True,
     min_dwell_seconds: float = 0.5,
+    zones: str = "zones",
+    progress=None,
 ) -> CameraResult:
     """Process one camera end to end, releasing the detector before returning.
 
     `limit` stops after N processed frames; 0 runs the whole video.
+
+    `progress` is a Phase 20 reporter, or nothing. It is told about frames as
+    they are decoded rather than at the end, which is the only way a screen can
+    distinguish a slow run from a stuck one.
     """
+    from retailvision.pipeline.progress import NullProgress
+
+    reporter = progress or NullProgress()
     models = load_models_config()
     homography = load_homographies([camera.camera_id]).get(camera.camera_id)
-    zone_map = load_zone_map() if homography is not None else None
+    zone_map = load_zone_map(zones) if homography is not None else None
     # The zone map is handed to the event builder so each visit can record how
     # much of it sat near a zone edge — D-013's uncertainty reaching Phase 12
     # rather than stopping at Phase 07.
@@ -181,8 +190,16 @@ def run_camera(
                             )
 
                     result.tracks.extend(tracks)
+                    reporter.update(
+                        **{
+                            "+frames_processed": 1,
+                            "+detections": len(tracks),
+                            "camera": camera.camera_id,
+                        }
+                    )
                 except Exception as exc:  # one bad frame must not end the run
                     result.failed_frames += 1
+                    reporter.update(**{"+failed_frames": 1})
                     log.warning(
                         "frame failed after tracking - continuing",
                         extra={
@@ -333,7 +350,9 @@ def identities_off_plan(
 
 
 def identify_employees(
-    results: Sequence[CameraResult], resolver: GlobalIdentityResolver
+    results: Sequence[CameraResult],
+    resolver: GlobalIdentityResolver,
+    registry: str = "employees",
 ):
     """Label global identities against the employee registry. Phase 09.
 
@@ -343,7 +362,7 @@ def identify_employees(
     """
     from retailvision.identity.employee import load_employee_registry
 
-    registry = load_employee_registry()
+    registry = load_employee_registry(registry)
     matches = registry.label(
         resolver.identities,
         first_zone_by_global_id(results, resolver),
@@ -530,6 +549,8 @@ def build_customer_journeys(
     results: Sequence[CameraResult],
     resolver: GlobalIdentityResolver,
     employees: dict | None = None,
+    *,
+    zones: str = "zones",
 ):
     """Assemble one journey per person from the zone events. Phase 12.
 
@@ -541,7 +562,7 @@ def build_customer_journeys(
     from retailvision.analytics.journeys import build_journeys
     from retailvision.schemas import ZoneEvent
 
-    zone_map = load_zone_map()
+    zone_map = load_zone_map(zones)
     staff = [g for g, m in (employees or {}).items() if m.is_employee]
 
     # `camera:local_track_id` -> global id, so the events can be re-keyed.
@@ -589,17 +610,45 @@ def process_cameras(
     camera_ids: Sequence[str] | None = None,
     *,
     limit: int = 0,
+    videos: dict[str, object] | None = None,
+    zones: str = "zones",
+    progress=None,
 ) -> tuple[list[CameraResult], GlobalIdentityResolver]:
     """Run every configured camera, then resolve identities across them.
 
     The whole Phase 03-08 spine in one call, with the model-residency discipline
     C-001 requires: one detector at a time, then one embedder, never both.
     """
+    from retailvision.pipeline.progress import NullProgress
+
+    reporter = progress or NullProgress()
     cameras, offsets = load_cameras()
     if camera_ids is not None:
         wanted = set(camera_ids)
         cameras = [c for c in cameras if c.camera_id in wanted]
 
-    results = [run_camera(camera, limit=limit) for camera in cameras]
+    # A per-run video override (Phase 20's file selection) replaces the path
+    # from config/cameras.yaml and nothing else: the camera keeps its id, its
+    # calibration and its neighbours, because those describe where the camera
+    # is, not which file it recorded to.
+    if videos:
+        cameras = [
+            (
+                replace(camera, video_path=str(videos[camera.camera_id]))
+                if camera.camera_id in videos
+                else camera
+            )
+            for camera in cameras
+        ]
+
+    results = []
+    for camera in cameras:
+        reporter.update(stage=f"processing {camera.camera_id}", flush=True)
+        results.append(run_camera(camera, limit=limit, zones=zones, progress=reporter))
+    reporter.update(
+        stage="resolving identities",
+        tracks_generated=sum(len(r.track_ids) for r in results),
+        flush=True,
+    )
     resolver = resolve_identities(results, cameras=cameras, offsets=offsets)
     return results, resolver

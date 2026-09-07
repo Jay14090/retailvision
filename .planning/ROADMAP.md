@@ -46,7 +46,7 @@ never productivity and no number is ever asserted without measurement.
 - [ ] **Phase 17: Employee Analytics** - Observed-activity metrics and staffing pressure indicators
 - [ ] **Phase 18: Streamlit Dashboard** - Nine-page dark analytics UI over real processed data
 - [x] **Phase 19: Visual Floor Plan** - Store map with density, trajectories and employee overlays
-- [ ] **Phase 20: Processing UI** - Input selection, Run Analysis, and live progress
+- [x] **Phase 20: Processing UI** - Input selection, Run Analysis, and live progress
 - [ ] **Phase 21: Evaluation** - Measured numbers on public benchmarks and synthetic POS; honest NOT EVALUATED elsewhere
 - [ ] **Phase 22: GPU Optimization** - Benchmark this machine and stay under 4096 MiB
 - [ ] **Phase 23: Failure Handling** - Every named failure mode degrades gracefully
