@@ -2,8 +2,11 @@
 
 Phase 02. Machine-readable companion: `data/dataset_manifest.yaml`.
 
-**Nothing has been downloaded yet.** This is the research; acquisition is a
-separate, reviewed step.
+**Acquisition status (Phase 21, 7 Sept 2026).** The two *component benchmarks*
+in section 4 have been downloaded and are recorded under `acquired:` in the
+manifest with size, SHA-256 and provenance. The two *end-to-end demo candidates*
+in section 3 have not: both are still blocked on a human step. Section 7's
+checklist is worked through at the end of this document.
 
 Everything below was checked against a primary source on **2026-09-06**. Where a
 fact could not be confirmed there, it says so rather than carrying a plausible
@@ -174,3 +177,68 @@ invented number.
 **Nothing is downloaded until this list is worked through.** Large transfers on
 this network have already failed twice (`docs/troubleshooting.md`), so expect to
 need the resumable-download procedure for anything of size.
+
+---
+
+## 8. What was acquired, and what it cost to be honest about it
+
+Phase 21, 7 September 2026. `python scripts/download_benchmarks.py --all`, which
+resumes on a stall, checks the size against `Content-Length`, records a SHA-256,
+and opens each archive to count what is inside it.
+
+| Archive | Size | From | Structure |
+|---|---:|---|---|
+| `MOT17Labels.zip` | 9.6 MiB | motchallenge.net | as published (21 train + 21 test label dirs) |
+| `MOT17Det.zip` | 1.82 GiB | motchallenge.net | as published (7 train + 7 test image dirs) |
+| `Market-1501-v15.09.15.zip` | 145.7 MiB | **third-party mirror** | as published (12 936 / 19 732 / 3 368) |
+
+### The Market-1501 provenance problem, stated rather than glossed
+
+Market-1501 has **no authoritative HTTP download**. Its authors distributed it
+through Google Drive and Baidu links that now need a browser, so it was fetched
+from a Hugging Face mirror. That is a real weakening of provenance and it is
+recorded in three places — the download script prints it before starting, the
+machine-readable manifest carries it, and it is here.
+
+What could be checked was checked. The archive's own `readme.txt` states 1 501
+identities, 3 368 query images, 19 732 test images and 12 936 train images; the
+counted contents match all three exactly. **That cannot prove these are the
+authors' images.** It can prove the archive is not something else wearing the
+name, which is a smaller claim, and the smaller claim is the one made.
+
+No Market-1501 crop is committed, published or shown in any RetailVision output.
+Only numbers derived from it appear.
+
+### Why MSMT17 was not taken after all
+
+Section 4 offered it as an optional second data point. It was not fetched, and
+not only because access is restricted: **the OSNet checkpoint this project uses
+was trained on MSMT17.** Evaluating it there would be closer to reading a
+training score than to running a test, and printing the number beside a
+Market-1501 number would invite exactly the comparison that should not be made.
+
+### The section 7 checklist, worked through
+
+- **CAVIAR terms — NOT done.** Still a human step; CAVIAR was not downloaded.
+- **MMPTrack T&C — NOT done.** Still a human step.
+- **Sizes against the disk budget — done.** 1.98 GiB of archives plus roughly
+  the same again once extracted, against 68 GiB free on `D:`.
+- **Size and SHA recorded — done**, under `acquired:` in the manifest.
+- **Nothing on `C:` — confirmed.** Everything is under `data/raw/` on `D:` (D-001).
+
+The two unticked items are the two that need a person, and they are the two that
+keep cross-camera identity association NOT EVALUATED.
+
+### One thing worth knowing before the next large download
+
+MOT17Det is 1.82 GiB and `motchallenge.net` **throttles a long-lived
+connection**. Measured here on the same link at the same minute: a single
+continuous transfer settled at roughly 73 KB/s, while a fresh ranged request for
+8 MiB ran at roughly 900 KB/s. Four parallel connections gave no gain over one,
+so this is not a per-connection bandwidth cap — it is something that slows a
+connection the longer it stays open.
+
+`scripts/download_benchmarks.py` therefore fetches in **segments**, closing and
+reopening the connection every 32 MiB. It is the same resumable Range mechanism
+the script already used to survive a stall, applied on purpose instead of only
+after a failure, and it turned a six-hour download into a forty-minute one.

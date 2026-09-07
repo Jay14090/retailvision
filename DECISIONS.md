@@ -830,3 +830,304 @@ how a half-written database happens, and the honest way to stop one is to close
 the process — which the `running` row with a stale `updated_at` then reports.
 No queue: two concurrent runs would compete for 4 GiB of VRAM (D-004) and both
 would be slower for it, so the launch button is disabled while one is in flight.
+
+---
+
+## D-020 — `docs/evaluation.md` is generated, and every unmeasurable claim gets a row of its own
+
+**Date:** 2026-09-07 · **Phase:** 21 · **Status:** Accepted
+
+**Context.** Phase 21's job is to put honest numbers where honest numbers exist
+and `NOT EVALUATED` everywhere else. The hard part is not the arithmetic. It is
+that both halves decay: a measured number outlives the code that produced it,
+and an unmeasured claim disappears from the document entirely, which reads as
+though there were nothing to say about it.
+
+**Decision, part one: the document is generated.** Every measurement script
+writes one JSON file into `outputs/evaluation/`, and
+`evaluation/report.py` renders `docs/evaluation.md` from whatever files are
+there. No figure can be typed into the document by hand, so a figure cannot
+survive the run that produced it. `outputs/` is git-ignored; the rendered
+document is committed, which means a clone carries the numbers and has to re-run
+to change them.
+
+**Decision, part two: `COMPONENTS` lists every claim, including the ones nothing
+can measure.** A component with no result file does not vanish — it renders
+`NOT EVALUATED` with a written reason. Thirteen rows: three measured on public
+benchmarks, one on synthetic ground truth, nine not measured at all.
+
+**The distinction that took the most thought.** Six of those nine are marked
+**permanent** and three are not, and the difference is real rather than
+rhetorical:
+
+| | Blocked | Permanent |
+|---|---|---|
+| Meaning | data exists, we do not have it | no data of this kind exists to have |
+| Example | cross-camera identity association (MMPTrack, awaiting a signature) | zone-mapping positional error |
+| Closes when | somebody does a nameable thing | never, inside this project's scope |
+
+Zone-mapping error is the clearest case. It needs surveyed floor coordinates in
+metres for the space that was filmed, and no public benchmark supplies them —
+not because nobody has bothered, but because a tracking dataset has no reason to
+survey a floor. Calling that a to-do would promise a measurement that cannot be
+made. Calling it permanent says what is actually true.
+
+**A test enforces the shape.** `test_every_component_carries_a_reason` fails if
+any row has an empty or perfunctory reason. A row with no number and no reason
+is exactly the silent gap this design exists to prevent, and the guard is cheap.
+
+**What it costs.** The document is less pleasant to edit — prose changes mean
+editing Python. That is the trade: prose that is hard to change is prose that
+cannot quietly drift away from the run it describes.
+
+---
+
+## D-021 — D-014 confirmed on a real benchmark, and the spike's *reasoning* vindicated by 4.5×
+
+**Date:** 2026-09-07 · **Phase:** 21 · **Status:** Accepted, resolves the open half of D-014
+
+**Context.** D-014 chose `onnx-osnet` for re-ID from a six-identity probe whose
+positive pairs were augmentations of a single photograph. It recorded two things
+honestly at the time: that `timm` scored **higher** on that probe and was
+rejected anyway, on the argument that augmentations reward invariance rather
+than identity; and that accuracy was NOT EVALUATED until a real benchmark
+existed. Market-1501 is that benchmark.
+
+**The measurement.** 3 368 queries against a 19 732-crop gallery, Market-1501's
+own protocol — same-camera gallery matches removed, distractor and background
+ids dropped as junk.
+
+| Backend | dim | Rank-1 | Rank-5 | mAP | same-person similarity | different-person | separation |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `onnx-osnet` | 512 | **0.605** | 0.780 | **0.342** | 0.725 | 0.461 | **0.264** |
+| `timm` | 1024 | 0.136 | 0.262 | 0.044 | 0.618 | 0.518 | 0.099 |
+| `ultralytics` | 256 | 0.009 | 0.023 | 0.004 | 0.925 | 0.918 | **0.007** |
+
+**Decision.** `reid.backend: onnx-osnet` stands, now on evidence rather than on
+an argument. Two things are worth stating beyond the ranking:
+
+1. **The probe was wrong about `timm` and the reasoning about the probe was
+   right.** `timm` beat OSNet on six augmented identities and loses to it by
+   4.5× on real cross-camera crops. A backbone that has never been trained on
+   identity produces features that survive a crop and a colour jitter, which is
+   what the probe measured, and that is not the same as telling two people
+   apart. D-014 said so without being able to prove it; this proves it.
+
+2. **`ultralytics` is not weak, it is blind.** Its separation between same and
+   different people is 0.007 on a scale where OSNet manages 0.264. D-014
+   disqualified it for scoring 0.885 mean similarity between different people;
+   here it scores 0.918, and its best achievable F1 across every threshold is
+   0.667 — which is exactly the F1 of saying "yes, same person" to every pair.
+   It measures "is this a person", and every crop already satisfies that.
+
+**The threshold, re-derived as `config/models.yaml` said it would be.** That file
+carries `reid.match_threshold: 0.55` with a comment promising Phase 21 would
+re-derive it. Over cross-camera pairs on Market-1501, best F1 sits at **0.60
+(F1 0.9103)**, and 0.55 scores **0.900** — inside a rounding error of the
+optimum. The value stays at 0.55, unchanged, and is now a measured operating
+point rather than a starting one. Moving it to 0.60 would buy 0.01 of F1 on a
+benchmark whose crops are cleaner than a shop's, at the cost of rejecting more
+true matches in the pipeline where a rejection starts a second identity.
+
+**What this does NOT establish.** Rank-1 of 0.605 is a statement about the
+*embedding*, not about the global IDs Phase 08 produces. Those depend on the
+threshold, a time window, a spatial feasibility check and a merge policy, none
+of which Market-1501 exercises. Cross-camera identity association remains
+NOT EVALUATED, and MMPTrack remains the thing that would change that.
+
+**One caveat, recorded because it cuts the other way.** The OSNet checkpoint was
+trained on MSMT17 and is being evaluated on Market-1501, so this is a
+cross-domain number and an honest one. The same courtesy is why MSMT17 was not
+also downloaded as a second data point: on its own training distribution the
+figure would be closer to a training score than to a test, and printing the two
+side by side would invite exactly the comparison that should not be made.
+
+---
+
+## D-022 — The POS association measurement needed a population, and the matcher is much weaker than the fixture said
+
+**Date:** 2026-09-07 · **Phase:** 21 · **Status:** Accepted
+
+**Context.** D-008 named POS association as the one part of this pipeline with
+genuine ground truth, because Phase 13 generates the transactions and knows who
+made each one. Phase 14 scored 2 correct out of 2 on the fixture and
+`scripts/score_pos_matching.py` refused to turn that into a percentage — its
+`MIN_FOR_A_RATE` guard exists precisely to refuse "100% accurate (n=2)".
+
+Phase 21's criterion asks for precision, recall, unmatched rate and ambiguous
+rate. Two transactions cannot support four rates. Something had to give.
+
+**What was rejected.** Regenerating the rehearsal fixture longer and busier
+would produce more checkouts — and would invalidate every fixture-derived
+figure already recorded in Phases 05 through 19, from the 501 position samples
+to the identity counts, for a measurement that is not about perception anyway.
+
+**Decision.** Two measurements, reported separately and never added together:
+
+1. **End to end, over the fixture.** 2 transactions, 2 correct. Counts only, no
+   rates. This scores the whole chain — detection, tracking, re-ID, zones,
+   journeys, matching — and it is tiny.
+2. **The matcher alone, over a synthetic population.**
+   `evaluation/synthetic.py` builds journeys directly: 400 shoppers per arrival
+   rate, a quarter of whom never reach a till, checkout times drawn with
+   exponential gaps, and the true pairing known by construction. No camera is
+   involved, so nothing here can be blamed on or credited to perception.
+
+**Why arrival rate is the only variable that matters.** Attribution is a timing
+argument. The difficulty is entirely in how many *other* people were at a till
+inside the same delay window, so congestion is the axis, and exponential gaps
+rather than uniform ones because a constant gap is the one arrangement in which
+attribution is never ambiguous.
+
+**The result, and it is not flattering.**
+
+| Shoppers/min | Transactions | Precision | Recall | Ambiguous | Wrong |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 260 | 0.742 | 0.694 | 0.154 | 32 |
+| 5 | 260 | 0.511 | 0.384 | 0.323 | 64 |
+| 10 | 260 | 0.386 | 0.211 | 0.508 | 64 |
+| 20 | 260 | 0.244 | 0.095 | 0.654 | 57 |
+| 40 | 260 | 0.085 | 0.026 | 0.727 | 54 |
+
+**What it means.** On a quiet till the matcher is right about three claims in
+four. At a supermarket queue it is right about one in twelve. **The fixture's
+2/2 was not evidence of anything**, and reporting it as a headline figure would
+have been the exact failure this project's rules exist to prevent.
+
+**The one genuinely good finding.** The ambiguous rate rises with congestion —
+0.154 to 0.727 — while the unmatched rate stays near zero. The matcher is not
+guessing more as the evidence thins; it is declining more. That is the behaviour
+Phase 14 was designed for and the first time it has been shown rather than
+asserted. Note also that `wrong` peaks at 64 and then *falls* as the till gets
+busier: past a point the matcher stops making claims at all.
+
+**How to read the two rates**, since the intuitive reading is backwards.
+Precision is over **claims made** and recall over transactions that had an
+owner, so declining costs recall and leaves precision alone. A higher match rate
+at a busy till would not be a better matcher; it would be a matcher guessing.
+
+**What this does not measure.** Perception. A split identity or a missed
+checkout cannot happen in a population built from journeys, and both are common
+in real footage — so these numbers are a **ceiling** on end-to-end performance,
+not an estimate of it.
+
+---
+
+## D-023 — The detector's confidence threshold, chosen from a curve and set to the tracker's own floor
+
+**Date:** 2026-09-07 · **Phase:** 21 · **Status:** Accepted, changes `config/models.yaml`
+
+**Context.** `detection.confidence` was 0.25 — Ultralytics' default, carried since
+Phase 04 with a comment admitting it was "a starting point, not a measured
+operating point" and promising Phase 21 would choose from a precision/recall
+curve rather than from habit. Nothing in this project had ever checked it.
+
+**The measurement.** One detector run over MOT17 train — 7 sequences, 5 316
+frames, 112 297 annotated pedestrians — cached at a 0.01 floor and rescored at
+fifteen thresholds. Scoring many thresholds from one run rather than one run per
+threshold matters: two runs of a GPU pipeline are not bit-identical, and a sweep
+assembled from separate runs blends a threshold effect with run-to-run noise.
+
+| conf | precision | recall | F1 | false positives | missed people |
+|---:|---:|---:|---:|---:|---:|
+| 0.07 | 0.752 | 0.501 | **0.602** | 18 607 | 55 979 |
+| **0.10** | **0.805** | **0.472** | 0.595 | 12 850 | 59 252 |
+| 0.25 *(was)* | 0.901 | 0.382 | 0.537 | 4 733 | 69 388 |
+
+**Decision: 0.25 -> 0.10.** Not 0.07, which is the argmax.
+
+**Why not the argmax.** 0.07 wins F1 by 0.007 on one benchmark of outdoor street
+pedestrians. Taking it would be fitting a number to that benchmark and calling
+the result a property of the pipeline. 0.10 has a reason that survives the
+benchmark being wrong about retail: **it is `tracker.low_confidence`, already in
+the same file.** ByteTrack's entire contribution is a second association pass
+over boxes between `low_confidence` (0.10) and `high_confidence` (0.35) — and
+with the detector cutting at 0.25, that pass was being handed a 0.10-wide sliver
+of the band it was designed for. The mechanism D-005 chose ByteTrack *for* was
+being starved by a threshold set forty lines away in the same file, and nobody
+had noticed because the two numbers live under different headings.
+
+**The confirmation that this is not just tidiness.** Tracking, same sequences,
+this project's own detections:
+
+| tracker | det conf | IDF1 | ID switches | MOTA |
+|---|---:|---:|---:|---:|
+| `bytetrack` | **0.10** | **0.417** | **353** | 0.334 |
+| `bytetrack` | 0.25 | 0.399 | 394 | 0.317 |
+
+Feeding the tracker the band it expects gains 0.018 IDF1 and removes 41 identity
+switches. Detection F1 and tracking IDF1 both improve; they agree on 0.10 and
+disagree with 0.25.
+
+**What it costs, stated plainly.** Precision falls from 0.901 to 0.805 — roughly
+one box in five is not a person, against one in ten before. For a footfall count
+that would be serious. It is survivable here because a detection is not a person
+in this pipeline: the tracker's `min_hits` and its buffer are what turn boxes
+into people, and the measured result of the pair is *better* identity stability,
+not worse. If a future phase ever counts raw detections as visitors, this trade
+becomes wrong and this entry is where to look.
+
+**What was NOT re-derived, and is now stale.** Every fixture figure recorded in
+Phases 05 to 20 — identity counts, position samples, the tracker comparison in
+D-011 — was measured at 0.25. Those are historical records in an append-only log
+and they are not being rewritten. What was re-run is everything generated:
+`docs/evaluation.md`, `docs/benchmarks/pos-matching.md`, and the POS score, which
+is still 2 of 2 at the new threshold.
+
+**The caveat that matters most.** MOT17 is street pedestrians outdoors. A shop
+interior has different lighting, different occlusion and different distances. The
+threshold is chosen on the nearest available evidence and the gap between that
+evidence and the intended deployment is real. This is a defensible default, not a
+tuned one, and it is one line of YAML to change.
+
+---
+
+## D-024 — D-011 resolved: `bytetrack` stays, on identity stability rather than on the headline
+
+**Date:** 2026-09-07 · **Phase:** 21 · **Status:** Accepted, resolves D-011
+
+**Context.** D-011 kept `bytetrack` as the default tracker while recording, with
+some discomfort, that this project's own `iou` backend had *beaten* it on the
+rehearsal fixture (cam02: 2 identity switches against 7). The reason given for
+not switching was that the fixture's constant-velocity walkers structurally
+favour a simple overlap tracker — nobody occludes anybody, nobody changes pace —
+and the question was explicitly left open for Phase 21.
+
+**The measurement.** MOT17 train, 7 sequences, 5 316 frames, both backends driven
+by this project's own detections at both the old and the new threshold:
+
+| tracker | det conf | IDF1 | ID switches | MOTA |
+|---|---:|---:|---:|---:|
+| `bytetrack` | 0.10 | **0.417** | **353** | 0.334 |
+| `iou` | 0.10 | 0.414 | 733 | **0.351** |
+| `iou` | 0.25 | 0.408 | 548 | 0.333 |
+| `bytetrack` | 0.25 | 0.399 | 394 | 0.317 |
+
+**Decision.** `bytetrack` stays the default. Not because it wins IDF1 — 0.417
+against 0.414 is a rounding error and it would be dishonest to present it as a
+result. It stays because it makes **half as many identity switches**: 353 against
+733. On real annotated video with real occlusions, the second association pass
+does exactly what it was chosen for, and the fixture's verdict was an artefact of
+the fixture, as D-011 suspected.
+
+**The result worth pausing on: `iou` has the higher MOTA.** 0.351 against 0.334,
+while making more than twice as many identity switches. That is not a
+contradiction — it is MOTA's known behaviour, written into
+`evaluation/tracking_metrics.TrackingResult` before either number existed: MOTA
+charges an identity switch **once**, at the frame it happens, against a
+denominator of every annotated box in the sequence. 380 extra switches over
+112 297 boxes is a third of a percentage point. IDF1 charges a swap for its whole
+length, which is why the two metrics disagree here and why this project reports
+IDF1 first.
+
+For RetailVision the identity *is* the product. A journey attributed to the wrong
+shopper is wrong for its entire length, and every dwell time, zone transition and
+POS association hanging off it is wrong too. A tracker chosen on MOTA would be a
+tracker chosen on the metric that cares least about the thing this system sells.
+
+**What this does not settle.** Both backends sit around IDF1 0.41, which is not
+good. The ceiling is upstream: recall at the shipped threshold is 0.472, so the
+tracker never sees more than half the people. A tracking number measured on top
+of a detector this lossy is a measurement of the pair, and improving it is a
+detection problem before it is an association one — `imgsz` is capped at 640 by
+D-004, and Phase 22 owns what that ceiling costs.

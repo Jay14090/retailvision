@@ -10,7 +10,7 @@
 > `.planning/STATE.md` is correct and this file needs updating.
 > (Known problem #6 below; these two drifted apart once already on 2026-09-06.)
 
-**Last updated:** 2026-09-06
+**Last updated:** 2026-09-07
 
 ---
 
@@ -21,12 +21,14 @@
 **Phase 18 — Streamlit Dashboard** · COMPLETE — nine pages, verified in a browser
 **Phase 19 — Visual Floor Plan** · COMPLETE — the map, verified in a browser
 **Phase 20 — Processing UI** · COMPLETE
-**Phase 21 — Evaluation** · NEXT
+**Phase 21 — Evaluation** · COMPLETE — three components measured on public benchmarks, nine rows NOT EVALUATED with reasons
+**Phase 22 — GPU Optimization** · NEXT
 
 ## Completed Phases
 
 | Phase | Status | Note |
 |-------|--------|------|
+| 21 — Evaluation | **COMPLETE** | Real numbers where ground truth exists and a written reason everywhere else. MOT17: detection precision 0.805 / recall 0.472 at the shipped threshold, AP@0.5 0.528, mAP 0.267; best F1 sits at confidence 0.07, not the shipped 0.25. Tracking: best IDF1 0.417 (`bytetrack` at det conf 0.1), 353 ID switches. Market-1501: OSNet Rank-1 0.605 / mAP 0.342 against `timm` 0.136 and `ultralytics` 0.009, confirming D-014 by 4.5x. POS: the matcher falls from precision 0.742 at 2 shoppers/min to 0.085 at 40 (D-022). Nine components stay NOT EVALUATED, six of them permanently. 757 tests. |
 | 20 — Processing UI | **COMPLETE** | One pipeline path (`run_analysis`) shared by the CLI, the dashboard and the demo; `processing_runs` written first so a crash is visible (D-019); inputs validated into sentences, not tracebacks; POS association now runs inside an ordinary run. 703 tests. |
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
 | 01 — Architecture Foundation | **COMPLETE** | 38 modules, all importing. Contracts defined; implementations belong to their own phases. |
@@ -50,63 +52,20 @@
 
 ## Current Objective
 
-Phase 20 — the processing UI: selecting inputs and launching a run from the
-interface, with live progress. Phase 19 finished the read-only half of the
-dashboard; this is the half that writes. The care it needs is different — a bad
-or missing input must produce a readable warning rather than a stack trace, and
-a run that is still processing must be distinguishable on screen from one that
-finished, or the dashboard will show half a run as if it were whole.
+Phase 22 — GPU optimization: real throughput and VRAM numbers for this machine,
+and a pipeline tuned to fit 4 096 MiB. Phase 21 measured whether the answers are
+right; this measures what they cost. The two are separate on purpose, and
+Phase 21's evaluation page says so in the row it leaves for Phase 22 to fill.
 
-Superseded objective, kept for context — Phase 19 was: the store map. Phases 07-18 answered *how much*; this answers
-*where*. The event store deliberately holds intervals rather than frames, and an
-interval has no position in it, so the map needed a position source: sampled
-floor positions at a declared rate (D-018). The temptation the phase exists to
-refuse is the smooth per-pixel heat map — it would look like science over
-positions whose p95 error is a metre. The grid is 1 m, and a finer one is
-rejected by the config loader rather than clamped.
-
-Superseded objective, kept for context — Phase 16 was: the analytics engine, computing customer metrics and the funnel from
-the database alone. The hard part is not the SQL: a conversion rate built on
-zone transitions inherits every boundary error D-013 measured, and on the current
-floor plan almost every assignment sits inside that error. A percentage quoted
-without that caveat would be the most misleading number this project could
-produce.
-
-Superseded objective, kept for context — Phase 15 was: the database. A SQLite event-oriented schema storing **intervals, not
-frames**: the brief is explicit that event data beats millions of frame rows, and
-every stage from Phase 07 onward already produces intervals, so the schema should
-follow the data rather than the other way round.
-
-Superseded objective, kept for context — Phase 14 was: POS association, and it is the phase whose output Phase 21 will
-actually score. Transactions are matched to people probabilistically, with three
-outcomes that are all real answers: MATCHED, AMBIGUOUS and UNMATCHED. The brief
-is explicit that a transaction must never be forced onto a person, and Phase 13
-deliberately generated transactions belonging to nobody observed so that
-UNMATCHED has to work rather than merely exist.
-
-Superseded objective, kept for context — Phase 13 was: POS simulation, which depends on nothing external at all and is
-therefore fully buildable while Phase 02 stays blocked. Reproducible synthetic
-transactions with **ground truth by construction**: the generator knows which
-person each transaction belongs to, which is what makes Phase 14's association
-the one thing in this project that can be honestly evaluated today (D-008). The
-ground truth therefore has to be recorded deliberately rather than fall out as a
-side effect.
-
-Superseded objective, kept for context — Phase 12 was: customer journeys. Every global identity becomes an event sequence:
-ENTRY, the zones they passed through with dwell, CHECKOUT where it happened, and
-EXIT. Built from **events, not frames** — the brief is explicit that interval
-data beats millions of frame rows, and Phase 07's `ZoneEvent` is already that
-shape.
-
-Three inherited caveats have to travel into the journeys rather than being
-averaged away. D-013: a zone assignment near a boundary is inside the position
-error, and a funnel built on zone transitions inherits every one of them. D-014:
-the resolver splits people apart more often than it fuses them, so a journey may
-be a fragment of somebody's visit rather than the whole of it. D-015: a person
-whose feet are hidden has no reliable position at all.
-
-Phase 02 acquisition remains blocked on two human steps and remains the critical
-path for anything that will be *evaluated*.
+Superseded objective, kept for context — Phase 21 was: honest measured numbers
+wherever public or synthetic ground truth exists, and an explicit NOT EVALUATED
+everywhere else. The hard part was never the arithmetic. It was that both halves
+decay — a measured number outlives the code that produced it, and an unmeasured
+claim quietly disappears from the document, which reads as though there were
+nothing to say about it. So `docs/evaluation.md` is generated from result files
+(no figure can be typed in by hand), and `COMPONENTS` lists every claim the
+pipeline makes including the nine nothing can check, each with a written reason
+and a mark saying whether the gap is blocked or permanent (D-020).
 
 ## Known Problems
 
@@ -148,15 +107,44 @@ failing. Runbook to resume is `docs/aws.md`.
 
 ## Dataset Status
 
-**No real footage, no annotations, no POS data.** Phase 02's research is done;
-acquisition is blocked on two human steps.
+**Two public benchmarks are now on disk. There is still no real *retail* footage,
+and no end-to-end demo dataset.** Those are different sentences and the
+difference matters: Phase 21 can measure detection, tracking and re-ID against
+real annotated video, and it still cannot measure a single thing about a shop.
 
-What does exist is **synthetic rehearsal footage** (`data/videos/camera_0*.mp4`,
+| What | State | Used for |
+|---|---|---|
+| **MOT17** train, 7 sequences, 5 316 frames | on disk | detection and tracking metrics (Phase 21) |
+| **Market-1501**, 3 368 query + 19 732 gallery crops | on disk | re-ID Rank-1 / mAP, and the D-014 comparison |
+| **MMPTrack** (retail, cross-camera identities) | **blocked** — signed T&C, human reply | the only candidate that could score Phase 08's global IDs |
+| **CAVIAR** (two-view shopping centre) | **blocked** — terms unconfirmed | the only free two-view retail footage found |
+| **Real POS data** | does not exist publicly | nothing; transactions are generated (Phase 13) |
+
+Provenance is recorded per archive in `data/dataset_manifest.yaml` under
+`acquired:`, including the one concession worth knowing about: **Market-1501 came
+from a third-party mirror, not from its authors**, because it has no
+authoritative HTTP download. What could be checked was — the archive's own
+readme states 1 501 identities and 12 936 / 19 732 / 3 368 images per split, and
+the counted contents match all three exactly — and what could not be checked is
+said out loud in `docs/dataset.md` §8.
+
+MOT17's images also came from a mirror, after `motchallenge.net` throttled this
+client to roughly 70 KB/s (`docs/troubleshooting.md`). That one is a smaller
+concession: MOT17 is CC BY-NC-SA 3.0 so redistribution is licensed, **and the
+ground truth still comes from motchallenge.net itself** — boxes from the
+authoritative source landing correctly on pixels from the mirror is a real check.
+
+Neither archive is committed. Both live in git-ignored `data/raw/`; MOT17 is
+share-alike and Market-1501 forbids redistribution outright, so no frame or crop
+from either appears in any RetailVision output.
+
+What also exists is **synthetic rehearsal footage** (`data/videos/camera_0*.mp4`,
 generated by `scripts/make_rehearsal_clip.py`): two cameras, real person cut-outs
 composited through a genuine ground-plane projection, with per-frame ground truth
 in `rehearsal_truth.json`. It is a fixture for building Phases 05-08 and is
 **never** a dataset — no evaluation number may be derived from it (D-010,
-`docs/rehearsal-footage.md`).
+`docs/rehearsal-footage.md`). Phase 21 honours that: nothing in
+`docs/evaluation.md` is measured on it.
 
 ## Model Status
 
@@ -198,20 +186,24 @@ This says nothing about detector or end-to-end throughput.
 
 ## Next Action
 
-**Two items need Jay; everything else can proceed without them.**
+**Phase 22 — GPU optimization.** Nothing external blocks it.
+
+**Two items still need Jay, and they are the two that keep the biggest gap open.**
 
 1. **Sign and email the MMPTrack terms of use** —
    <https://iccv2021-mmp.github.io/subpage/dataset.html>, email
-   `iccv2021mmp@outlook.com`. Do this first: the reply time is outside our
-   control, and MMPTrack's retail environment is the only candidate with real
-   cross-camera identity ground truth, which is the only way Phase 08's global
-   IDs get checked against truth rather than eyeballed.
+   `iccv2021mmp@outlook.com`. Phase 21 measured the re-ID *embedding* on
+   Market-1501 and it did well. It could not measure the cross-camera identity
+   **association** that consumes it, because that needs footage annotated with
+   the same person seen by two cameras, and MMPTrack's retail environment is the
+   only candidate that has it. That row reads NOT EVALUATED and will keep
+   reading NOT EVALUATED until this email is sent.
 2. **Confirm CAVIAR's terms of use** on the Edinburgh page before downloading —
    it is described as freely available but no explicit licence text was found.
+   It is the only free two-view retail footage found, so it is the only route to
+   an end-to-end demo on real video rather than on the fixture.
 
-Meanwhile, buildable with no dataset: **Phase 05 (local tracking)** and onward
-against the rehearsal clips, and **Phase 13 (synthetic POS generator)**, which
-depends on nothing external at all. Phase 04 is done.
-
-Remember when downloading anything large: this network drops big transfers, and
-the resumable procedure is in `docs/troubleshooting.md`.
+Downloading anything large: this network drops big transfers *and*
+`motchallenge.net` throttled it to ~70 KB/s partway through a 1.8 GiB archive.
+`docs/troubleshooting.md` records what was measured, what was not concluded from
+it, and what actually worked.

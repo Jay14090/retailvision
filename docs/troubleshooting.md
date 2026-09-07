@@ -117,6 +117,70 @@ Also check the byte count matches the server's `Content-Length`.
 
 Expect this again for any large model or dataset download.
 
+## A big download that never stalls but crawls
+
+Different symptom from the stall above, and the fix turned out to be different
+too — including in a way that contradicted the first explanation, which is why
+that explanation is written down here rather than quietly replaced.
+
+`MOT17Det.zip` is 1.82 GiB from `motchallenge.net`. The transfer never failed,
+never timed out and never needed a resume. It simply settled at about
+**73 KB/s**, which is six hours.
+
+### What was measured
+
+| When | What | Throughput |
+|---|---|---:|
+| 20 min into a continuous transfer | that transfer | ~73 KB/s |
+| same minute | a fresh ranged request, 8 MiB | ~900 KB/s |
+| same minute | four parallel ranged requests, 2 MiB each | ~755 KB/s total |
+| after restarting with 32 MiB segments | first segments | 790 KB/s – 1.1 MiB/s |
+| 10 minutes later | the segmented transfer | ~77 KB/s |
+| same minute | a fresh ranged request, 5 MiB | ~68 KB/s |
+
+### What that does and does not show
+
+Read row three before reaching for a parallel downloader: **four connections
+were no faster than one**, so this is not a per-connection bandwidth cap and
+splitting the file across workers buys nothing. Roughly 850 KB/s looks like this
+link's ceiling.
+
+The first three rows suggested the server penalises a connection the longer it
+stays open, and segmenting the download — a fresh `Range` request every 32 MiB —
+did produce an immediate 10× improvement. **Then the last two rows arrived and
+killed that theory**: ten minutes later a brand-new connection was just as slow
+as the old one. Connection age cannot explain a fresh connection being slow.
+
+What is left is a client-level throttle on the host's side that comes and goes,
+with a fast allowance that runs out. That is a guess and it is labelled as one:
+nothing here measured the server's policy, only its behaviour, and the two are
+not the same thing.
+
+**The segmentation is kept anyway.** It is the same resumable `Range` mechanism
+the script already used to survive a stall, it costs nothing, and it did help at
+least once. It is not a fix, because there is no fix on this host.
+
+### What actually worked: a different host
+
+The frames were fetched from a **Hugging Face mirror** of MOT17 instead, one
+JPEG at a time, 32 at once — full link speed, and only the train split, which is
+the only half with public ground truth.
+
+Two things made that acceptable rather than expedient, and both are worth
+checking before mirroring anything else:
+
+1. **MOT17 is CC BY-NC-SA 3.0**, so redistribution is licensed and a mirror is a
+   legitimate copy rather than a tolerated one.
+2. **Only the images were mirrored.** The ground truth still comes from
+   `motchallenge.net` itself, and the two have to agree for any metric to mean
+   anything — frame counts are checked against the official `seqinfo.ini` and
+   image dimensions against `imWidth`/`imHeight`. Boxes from one source landing
+   correctly on pixels from another is a real check, not a formality.
+
+`python scripts/download_benchmarks.py mot17-frames`, and it is re-runnable: a
+frame already on disk is skipped, so an interrupted fetch resumes by being run
+again.
+
 ## Ultralytics writes weights and datasets outside the project
 
 `ultralytics` keeps global settings in `%APPDATA%\Ultralytics\settings.json`,

@@ -4,6 +4,158 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 21 — Evaluation (COMPLETE)
+
+Numbers, and an explicit refusal to produce them where nothing can be measured.
+Until this phase one figure in the whole project was not `NOT EVALUATED`: two
+POS transactions, both matched correctly, which the scorer itself declined to
+turn into a percentage. Phase 02's manifest named the benchmarks that would fix
+that a year of phases ago; this is the phase that went and got them.
+
+**The datasets, and what it cost to be honest about them**
+- **MOT17** train, 7 sequences, 5 316 annotated frames — detection and tracking.
+- **Market-1501**, 3 368 queries against a 19 732-crop gallery — re-ID.
+- Both were fetched by `scripts/download_benchmarks.py`, which resumes, verifies
+  against `Content-Length`, records a SHA-256, and **opens each archive to count
+  what is inside it** against the split sizes its own documentation states.
+- Two provenance concessions, both recorded rather than glossed
+  (`docs/dataset.md` §8). Market-1501 has no authoritative HTTP download and came
+  from a mirror entirely. MOT17's *frames* came from a mirror too, after
+  `motchallenge.net` throttled this client to ~70 KB/s — but its **ground truth
+  came from motchallenge.net itself**, and boxes from the authoritative source
+  landing correctly on pixels from a mirror is a real check rather than a
+  formality. Neither archive is committed.
+- **MSMT17 was deliberately not taken**, and not only because access is
+  restricted: the OSNet checkpoint in use was trained on it, so the figure would
+  be closer to a training score than to a test.
+
+**Added**
+- `evaluation/tracking_metrics.py` — IoU matching, precision/recall, all-point
+  interpolated AP, COCO-style mAP, and CLEAR-MOT with IDF1, ID switches,
+  fragmentations, MOTA and MOTP. **Ignore regions are honoured**: MOT17 labels
+  people on vehicles, static people, distractors and reflections, and a
+  prediction landing on one is discarded rather than charged as a false
+  positive — without that, any competent detector reads as though it were
+  hallucinating people, which would be a statement about the scorer.
+- `evaluation/reid_metrics.py` — Rank-1/5/10 and mAP under Market-1501's own
+  protocol: same-camera matches for the query's own identity removed, junk ids
+  dropped. Leave that rule out and the metric mostly measures JPEG similarity.
+- `evaluation/datasets.py` — MOT17 and Market-1501 readers, kept separate from
+  the metrics so a parser bug and a scorer bug cannot look alike.
+- `evaluation/synthetic.py` — a shopper population, because two transactions is
+  not a sample (D-022).
+- `evaluation/report.py` + `scripts/evaluate.py` — the measurement scripts and
+  the generator that turns their JSON into `docs/evaluation.md`.
+- `tests/test_evaluation.py` (54) — every metric checked against an answer
+  worked out on paper, because a metric is the one kind of code that cannot be
+  validated by running it on real data.
+
+**Measured — detection, on MOT17 train (7 sequences, 5,316 frames)**
+- At the shipped confidence of 0.1: precision
+  **0.805**, recall **0.472**, F1
+  0.595 — 53,045 true positives,
+  12,850 false positives,
+  59,252 missed people out of
+  112,297 annotated boxes.
+- AP@0.5 **0.528**, mAP@[.50:.95] **0.267**.
+- **The threshold changed: 0.25 -> 0.10** (D-023). 0.25 was Ultralytics' default,
+  carried since Phase 04 with a comment admitting nothing had ever checked it.
+  On the curve it scored precision 0.901 / recall 0.382 / F1 0.537 — it was
+  buying precision with recall at roughly five missed people for every avoided
+  false positive.
+- **The new value is deliberately not the argmax.** Best F1 in the sweep is 0.602
+  at confidence 0.07; the shipped 0.10 scores 0.595. 0.07 wins by 0.007 on one
+  benchmark of outdoor pedestrians, and taking it would be fitting a number to
+  that benchmark. 0.10 has a reason that survives the benchmark being wrong about
+  retail: it is `tracker.low_confidence`, already in the same file.
+- The first version of the sweep reported its best F1 at the lowest threshold it
+  tried, which is not a finding but the edge of the search. The floor moved to
+  0.01 and the optimum came inside it.
+
+**Measured — tracking, same sequences, this project's own detections**
+  - `bytetrack` at detector confidence 0.1: IDF1 0.417, 353 switches, MOTA 0.334
+  - `iou` at detector confidence 0.1: IDF1 0.414, 733 switches, MOTA 0.350
+  - `iou` at detector confidence 0.25: IDF1 0.408, 548 switches, MOTA 0.333
+  - `bytetrack` at detector confidence 0.25: IDF1 0.399, 394 switches, MOTA 0.317
+- D-011 left the ByteTrack-versus-`iou` question open for this phase because the
+  fixture's constant-velocity walkers structurally favoured one of them. It is
+  now answered on real annotated video (D-024).
+- **`bytetrack` stays, and not on the headline.** 0.417 against `iou`'s 0.414 is
+  a rounding error; **353 identity switches against 733** is not. D-011 suspected
+  the fixture's constant-velocity walkers were flattering the simple tracker, and
+  they were.
+- **`iou` has the higher MOTA (0.350) while making twice as many identity
+  switches**, which is not a contradiction but MOTA's known behaviour, written
+  into `TrackingResult` before either number existed. MOTA charges a swap once,
+  at the frame it happens, against every annotated box in the sequence — 380
+  extra switches over 112,297 boxes is a third of a percentage point. IDF1
+  charges it for the whole length of the swap. Here the identity *is* the
+  product, so IDF1 leads.
+- The detector-confidence column exists because of a seam nobody had looked at:
+  ByteTrack's second association pass covers boxes between `low_confidence`
+  (0.10) and `high_confidence` (0.35), and a detector cutting at 0.25 left that
+  pass a sliver. The mechanism the tracker was chosen for was being starved by a
+  threshold set forty lines away in the same file. Feeding it the band it expects
+  gained 0.018 IDF1 and removed 41 switches.
+- **Both backends sit around IDF1 0.41, which is not good**, and the ceiling is
+  upstream: recall is 0.472, so the tracker never sees more than half the people.
+  Improving this is a detection problem before it is an association one, and
+  `imgsz` is capped at 640 by D-004.
+
+**Measured — re-ID, on Market-1501 (3,368 queries, 19,732 gallery)**
+- `onnx-osnet` Rank-1 **0.605**, Rank-5 0.780,
+  mAP **0.342** — against `timm` at 0.136 and `ultralytics` at 0.009.
+- **D-014's reasoning is vindicated, not just its conclusion** (D-021). That spike
+  picked OSNet *despite* `timm` scoring higher on a six-identity probe, arguing
+  the probe's augmented positives rewarded invariance rather than identity. On
+  real cross-camera crops OSNet beats `timm` by 4.5x.
+- `ultralytics` separates same-person from different-person similarity by
+  **0.007**, against OSNet's 0.264. Its best achievable F1 at any threshold is
+  0.667 — exactly the score for answering "same person" to every pair.
+- `reid.match_threshold: 0.55` carried a comment promising Phase 21 would
+  re-derive it. Best F1 on Market-1501 sits at 0.60 (0.9103) and 0.55 scores
+  0.900. The value is unchanged and is now measured rather than assumed.
+
+**Measured — POS association, and the number that was never evidence**
+- End to end on the fixture: 2 transactions,
+  2 correct. **No rate is reported**; the floor
+  that refuses "100% accurate (n=2)" now refuses it in the generated document too.
+- The matcher alone, over 400 synthetic
+  shoppers per arrival rate with the pairing known by construction: precision
+  **0.742** at 2 shoppers/min,
+  falling to **0.085** at 40 (D-022).
+- The good half of that finding: the **ambiguous** rate rises from
+  0.154 to 0.727 while unmatched stays
+  near zero. As the evidence thins the matcher declines more rather than guessing
+  more, which is what Phase 14 was built to do and the first time it has been
+  shown rather than asserted.
+
+**NOT EVALUATED — nine rows, each with a reason (D-020)**
+- `docs/evaluation.md` is **generated**: every figure comes from a JSON file a
+  script wrote, so a number cannot outlive the run that produced it, and a
+  component with no file renders NOT EVALUATED rather than vanishing.
+- Six of the nine are marked **permanent** — no work inside this project's scope
+  closes them, because the data does not exist. Zone-mapping positional error
+  needs surveyed floor coordinates in metres that no tracking dataset has any
+  reason to collect. Three are merely blocked, and the biggest is cross-camera
+  identity association, which is waiting on an email (MMPTrack).
+- A test fails the build if any component is added without a reason.
+
+**Changed**
+- `scripts/score_pos_matching.py` now delegates its counting to
+  `evaluation/analytics_metrics.score_association` — Phase 21 needed the same
+  answer for the generated report, and two implementations of "was this the right
+  person" would be two answers drifting apart one commit at a time.
+- `data/dataset_manifest.yaml` gains an `acquired:` section: what arrived, its
+  size and SHA-256, and where it actually came from. The file no longer says
+  nothing has been downloaded, because that stopped being true.
+- `docs/troubleshooting.md` gains a download failure mode that is not a stall —
+  including the explanation that was measured, believed, and then disproved ten
+  minutes later, which is left in because a corrected theory is more useful than
+  a confident one.
+
+**757 tests pass, ruff clean.**
+
 ### Phase 20 — Processing UI (COMPLETE)
 
 The half of the dashboard that writes. Inputs are chosen on screen, a run is

@@ -455,7 +455,7 @@ starts at Phase 02 — no dataset means no models, no benchmarks and no ground t
 | 18. Streamlit Dashboard | 0/TBD | Not started | - |
 | 19. Visual Floor Plan | 0/TBD | Not started | - |
 | 20. Processing UI | 0/TBD | Not started | - |
-| 21. Evaluation | 0/TBD | Not started | - |
+| 21. Evaluation | 1/1 | Complete | MOT17 + Market-1501 measured; 9 rows NOT EVALUATED with reasons; D-020..D-024 |
 | 22. GPU Optimization | 0/TBD | Not started | - |
 | 23. Failure Handling | 0/TBD | Not started | - |
 | 24. Logging | 0/TBD | Not started | - |

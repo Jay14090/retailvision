@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 20
+  completed_phases: 21
   total_plans: 0
   completed_plans: 0
-  percent: 62
+  percent: 65
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 21 — Evaluation (20 done)
+**Current focus:** Phase 22 — GPU Optimization (21 done)
 
 ## Current Position
 
-Phase: 21 of 32 (Evaluation) — **NEXT**
-Phases 00, 01, 03-20 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; acquisition blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 22 of 32 (GPU Optimization) — **NEXT**
+Phases 00, 01, 03-21 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-20 COMPLETE; 02 researched — 703 tests pass, ruff clean
-Last activity: 2026-09-06 — Phase 20 (Processing UI) complete. The dashboard can now launch a run and watch it: subprocess, database-backed progress, shared validation.
+Status: Phases 00 (local half), 01, 03-21 COMPLETE; 02 partially unblocked — 757 tests pass, ruff clean
+Last activity: 2026-09-07 — Phase 21 (Evaluation) complete. Three components measured on public benchmarks, nine NOT EVALUATED with written reasons, and two config decisions taken from curves rather than from habit (D-023, D-024).
 
-Progress: [██████░░░░] 62%
+Progress: [███████░░░] 65%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
@@ -71,6 +71,21 @@ Progress: [██████░░░░] 62%
 
 Full log in PROJECT.md Key Decisions. Affecting current and near-term work:
 
+- D-023 (locked): `detection.confidence` is **0.10**, not the 0.25 carried since Phase 04.
+  Measured on MOT17 train: 0.25 gave precision 0.901 / recall 0.382 / F1 0.537, 0.10 gives
+  0.805 / 0.472 / 0.595. Deliberately NOT the F1 argmax (0.07): 0.10 is `tracker.low_confidence`,
+  so it hands ByteTrack the band its second association pass was designed for. Tracking IDF1
+  agrees, 0.417 against 0.399. Fixture figures recorded in Phases 05-20 were measured at 0.25 and
+  are not re-derived.
+- D-024 (locked): resolves D-011. `bytetrack` stays the default — not on IDF1 (0.417 vs `iou`'s
+  0.414, a rounding error) but on **353 identity switches against 733**. `iou` has the higher MOTA
+  (0.350) while switching twice as often, which is MOTA's known under-weighting of identity errors,
+  not a contradiction. Both sit near IDF1 0.41; the ceiling is detection recall at 0.472.
+- D-020..D-022 (locked): `docs/evaluation.md` is generated and every unmeasurable claim keeps a row
+  with a written reason, marked permanent or blocked (D-020). D-014 confirmed on Market-1501 —
+  OSNet Rank-1 0.605 against `timm` 0.136 and `ultralytics` 0.009, and the 0.55 threshold is
+  re-derived and unchanged (D-021). POS association needed a synthetic population to have a sample
+  size at all, and the matcher falls from precision 0.742 at 2 shoppers/min to 0.085 at 40 (D-022).
 - D-004 (locked): 4 GiB VRAM ceiling — RTX 3050 **Laptop**. Binds every CV phase. Never assume two
   heavy models resident at once.
 - D-006 (locked): AWS half of Phase 00 deferred; explicitly non-gating. `check_aws.py` must exit 0.

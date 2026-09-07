@@ -25,10 +25,29 @@ detector:
   # superlinearly and this card has none to spare.
   imgsz: 640
 
-  # Boxes below this score are dropped. 0.25 is Ultralytics' own default and is
-  # a starting point, not a measured operating point — Phase 21 is where a
-  # threshold gets chosen from a precision/recall curve rather than from habit.
-  confidence: 0.25
+  # Boxes below this score are dropped.
+  #
+  # MEASURED, Phase 21, on MOT17 train — 7 sequences, 5316 frames, 112297
+  # annotated pedestrians (DECISIONS.md D-023). Was 0.25, Ultralytics' own
+  # default, which nothing here had ever checked.
+  #
+  #   conf   precision   recall   F1     tracking IDF1 (bytetrack)
+  #   0.07     0.752      0.502   0.602        -
+  #   0.10     0.805      0.472   0.595      0.417
+  #   0.25     0.901      0.382   0.537      0.399   <- the old default
+  #
+  # 0.10 rather than the F1 optimum at 0.07, and the reason is structural rather
+  # than numerical: 0.10 is `tracker.low_confidence` below. ByteTrack's whole
+  # contribution is a second association pass over boxes between that and
+  # `high_confidence` (0.35), so a detector cutting at 0.25 handed it a 0.10-wide
+  # sliver of the band it was designed for. Matching the two makes the mechanism
+  # work as intended; taking 0.07 would be fitting a number to one benchmark.
+  #
+  # The cost is real and is not hidden: precision falls from 0.901 to 0.805, so
+  # roughly one box in five is not a person. The tracker's `min_hits` and its
+  # buffer are what turn that back into people rather than flicker, and the
+  # measured result of the pair is a higher IDF1 with 41 fewer identity switches.
+  confidence: 0.10
 
   # NMS IoU. Two boxes overlapping more than this are treated as one person.
   # Crowded retail aisles argue for a higher value than an open scene would.
