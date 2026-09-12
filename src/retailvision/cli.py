@@ -23,6 +23,57 @@ from retailvision.utils.console import use_utf8_stdout
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _cmd_logs(args: argparse.Namespace) -> int:
+    """Read a finished run back out of logs/.
+
+    The log is written per line and read per run: a run of any size is thousands
+    of JSON objects, and the questions asked of a finished run are three — what
+    ran, how long did it take, and did anything go wrong.
+    """
+    from retailvision.utils.runlog import find_log, list_runs, prune_runs, read_run
+
+    log_dir = args.log_dir
+
+    if args.prune is not None:
+        removed = prune_runs(log_dir, keep=args.prune)
+        if not removed:
+            print(f"Nothing to prune: {len(list_runs(log_dir))} run(s), keeping {args.prune}.")
+            return 0
+        print(f"Removed {len(removed)} run log(s), kept the {args.prune} newest:")
+        for path in removed:
+            print(f"  {path.name}")
+        return 0
+
+    if args.run_id:
+        try:
+            path = find_log(args.run_id, log_dir)
+        except (FileNotFoundError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(read_run(path).summary())
+        return 0
+
+    runs = list_runs(log_dir)
+    if not runs:
+        print(f"No run logs in {log_dir}/. A run writes one when it starts.")
+        return 0
+
+    print(f"{len(runs)} run log(s) in {log_dir}/, newest first:\n")
+    for path in runs[: args.limit]:
+        summary = read_run(path)
+        marks = []
+        if summary.warnings:
+            marks.append(f"{len(summary.warnings)} warning(s)")
+        if summary.errors:
+            marks.append(f"{len(summary.errors)} error(s)")
+        tail = f"  — {', '.join(marks)}" if marks else ""
+        print(f"  {summary.run_id}  {summary.records:>6} records{tail}")
+    if len(runs) > args.limit:
+        print(f"\n  ... and {len(runs) - args.limit} older. Use --limit to see more.")
+    print("\nRun `retailvision logs <run_id>` for one run in detail.")
+    return 0
+
+
 def _cmd_status(_: argparse.Namespace) -> int:
     print(f"RetailVision {__version__}")
     print(f"Project root: {ROOT}")
@@ -698,6 +749,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     status = sub.add_parser("status", help="show project phase and environment status")
     status.set_defaults(func=_cmd_status)
+
+    logs = sub.add_parser("logs", help="read a finished run back out of logs/")
+    logs.add_argument(
+        "run_id",
+        nargs="?",
+        help="one run id, or a unique prefix of one (default: list every run)",
+    )
+    logs.add_argument(
+        "--log-dir", type=Path, default=Path("logs"), help="where the run logs are"
+    )
+    logs.add_argument(
+        "--limit", type=int, default=15, help="how many runs to list (default: 15)"
+    )
+    logs.add_argument(
+        "--prune",
+        type=int,
+        metavar="KEEP",
+        help="delete all but the KEEP newest run logs, then stop",
+    )
+    logs.set_defaults(func=_cmd_logs)
 
     detect = sub.add_parser(
         "detect", help="run the person detector over an image or a configured camera"

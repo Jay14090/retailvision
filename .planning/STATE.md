@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 23
+  completed_phases: 24
   total_plans: 0
   completed_plans: 0
-  percent: 72
+  percent: 75
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 24 — Logging (23 done)
+**Current focus:** Phase 25 — Configuration (24 done)
 
 ## Current Position
 
-Phase: 24 of 32 (Logging) — **NEXT**
-Phases 00, 01, 03-23 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 25 of 32 (Configuration) — **NEXT**
+Phases 00, 01, 03-24 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-23 COMPLETE; 02 partially unblocked — 867 tests pass, ruff clean
-Last activity: 2026-09-12 — Phase 23 (Failure Handling) complete. All 12 failure modes the brief names are covered plus one it implies, each classified survivable (8) or stops-the-run (5) by what the alternative would produce rather than by severity. The classification lives in a registry (`src/retailvision/utils/failures.py`) that generates `docs/failure-handling.md` and CI-resolves every test id it cites, so a mode whose proof is deleted fails the build (D-029). The POS bad-row rule skips rows but refuses files, and its share threshold needed a row floor after refusing this project's own two-row fixture over a single bad row (D-030). 867 tests pass (+42), ruff clean.
+Status: Phases 00 (local half), 01, 03-24 COMPLETE; 02 partially unblocked — 895 tests pass, ruff clean
+Last activity: 2026-09-12 — Phase 24 (Logging) complete. The sinks existed since Phase 01; what was missing was a reader, and two gaps behind it. The orchestrator's eight stages were announced to the dashboard and timed nowhere, and the run summary logged "warnings": 3 while the three sentences reached only the transient progress row (D-031). `retailvision logs` now reads a finished run back — stages slowest-first, every warning and error in full, unparseable lines counted rather than dropped — with retention by count and never automatic. Phase 23 had also reintroduced the console-spam the brief forbids: one WARNING per failed frame, and one per rejected crop above a summary that already carried the total. Both fixed, and the rule is now an AST guard checked against the pre-fix file so it cannot pass vacuously (D-032). 895 tests pass (+28), ruff clean.
 
-Progress: [███████░░░] 72%
+Progress: [████████░░] 75%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on

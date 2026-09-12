@@ -31,7 +31,7 @@ from retailvision.ingestion.video_loader import VideoStream
 from retailvision.schemas import Track
 from retailvision.spatial.homography import load_homographies
 from retailvision.spatial.zones import ZoneEventBuilder, load_zone_map
-from retailvision.utils.logging import get_logger, stage
+from retailvision.utils.logging import get_logger, log_every, stage
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -152,6 +152,15 @@ def run_camera(
     tracker = build_tracker(camera)
     last_timestamp = 0.0
     sampled: dict[int, int] = {}
+    # Phase 23 made a failed frame survivable, which quietly created a way to
+    # spam the console with one line per frame: a systematically undecodable
+    # video fails every frame, and "survive and count" had been implemented as
+    # "warn every time". Every failure still reaches the file at DEBUG with its
+    # frame number; the console gets one warning in fifty, and the run's true
+    # total arrives once at the end from `result.failed_frames`. The count is
+    # never the sampled one — rate-limiting the message must not rate-limit
+    # the arithmetic.
+    frame_failure_console = log_every(50)
 
     try:
         with stage(log, "process", camera=camera.camera_id), VideoStream(camera) as stream:
@@ -206,14 +215,19 @@ def run_camera(
                 except Exception as exc:  # one bad frame must not end the run
                     result.failed_frames += 1
                     reporter.update(**{"+failed_frames": 1})
-                    log.warning(
-                        "frame failed after tracking - continuing",
-                        extra={
-                            "camera": camera.camera_id,
-                            "frame": frame.frame_index,
-                            "error": str(exc),
-                        },
-                    )
+                    detail = {
+                        "camera": camera.camera_id,
+                        "frame": frame.frame_index,
+                        "error": str(exc),
+                        "failed_so_far": result.failed_frames,
+                    }
+                    # Every failure, with its frame number, to the file.
+                    log.debug("frame failed after tracking - continuing", extra=detail)
+                    if frame_failure_console():
+                        log.warning(
+                            "frame failed after tracking - continuing",
+                            extra=detail,
+                        )
 
                 if limit and result.frames >= limit:
                     break
@@ -293,7 +307,14 @@ def resolve_identities(
                             # safe direction — a split identity understates a
                             # journey, a merged one invents one.
                             rejected += 1
-                            log.warning(
+                            # DEBUG, not WARNING: this fires once per crop and
+                            # a run holds thousands, while the `finally` below
+                            # already warns once with the true total. Two
+                            # messages for one fact, one of them per-item, is
+                            # the console spam Phase 24 exists to remove — and
+                            # the per-crop detail is still in the file, where
+                            # somebody diagnosing *which* crops failed reads it.
+                            log.debug(
                                 "crop embedding rejected - continuing",
                                 extra={
                                     "camera": crop.camera_id,

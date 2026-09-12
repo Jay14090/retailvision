@@ -24,12 +24,13 @@ the same code serve a terminal, a Streamlit page and a test.
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from retailvision.pipeline.progress import NullProgress
-from retailvision.utils.logging import get_logger
+from retailvision.utils.logging import get_logger, stage
 
 if TYPE_CHECKING:
     from retailvision.pipeline.processor import CameraResult
@@ -162,6 +163,26 @@ class RunOutcome:
         return sum(result.frames for result in self.results)
 
 
+@contextmanager
+def _step(reporter, name: str, **context: Any):
+    """Announce a stage to the progress UI and time it into the run log.
+
+    These were two separate concerns and the second one was missing: every stage
+    below already told the dashboard where it had got to, and none of them told
+    the log how long it took. A run that took fourteen minutes left one line
+    saying it was complete.
+
+    The names are `progress.STAGES` verbatim, so the dashboard's stage and the
+    log's stage are the same string rather than two vocabularies for one
+    sequence. `stage()` logs `duration_ms` on both paths, including when the
+    block raises — the stage that fails after forty seconds is the one worth
+    timing.
+    """
+    reporter.update(stage=name, flush=True)
+    with stage(log, name, **context) as ctx:
+        yield ctx
+
+
 def run_analysis(
     inputs: RunInputs | None = None,
     *,
@@ -191,17 +212,18 @@ def run_analysis(
         raise ValueError("; ".join(problems))
 
     outcome = RunOutcome(run_id=run_id or current_run_id())
-    reporter.update(stage="processing cameras", flush=True)
 
     outcome.results = []
-    results, resolver = process_cameras(
-        inputs.camera_ids,
-        limit=inputs.limit,
-        videos=inputs.videos,
-        zones=inputs.zones,
-        progress=reporter,
-    )
-    outcome.results, outcome.resolver = list(results), resolver
+    with _step(reporter, "processing cameras", cameras=len(inputs.camera_ids or ())) as ctx:
+        results, resolver = process_cameras(
+            inputs.camera_ids,
+            limit=inputs.limit,
+            videos=inputs.videos,
+            zones=inputs.zones,
+            progress=reporter,
+        )
+        outcome.results, outcome.resolver = list(results), resolver
+        ctx["frames"] = outcome.frames
 
     for result in results:
         if result.failed_frames:
@@ -215,69 +237,81 @@ def run_analysis(
             )
 
     stats = resolver.stats()
-    reporter.update(
-        stage="identifying employees",
-        global_identities=stats["global_identities"],
-        flush=True,
-    )
 
     # Phase 09: who works here, then the human assertions that override it.
-    registry, employees = identify_employees(results, resolver, registry=inputs.employees)
-    outcome.registry, outcome.employees = registry, employees
-    for global_id, employee_id in inputs.assignments.items():
-        try:
-            employees[global_id] = registry.assign(global_id, employee_id)
-        except ConfigError as exc:
-            raise ValueError(str(exc)) from exc
-        for identity in resolver.identities:
-            if identity.global_id == global_id:
-                identity.is_employee = True
-                identity.employee_id = employee_id
+    with _step(
+        reporter, "identifying employees", global_identities=stats["global_identities"]
+    ):
+        registry, employees = identify_employees(
+            results, resolver, registry=inputs.employees
+        )
+        outcome.registry, outcome.employees = registry, employees
+        for global_id, employee_id in inputs.assignments.items():
+            try:
+                employees[global_id] = registry.assign(global_id, employee_id)
+            except ConfigError as exc:
+                raise ValueError(str(exc)) from exc
+            for identity in resolver.identities:
+                if identity.global_id == global_id:
+                    identity.is_employee = True
+                    identity.employee_id = employee_id
 
     # Phase 10: what those employees were observed doing. Only if any exist.
     if outcome.staff and inputs.activity:
-        reporter.update(stage="observing activity", flush=True)
-        tracker, _ = observe_employee_activity(results, resolver, employees)
-        outcome.activity_observations = tracker.observations
-        outcome.activity_summary = tracker.summary()
+        with _step(reporter, "observing activity", staff=len(outcome.staff)) as ctx:
+            tracker, _ = observe_employee_activity(results, resolver, employees)
+            outcome.activity_observations = tracker.observations
+            outcome.activity_summary = tracker.summary()
+            ctx["observations"] = len(outcome.activity_observations)
 
-    reporter.update(stage="building journeys", flush=True)
-    outcome.journeys = build_customer_journeys(
-        results, resolver, employees, zones=inputs.zones
-    )
-
-    reporter.update(stage="sampling positions", flush=True)
-    try:
-        outcome.positions = sample_positions(
-            results,
-            resolver,
-            employees,
-            settings=load_floorplan_settings(inputs.zones),
+    with _step(reporter, "building journeys") as ctx:
+        outcome.journeys = build_customer_journeys(
+            results, resolver, employees, zones=inputs.zones
         )
-    except ConfigError as exc:
-        # A bad floorplan block costs the map, not the run: everything before
-        # this point is already computed and worth storing.
-        outcome.warnings.append(f"No floor positions sampled: {exc}")
+        ctx["journeys"] = len(outcome.journeys)
+
+    with _step(reporter, "sampling positions") as ctx:
+        try:
+            outcome.positions = sample_positions(
+                results,
+                resolver,
+                employees,
+                settings=load_floorplan_settings(inputs.zones),
+            )
+            ctx["positions"] = len(outcome.positions)
+        except ConfigError as exc:
+            # A bad floorplan block costs the map, not the run: everything before
+            # this point is already computed and worth storing.
+            outcome.warnings.append(f"No floor positions sampled: {exc}")
+            ctx["positions"] = 0
 
     # Phases 13/14: the till feed and its association, when one was selected.
     if inputs.pos_csv is not None:
-        reporter.update(stage="matching transactions", flush=True)
-        outcome.transactions, outcome.matches = _match_pos(
-            inputs.pos_csv, outcome.journeys, outcome.warnings
-        )
-        reporter.update(
-            transactions_matched=sum(1 for m in outcome.matches if m.global_id),
-            flush=True,
-        )
+        with _step(reporter, "matching transactions") as ctx:
+            outcome.transactions, outcome.matches = _match_pos(
+                inputs.pos_csv, outcome.journeys, outcome.warnings
+            )
+            matched = sum(1 for m in outcome.matches if m.global_id)
+            ctx["transactions"] = len(outcome.transactions)
+            ctx["matched"] = matched
+        reporter.update(transactions_matched=matched, flush=True)
 
     if inputs.write_database:
-        reporter.update(stage="writing the database", flush=True)
-        models = load_models_config()
-        outcome.counts = _store(outcome, models)
-        outcome.stored = True
+        with _step(reporter, "writing the database") as ctx:
+            models = load_models_config()
+            outcome.counts = _store(outcome, models)
+            outcome.stored = True
+            ctx["rows"] = sum(outcome.counts.values())
 
+    # Warnings reach the log as WARNING records, not only as a count on the
+    # summary below. Before Phase 24 they went to the progress reporter alone,
+    # which means the dashboard showed them and `logs/run-<id>.jsonl` — the
+    # artefact that outlives the run — recorded the number 3 and none of the
+    # sentences. A count is not an account.
     for warning in outcome.warnings:
         reporter.warn(warning)
+        log.warning(warning, extra={"run_id": outcome.run_id, "kind": "run_warning"})
+
     reporter.update(stage="done", flush=True)
     log.info(
         "run complete",

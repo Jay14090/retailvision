@@ -1415,3 +1415,78 @@ appearance vector that cannot be compared yields a **new global identity**
 rather than a merge. A split identity understates how far one person walked; a
 merged one invents a journey nobody made. Understating is recoverable, inventing
 is not.
+
+---
+
+## D-031 — The log was written and never read, and the stages were announced and never timed
+
+**Date:** 2026-09-12 · **Phase:** 24 · **Status:** Accepted
+
+**Context.** Phase 01 built the logging sinks early, on the reasoning that every
+phase from 03 onward would want to log and retrofitting structure is worse than
+starting with it. That was right, and it hid something: the sinks were never
+paired with a reader, so for twenty-three phases the project wrote
+`logs/run-<id>.jsonl` and nothing — no tool, no test, no person — ever opened
+one. Two gaps had accumulated behind that.
+
+**The orchestrator timed nothing.** It runs eight stages and announced each one
+to the progress reporter, which drives the dashboard. `stage()` existed and was
+used in three places inside `processor.py`, none of them the stage sequence
+itself. A fourteen-minute run left one line saying it was complete.
+
+**The run summary logged a count where it owed an account.** Warnings went to
+the progress row — transient — and the JSONL, which is the artefact that
+outlives the run, recorded `"warnings": 3` and none of the three sentences.
+
+**Decision.** `_step()` announces a stage to the reporter **and** times it into
+the log, taking its names verbatim from `progress.STAGES` so the dashboard and
+the log share one vocabulary rather than two. Each run warning is additionally
+emitted as a `WARNING` record carrying its own text, with the count kept beside
+it. `utils/runlog.py` reads a finished run back and `retailvision logs` exposes
+it; retention is `--prune KEEP`, by count rather than age, and **never
+automatic** — a test asserts `configure_logging` cannot delete anything, because
+a tool that silently removes evidence is the wrong tool for a project whose
+documents are generated from measurements.
+
+**Two honesty constraints are built into the reader.** Unparseable lines are
+counted and reported rather than dropped — a run killed mid-write leaves a
+truncated final line, and that is precisely the run somebody opens the log for,
+so reporting only the readable part would understate every count above it in
+silence. And `RunLog.duration_ms` is documented as an **upper bound**, not a run
+length: stages nest (`process` contains `embed` and `pose`), so summing them
+double-counts by construction. These durations are also explicitly **not** for
+comparing configurations — per D-028 this laptop's thermal drift exceeds most
+effects worth measuring, and `scripts/benchmark.py` interleaves for that reason.
+
+## D-032 — Phase 23 created the console-spam hazard, so Phase 24 enforces the rule as a test
+
+**Date:** 2026-09-12 · **Phase:** 24 · **Status:** Accepted
+
+**Context.** The brief says "do not spam console output with every frame".
+Phase 01 honoured it by putting per-frame detail at `DEBUG` and giving the
+console `INFO`. Then **Phase 23 reintroduced the hazard while fixing a different
+problem**: making a failed frame survivable was implemented as "count it and
+warn", and a video that fails to decode systematically fails *every* frame. The
+same shape had appeared a second time — one `WARNING` per rejected crop
+embedding, in a run that holds thousands of crops, directly above a `finally`
+block that already warned once with the true total.
+
+Neither was visible in review. Both read as careful error handling, and on the
+fixture — which decodes cleanly — neither fires at all. The condition that makes
+them harmful is exactly the condition under which somebody most needs the
+console readable.
+
+**Decision.** The rule becomes a test rather than a paragraph.
+`tests/test_runlog.py` walks `processor.py`'s syntax tree and fails the build on
+any `log.info`/`log.warning` inside a `for` or `while` that is not behind a
+`log_every` gate; `DEBUG` is always permitted because it never reaches the
+console. The guard was checked against the pre-fix file and catches both call
+sites, so it is not a test that passes by describing what already happened to be
+true.
+
+**The two sites are fixed differently, on purpose.** Frame failures keep full
+per-frame detail at `DEBUG` and surface **one console warning in fifty** —
+`result.failed_frames` still counts every one, because rate-limiting a message
+must never rate-limit the arithmetic. Rejected crops drop to `DEBUG` outright,
+since the summary that follows them already carries the real number: two
+messages for one fact, one of them per-item, is the spam itself.
