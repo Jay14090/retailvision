@@ -1336,3 +1336,82 @@ number and the less useful one.
 figures too: any throughput number from this machine depends on what ran before
 it. The levers table already carried its own control rows for this reason; this
 decision extends the same discipline to whole runs.
+
+---
+
+## D-029 — Survivable and fatal are two correct behaviours, and the registry that says which is CI-checked
+
+**Date:** 2026-09-12 · **Phase:** 23 · **Status:** Accepted
+
+**Context.** The brief lists twelve failure modes and asks for "useful error
+messages" plus "do not let one bad transaction crash the complete processing
+job". Read quickly, that reads as a single instruction: catch more, stop less.
+It is not. Half of these modes are ones where continuing is the damaging
+behaviour, because the run then produces a number with nothing behind it — a
+camera that decoded zero frames reads downstream as an empty shop, and a
+bow-tie zone polygon has a defined interior that no dwell time means anything
+against.
+
+**Decision.** Each mode is classified **survivable** or **stops the run**, and
+the classification is a statement about what the alternative would produce, not
+a quality ranking. 8 survive, 5 stop:
+
+| stops the run | because continuing would produce |
+|---|---|
+| video missing / video corrupt | a confident report about a shop nobody watched |
+| model missing | ten minutes of decoding thrown away at the first inference |
+| invalid polygon | dwell times against a shape with no meaningful interior |
+| database locked | a half-written run indistinguishable from a real one with people missing |
+
+The eight survivable modes each lose something **specific and counted** —
+failed frames travel on the camera result, skipped POS rows travel on the feed —
+because a run that continues silently is worse than one that stops: the result
+looks complete.
+
+Two classifications are conditional rather than fixed, and that is deliberate.
+**GPU unavailable** stops only when the config said `device: cuda` explicitly;
+under `auto` it warns and runs on the CPU. Somebody who wrote `cuda` down wants
+to know the driver broke, rather than discover it as a 30x slowdown. **POS
+malformed** skips bad rows but refuses bad files (below).
+
+**The registry is the source of truth.** `src/retailvision/utils/failures.py`
+holds every mode with its trigger, its classification, its message and the test
+ids that prove it; `docs/failure-handling.md` is **generated** from it. A test
+resolves every named test id against the real test files, so a mode whose test
+is renamed or deleted **fails the build** rather than quietly decaying into a
+claim. This is the same discipline as D-020's evaluation table: the document
+cannot outlive the evidence.
+
+## D-030 — Skipping is the right answer to a bad row and the wrong answer to a bad file, and the boundary needed a floor
+
+**Date:** 2026-09-12 · **Phase:** 23 · **Status:** Accepted
+
+**Context.** "Do not let one bad transaction crash the complete processing job"
+is the brief's one explicit survivability requirement. Implemented literally —
+skip anything that will not parse — it converts a different failure into
+silence: a feed written by something that disagrees about the format yields a
+handful of readable rows, and those rows are a **biased sample** of a file that
+should have been refused.
+
+**Decision.** Rows that will not parse are skipped, counted, logged with line
+number and reason, and summarised as a run warning, so every figure derived from
+the feed carries the count of what is missing. Four faults are still whole-file
+refusals: **nothing parsed** (an empty feed and an unreadable one are different
+answers, and returning the first for the second reports a shop that sold
+nothing), **more than a fifth of rows failed**, a **reordered header**, and a
+**duplicate transaction id** — the last two because both load silently and are
+then wrong everywhere.
+
+**The share rule was immediately wrong on this project's own data.** At
+`MAX_BAD_ROW_SHARE = 0.2` with no floor, the generated two-transaction fixture
+feed was refused over a single bad row: one row in three is 33%. That is
+precisely the behaviour Phase 23 exists to remove. The rule now applies only
+above `SHARE_APPLIES_ABOVE = 10` rows, because a share of a tiny denominator is
+not evidence of a misunderstood format — it is one bad row. Both constants carry
+that reasoning in the source rather than appearing as tuned numbers.
+
+**Related:** the same "safe direction" reasoning settles **ReID mismatch**. An
+appearance vector that cannot be compared yields a **new global identity**
+rather than a merge. A split identity understates how far one person walked; a
+merged one invents a journey nobody made. Understating is recoverable, inventing
+is not.

@@ -274,16 +274,39 @@ def resolve_identities(
     if crops:
         with stage(log, "embed", crops=len(crops)):
             embedder = build_embedder(config.backend)
+            rejected = 0
             try:
                 batch = 16
                 for start in range(0, len(crops), batch):
                     chunk = crops[start : start + batch]
                     vectors = embedder.embed([c.image for c in chunk])
                     for crop, vector in zip(chunk, vectors, strict=True):
-                        resolver.gallery.add_embedding(
-                            crop.camera_id, crop.local_track_id, vector
-                        )
+                        try:
+                            resolver.gallery.add_embedding(
+                                crop.camera_id, crop.local_track_id, vector
+                            )
+                        except ValueError as exc:
+                            # One uncomparable crop must not end a run that has
+                            # already decoded every frame (Phase 23). The track
+                            # keeps whatever mean it has; a track that never
+                            # gets one starts its own identity, which is the
+                            # safe direction — a split identity understates a
+                            # journey, a merged one invents one.
+                            rejected += 1
+                            log.warning(
+                                "crop embedding rejected - continuing",
+                                extra={
+                                    "camera": crop.camera_id,
+                                    "track": crop.local_track_id,
+                                    "error": str(exc),
+                                },
+                            )
             finally:
+                if rejected:
+                    log.warning(
+                        "some crops could not be embedded",
+                        extra={"rejected": rejected, "of": len(crops)},
+                    )
                 unload = getattr(embedder, "unload", None)
                 if unload:
                     unload()

@@ -299,14 +299,21 @@ def _match_pos(csv_path: Path, journeys, warnings: list[str]):
     the run is real, and losing ten minutes of video processing over a malformed
     CSV row would be the pipeline punishing the user for a typo.
     """
-    from retailvision.pos.loader import POSLoadError, load_transactions
+    from retailvision.pos.loader import POSLoadError, read_feed
     from retailvision.pos.matcher import match_transactions
 
     try:
-        transactions = load_transactions(csv_path)
+        feed = read_feed(csv_path)
     except POSLoadError as exc:
         warnings.append(f"POS file could not be read, so nothing was matched: {exc}")
         return [], []
+
+    transactions = feed.transactions
+    # Rows that would not parse are a warning on the run, not a silent loss:
+    # revenue figures short by three transactions look exactly like revenue
+    # figures that are right (Phase 23).
+    if feed.warning:
+        warnings.append(feed.warning)
     if not journeys:
         warnings.append(
             f"{len(transactions)} transaction(s) loaded but nobody was tracked, so "

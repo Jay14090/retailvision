@@ -30,9 +30,18 @@ from retailvision.utils.logging import get_logger
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-__all__ = ["SCHEMA", "Database", "open_database"]
+__all__ = ["SCHEMA", "Database", "DatabaseError", "open_database"]
 
 log = get_logger(__name__)
+
+# How long a writer waits for a lock before giving up. SQLite defaults to 5
+# seconds; a run that has just spent ten minutes on video can afford to wait
+# longer than that for a dashboard to finish a SELECT.
+BUSY_TIMEOUT_SECONDS = 30.0
+
+
+class DatabaseError(RuntimeError):
+    """The event store could not be opened or written. Always names the file."""
 
 # Written as one script so the whole shape is visible in one place. Foreign keys
 # are declared and enforced: a zone visit for a person who is not in the
@@ -541,6 +550,24 @@ def open_database(path: Path | str | None = None) -> Iterator[Database]:
     `:memory:` is accepted and used by the tests. A file path has its parent
     directory created, because a run that has processed video for ten minutes
     should not fail at the last step over a missing folder.
+
+    **Two settings here exist because of how this project is actually used**
+    (Phase 23). Phase 20 launches a run in a subprocess while the Streamlit
+    dashboard reads the same file, so a reader and a writer meeting is the
+    normal case rather than an exotic one:
+
+    - **WAL** lets them coexist. In SQLite's default rollback journal a writer
+      excludes readers for the length of its transaction, and the whole run is
+      written in one transaction (deliberately — a half-written run is
+      indistinguishable from a real one with people missing). Under WAL a reader
+      sees the last committed state instead of being locked out.
+    - **A 30-second busy timeout** covers the contention WAL does not: two
+      writers. SQLite's own default is 5 seconds, which is short next to a run
+      that has already spent ten minutes decoding video.
+
+    Neither removes the failure, so it also gets a message. `database is locked`
+    from sqlite3 says nothing about which file, what else might hold it, or what
+    to do, and it is raised at the end of a long run where it costs the most.
     """
     if path is None:
         from retailvision.config import load_app_config
@@ -550,10 +577,60 @@ def open_database(path: Path | str | None = None) -> Iterator[Database]:
     if target != ":memory:":
         Path(target).parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(target)
+    try:
+        connection = sqlite3.connect(target, timeout=BUSY_TIMEOUT_SECONDS)
+    except sqlite3.Error as exc:
+        raise DatabaseError(_locked_message(target, exc)) from exc
+
+    if target != ":memory:":
+        try:
+            # Journal mode is a property of the file and survives the
+            # connection, so this is a one-off conversion rather than a
+            # per-open cost. It can fail on a filesystem without the shared
+            # memory WAL needs (some network mounts), and that is survivable:
+            # the busy timeout still applies and the run still writes.
+            connection.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_SECONDS * 1000)}")
+            mode = connection.execute("PRAGMA journal_mode = WAL").fetchone()
+            if mode and str(mode[0]).lower() != "wal":
+                log.warning(
+                    "could not enable WAL - a dashboard reading this file may block a run",
+                    extra={"path": target, "journal_mode": mode[0]},
+                )
+        except sqlite3.Error as exc:  # pragma: no cover - filesystem dependent
+            log.warning(
+                "could not configure the database connection",
+                extra={"path": target, "error": str(exc)},
+            )
+
     database = Database(connection)
-    database.create_schema()
+    try:
+        database.create_schema()
+    except sqlite3.OperationalError as exc:
+        database.close()
+        raise DatabaseError(_locked_message(target, exc)) from exc
     try:
         yield database
+    except sqlite3.OperationalError as exc:
+        raise DatabaseError(_locked_message(target, exc)) from exc
     finally:
         database.close()
+
+
+def _locked_message(target: str, exc: Exception) -> str:
+    """Turn a sqlite3 error into something a person can act on.
+
+    The locked case gets its own paragraph because it is the one with a cause
+    the user can do something about, and because sqlite3 words it as three
+    words with no subject.
+    """
+    detail = str(exc)
+    if "locked" in detail.lower() or "busy" in detail.lower():
+        return (
+            f"the event store at {target} is locked by another process, and this "
+            f"run waited {BUSY_TIMEOUT_SECONDS:.0f}s for it.\n"
+            "The usual cause is the Streamlit dashboard holding a long read "
+            "while a run tries to write. Close it, or wait for it to finish, "
+            "and run again — nothing was written, so nothing is half-saved.\n"
+            f"(sqlite3 said: {detail})"
+        )
+    return f"the event store at {target} could not be used: {detail}"

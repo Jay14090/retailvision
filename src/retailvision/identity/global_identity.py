@@ -180,11 +180,32 @@ class TrackGallery:
         return summary
 
     def add_embedding(self, camera_id: str, local_track_id: int, vector: np.ndarray) -> None:
-        """Fold one crop's embedding into a track's running mean."""
+        """Fold one crop's embedding into a track's running mean.
+
+        A vector of the wrong width is **refused with a sentence** rather than
+        left to numpy (Phase 23). Two backends produce different widths — OSNet
+        512, a timm backbone whatever its head returns — so mixing them is a
+        real way to arrive here, and the natural failure is a broadcast error
+        from inside a running mean, which says nothing about re-ID at all.
+
+        Refusing rather than resizing is the point. A vector that is not the
+        width the gallery was built at is not a slightly wrong description of a
+        person, it is a description in another vocabulary, and averaging it into
+        the mean would corrupt an identity that was previously fine.
+        """
         summary = self._tracks.get((camera_id, local_track_id))
         if summary is None:
             return
         vector = np.asarray(vector, dtype=np.float32).ravel()
+        if summary.embedding_sum is not None and vector.shape != summary.embedding_sum.shape:
+            raise ValueError(
+                f"embedding width mismatch for {camera_id} track {local_track_id}: "
+                f"this gallery holds {summary.embedding_sum.shape[0]}-dimensional "
+                f"vectors and was handed a {vector.shape[0]}-dimensional one. "
+                "Two re-ID backends produce different widths, so this usually "
+                "means a gallery built with one backend is being queried with "
+                "another; rebuild it with a single `reid.backend`."
+            )
         if summary.embedding_sum is None:
             summary.embedding_sum = np.zeros_like(vector)
         summary.embedding_sum += vector

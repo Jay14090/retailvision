@@ -20,14 +20,35 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from retailvision.schemas import Transaction
 from retailvision.utils.logging import get_logger
 
-__all__ = ["POSLoadError", "load_transaction_truth", "load_transactions"]
+__all__ = [
+    "POSLoadError",
+    "TransactionFeed",
+    "load_transaction_truth",
+    "load_transactions",
+    "read_feed",
+]
 
 log = get_logger(__name__)
+
+# Above this share of unreadable rows, a file is not a good file with typos in
+# it — it is the wrong file, or the right file written by something that
+# disagrees about the format. Skipping is the right answer to a bad row and the
+# wrong answer to a bad file, and this is where one becomes the other.
+MAX_BAD_ROW_SHARE = 0.2
+
+# ...but only once there are enough rows for a share to mean anything. This
+# number is here because the rule above was written without it and was
+# immediately wrong on this project own data: the generated fixture feed holds
+# two transactions, so a single bad row is 33% of it and the file was refused —
+# which is precisely the behaviour Phase 23 exists to remove. One bad row in
+# three is not evidence of a misunderstood format; it is one bad row.
+SHARE_APPLIES_ABOVE = 10
 
 REQUIRED_COLUMNS = (
     "transaction_id",
@@ -43,13 +64,70 @@ class POSLoadError(RuntimeError):
     """A transaction file is missing or malformed. Always names the file."""
 
 
+@dataclass(slots=True)
+class TransactionFeed:
+    """Transactions that loaded, and an account of the rows that did not.
+
+    The rejected rows travel with the data rather than being swallowed, because
+    a run that quietly drops 3 of 400 transactions produces revenue figures that
+    are wrong by an amount nobody can see.
+    """
+
+    transactions: list[Transaction] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    source: Path | None = None
+
+    def __iter__(self):
+        return iter(self.transactions)
+
+    def __len__(self) -> int:
+        return len(self.transactions)
+
+    @property
+    def warning(self) -> str | None:
+        """One sentence for the run warning list, or None when every row read."""
+        if not self.skipped:
+            return None
+        shown = "; ".join(self.skipped[:3])
+        more = f" (and {len(self.skipped) - 3} more)" if len(self.skipped) > 3 else ""
+        return (
+            f"{len(self.skipped)} transaction row(s) in {self.source} could not be "
+            f"read and were skipped: {shown}{more}. Every figure derived from this "
+            "feed is missing them."
+        )
+
+
 def load_transactions(path: Path | str) -> list[Transaction]:
     """Read transactions from CSV, in timestamp order.
+
+    Returns only the transactions, for callers with no use for the rejected
+    rows. `read_feed` is the same work with the rejects attached, and is what
+    the pipeline uses.
+    """
+    return read_feed(path).transactions
+
+
+def read_feed(path: Path | str) -> TransactionFeed:
+    """Read transactions from CSV, keeping an account of what would not read.
 
     Validates the header rather than trusting positional columns: a file whose
     columns were reordered would otherwise load silently with amounts in the
     register field, and every downstream figure would be wrong in a way that
     looks like a modelling problem.
+
+    **One bad row does not lose the file.** That is the brief Phase 23 example
+    of what must not happen, and until Phase 23 this function did exactly it: a
+    single unparseable amount in row 200 of 400 raised, the caller turned the
+    exception into a warning, and all 400 transactions were dropped over one
+    typo. A row that cannot be read is now skipped and counted.
+
+    A *file* that cannot be read is still an error, and two rules draw the line.
+    A file where **nothing** parsed is refused however short it is: an empty
+    feed and an unreadable one are different answers, and returning the first
+    for the second would report a shop with no sales. A file where more than
+    `MAX_BAD_ROW_SHARE` failed is refused too, but only once it has more than
+    `SHARE_APPLIES_ABOVE` rows — below that a percentage is arithmetic on a
+    handful of lines rather than a measurement of anything.
     """
     path = Path(path)
     if not path.exists():
@@ -76,6 +154,7 @@ def load_transactions(path: Path | str) -> list[Transaction]:
             )
 
         transactions: list[Transaction] = []
+        skipped: list[str] = []
         for line, row in enumerate(reader, start=2):
             try:
                 transactions.append(
@@ -88,8 +167,37 @@ def load_transactions(path: Path | str) -> list[Transaction]:
                         category=row["category"],
                     )
                 )
-            except (TypeError, ValueError) as exc:
-                raise POSLoadError(f"{path} line {line} is malformed: {exc}") from exc
+            except (TypeError, ValueError, KeyError) as exc:
+                # KeyError as well as the value errors: a short row leaves a
+                # required column absent from the dict entirely, which is the
+                # same kind of fault as an unparseable one and used to escape as
+                # an uncaught KeyError rather than as a POSLoadError.
+                skipped.append(f"line {line}: {exc}")
+                log.warning(
+                    "transaction row skipped",
+                    extra={"path": str(path), "line": line, "reason": str(exc)},
+                )
+
+    total = len(transactions) + len(skipped)
+    if skipped and not transactions:
+        raise POSLoadError(
+            f"{path}: not one of its {total} row(s) could be read. An empty feed "
+            "and an unreadable one are different answers, and returning the "
+            "first for the second would report a shop that sold nothing. First "
+            "failures: " + "; ".join(skipped[:3])
+        )
+    if (
+        skipped
+        and total > SHARE_APPLIES_ABOVE
+        and len(skipped) / total > MAX_BAD_ROW_SHARE
+    ):
+        raise POSLoadError(
+            f"{path}: {len(skipped)} of {total} rows could not be read "
+            f"({len(skipped) / total:.0%}, over the {MAX_BAD_ROW_SHARE:.0%} "
+            "threshold). That is a file this reader does not understand rather "
+            "than a file with typos in it, and the rows that did parse are a "
+            "biased sample of it. First failures: " + "; ".join(skipped[:3])
+        )
 
     duplicates = len(transactions) - len({t.transaction_id for t in transactions})
     if duplicates:
@@ -101,9 +209,13 @@ def load_transactions(path: Path | str) -> list[Transaction]:
     transactions.sort(key=lambda t: t.timestamp)
     log.info(
         "transactions loaded",
-        extra={"path": str(path), "transactions": len(transactions)},
+        extra={
+            "path": str(path),
+            "transactions": len(transactions),
+            "skipped": len(skipped),
+        },
     )
-    return transactions
+    return TransactionFeed(transactions=transactions, skipped=skipped, source=path)
 
 
 def load_transaction_truth(path: Path | str) -> dict[str, str]:
