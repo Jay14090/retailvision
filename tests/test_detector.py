@@ -398,3 +398,78 @@ class TestDetectStream:
         ) as stream:
             pairs = list(detector.detect_stream(stream))
         assert [frame.timestamp for frame, _ in pairs] == pytest.approx([0.0, 0.3, 0.6, 0.9])
+
+
+# --------------------------------------------------------------------------- #
+# Batched streaming — Phase 22's one config change to the pipeline
+# --------------------------------------------------------------------------- #
+
+
+@needs_model
+@pytest.mark.slow
+class TestBatchedDetectStream:
+    """The detector is 86% of a second of video, so this is the lever that pays.
+
+    What these tests protect is not the speed — a benchmark measures that —
+    but the two things a batching bug would break silently. A stream whose
+    frames come back reordered is not slower, it is WRONG: the tracker
+    associates by time. And a video whose frame count is not a multiple of the
+    batch must not lose its tail.
+    """
+
+    @pytest.fixture
+    def clip(self, tmp_path, bus_image) -> CameraConfig:
+        small = cv2.resize(bus_image, (640, 480))
+        # 14 frames against a batch of 4: two full batches and a remainder of 2.
+        path = _write_clip(tmp_path / "cam01.mp4", small, frames=14, fps=10.0)
+        return CameraConfig(
+            camera_id="cam01", video_path=path, fps=10.0, width=640, height=480
+        )
+
+    def test_every_frame_arrives_including_a_partial_final_batch(self, clip) -> None:
+        from retailvision.ingestion.video_loader import VideoStream
+
+        with YoloPersonDetector(make_config(batch=4)) as detector, VideoStream(
+            clip
+        ) as stream:
+            pairs = list(detector.detect_stream(stream))
+        assert [frame.frame_index for frame, _ in pairs] == list(range(14))
+
+    def test_frames_arrive_in_order(self, clip) -> None:
+        from retailvision.ingestion.video_loader import VideoStream
+
+        with YoloPersonDetector(make_config(batch=8)) as detector, VideoStream(
+            clip
+        ) as stream:
+            indices = [frame.frame_index for frame, _ in detector.detect_stream(stream)]
+        assert indices == sorted(indices)
+
+    def test_batching_composes_with_striding(self, clip) -> None:
+        """Both knobs at once, because the pipeline sets both from one file."""
+        from retailvision.ingestion.video_loader import VideoStream
+
+        with YoloPersonDetector(make_config(batch=4, frame_stride=3)) as detector, VideoStream(
+            clip
+        ) as stream:
+            pairs = list(detector.detect_stream(stream))
+        assert [frame.frame_index for frame, _ in pairs] == [0, 3, 6, 9, 12]
+
+    def test_a_batch_finds_what_the_same_frames_found_one_at_a_time(self, clip) -> None:
+        """Batching changes WHEN the model is asked, never WHAT it answers.
+
+        This is the whole reason this lever was taken and the resolution and
+        model-size levers were not: they trade accuracy for speed and this one
+        does not. If that ever stops being true, Phase 21's numbers no longer
+        describe what the pipeline does.
+        """
+        from retailvision.ingestion.video_loader import VideoStream
+
+        with YoloPersonDetector(make_config(batch=1)) as detector, VideoStream(
+            clip
+        ) as stream:
+            singly = [len(people) for _, people in detector.detect_stream(stream)]
+        with YoloPersonDetector(make_config(batch=4)) as detector, VideoStream(
+            clip
+        ) as stream:
+            batched = [len(people) for _, people in detector.detect_stream(stream)]
+        assert singly == batched

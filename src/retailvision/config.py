@@ -264,6 +264,12 @@ class DetectorConfig(_Strict):
     half: bool = True
     device: Literal["auto", "cuda", "cpu"] = "auto"
     frame_stride: int = Field(default=1, ge=1)
+    # Frames handed to the model per inference call. Phase 22 measured this as
+    # the only lever with a real win and no cost anywhere else, and capped it
+    # at 16: the win is flattening by 8 while the activation memory is still
+    # growing, and a 4 GiB card should not be asked to hold more decoded frames
+    # than the win justifies.
+    batch: int = Field(default=1, ge=1, le=16)
     warmup_iterations: int = Field(default=3, ge=0)
 
     @field_validator("imgsz")

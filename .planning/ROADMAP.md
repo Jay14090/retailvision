@@ -48,7 +48,7 @@ never productivity and no number is ever asserted without measurement.
 - [x] **Phase 19: Visual Floor Plan** - Store map with density, trajectories and employee overlays
 - [x] **Phase 20: Processing UI** - Input selection, Run Analysis, and live progress
 - [ ] **Phase 21: Evaluation** - Measured numbers on public benchmarks and synthetic POS; honest NOT EVALUATED elsewhere
-- [ ] **Phase 22: GPU Optimization** - Benchmark this machine and stay under 4096 MiB
+- [x] **Phase 22: GPU Optimization** - Benchmark this machine and stay under 4096 MiB
 - [ ] **Phase 23: Failure Handling** - Every named failure mode degrades gracefully
 - [ ] **Phase 24: Logging** - Structured, level-controlled run logs under `logs/`
 - [ ] **Phase 25: Configuration** - Six YAML files; nothing important hard-coded
@@ -320,7 +320,8 @@ never productivity and no number is ever asserted without measurement.
   2. Every recorded number comes from this machine; no published FPS figure appears anywhere in the results (C-001, C-016)
   3. Peak VRAM stays under 4096 MiB across a full end-to-end run, demonstrating that models load and release stage-by-stage rather than sitting resident together
   4. The optimization order is applied and documented — resolution, frame sampling, detection frequency, model size, batching, pose frequency, re-ID frequency, embedding caching — with the measured effect of each
-  5. A tuning change such as `imgsz` or model size is a config edit, and its effect on the measured numbers is recorded
+  5. A tuning change such as `imgsz` or model size is a config edit, and its effect on the measured numbers is recorded — MET: `detector.batch` 1 -> 8 in `config/models.yaml`, worth 1.28x end to end over three interleaved runs each (D-025), with the interleaving itself forced by measured thermal drift (D-028)
+**Status**: COMPLETE (2026-09-12). All five criteria met. Criterion 3 was initially answered by VRAM arithmetic that published a FALSE co-residency finding; it is now a recorded load/release timeline showing at most 1 model live (D-027). Criterion 4's remaining four levers are composed against a declared shop rather than swept, because they change unit counts rather than unit costs (D-026) — and the composition says detection is 86% of a second of video, so the brief's optimisation order is not this machine's ranking.
 **Plans**: TBD
 
 ### Phase 23: Failure Handling

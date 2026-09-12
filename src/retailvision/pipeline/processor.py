@@ -155,7 +155,13 @@ def run_camera(
 
     try:
         with stage(log, "process", camera=camera.camera_id), VideoStream(camera) as stream:
-            detector.warmup((stream.probe.height, stream.probe.width))
+            # Warm up at the batch that will actually run: cuDNN re-tunes per
+            # input shape, so warming at 1 and then running at 8 pays the
+            # autotuning cost on the first real batch instead of on a discarded
+            # one, and puts it inside the measured numbers.
+            detector.warmup(
+                (stream.probe.height, stream.probe.width), batch=models.detector.batch
+            )
             for frame, tracks in track_stream(tracker, detector.detect_stream(stream)):
                 result.frames += 1
                 last_timestamp = frame.timestamp

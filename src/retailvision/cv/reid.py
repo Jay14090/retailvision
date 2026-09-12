@@ -29,6 +29,7 @@ import cv2
 import numpy as np
 
 from retailvision.config import project_root
+from retailvision.evaluation.residency import note_load, note_release
 from retailvision.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -199,6 +200,8 @@ class OnnxOsnetEmbedder:
         self.fixed_batch = spec.shape[0] if isinstance(spec.shape[0], int) else None
         self._dim = int(self._session.get_outputs()[0].shape[-1])
 
+        note_load(self, "reid", self.name, self.provider)
+
         log.info(
             "reid embedder ready",
             extra={
@@ -208,6 +211,19 @@ class OnnxOsnetEmbedder:
                 "fixed_batch": self.fixed_batch,
             },
         )
+
+    def unload(self) -> None:
+        """Release the inference session. Idempotent.
+
+        This backend has no `unload()` until Phase 22 and nothing noticed,
+        because on this machine onnxruntime has only a CPU provider (D-014), so
+        the session that was never released was holding RAM rather than any of
+        the 4096 MiB the project is careful about. It is still a handle held
+        past its stage, `build_embedder` may yet return a CUDA-provider session
+        on another machine, and the caller already looks for this method.
+        """
+        self._session = None
+        note_release(self)
 
     @property
     def dim(self) -> int:
@@ -220,6 +236,8 @@ class OnnxOsnetEmbedder:
     def embed(self, crops: list[np.ndarray]) -> np.ndarray:
         if not crops:
             return np.zeros((0, self._dim), dtype=np.float32)
+        if self._session is None:
+            raise ReIDError(f"{self.name} has been unloaded; build a new embedder to run again")
         batch = _preprocess(crops, self.INPUT_SIZE)
 
         if self.fixed_batch is None:
@@ -291,6 +309,8 @@ class TimmEmbedder:
         # the array shape breaks any consumer that pre-allocates.
         self._dim = int(self.embed([np.zeros((64, 32, 3), dtype=np.uint8)]).shape[1])
 
+        note_load(self, "reid", self.name, self.device)
+
         log.info(
             "reid embedder ready",
             extra={"backend": "timm", "model": model_name, "device": self.device,
@@ -318,6 +338,7 @@ class TimmEmbedder:
         self._model = None
         if self.device == "cuda":
             self._torch.cuda.empty_cache()
+        note_release(self)
 
 
 # --------------------------------------------------------------------------- #
@@ -362,6 +383,8 @@ class UltralyticsEmbedder:
         self._model = YOLO(str(self.weights))
         self._dim = 0  # discovered on the first call; the graph decides it
 
+        note_load(self, "reid", self.name, self.device)
+
         log.info(
             "reid embedder ready",
             extra={"backend": "ultralytics", "weights": self.weights.name,
@@ -395,6 +418,7 @@ class UltralyticsEmbedder:
         self._model = None
         if self.device == "cuda":
             self._torch.cuda.empty_cache()
+        note_release(self)
 
 
 # --------------------------------------------------------------------------- #

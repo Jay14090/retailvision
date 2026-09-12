@@ -53,6 +53,32 @@ detector:
   # Crowded retail aisles argue for a higher value than an open scene would.
   iou: 0.45
 
+  # Frames handed to the model in one inference call.
+  #
+  # MEASURED, Phase 22, on MOT17-04 at 1920x1080 (docs/benchmarks/pipeline.md).
+  # The detector is 86% of what a second of video costs on this machine, so it
+  # is the only stage where a lever changes the total at all:
+  #
+  #   batch   ms/frame   fps     peak VRAM   boxes found
+  #     1       15.35    65.2      70 MiB       2618
+  #     2       10.76    92.9      74 MiB       2621
+  #     4        7.63   131.1     100 MiB       2620
+  #     8        6.42   155.7     146 MiB       2619
+  #
+  # 8 rather than 4 or 16: the gain is still real from 4 to 8 (131 -> 156 fps)
+  # and 146 MiB is nothing against 4096, while the curve is visibly flattening
+  # and each doubling holds more decoded frames in RAM.
+  #
+  # The `boxes found` column is the reason this is taken and the resolution and
+  # model-size levers are not. It moves by 3 boxes in 2618 — batching changes
+  # WHEN the model is asked, never WHAT it answers, so unlike every other lever
+  # in that document this one costs nothing that Phase 21 measured. Frame order
+  # is preserved across the batch boundary; the tracker associates by time and
+  # a reordered stream would be wrong rather than merely slower.
+  #
+  # Set to 1 to restore the frame-at-a-time path every phase before 22 used.
+  batch: 8
+
   # Hard ceiling on boxes per frame. A frame that somehow returns thousands of
   # detections is a malfunction, and it should not be allowed to exhaust memory
   # downstream before anyone notices.

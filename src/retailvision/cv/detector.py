@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 import numpy as np
 
 from retailvision.config import DetectorConfig, load_app_config, load_models_config
+from retailvision.evaluation.residency import note_load, note_release
 from retailvision.schemas import Detection
 from retailvision.utils.logging import get_logger
 
@@ -248,6 +249,11 @@ class YoloPersonDetector:
         self.warmup()
         self._check_vram_budget()
 
+        # Phase 22: announce the handle so a residency watcher can prove the
+        # stage-by-stage discipline instead of inferring it from VRAM totals.
+        # A no-op unless somebody is watching.
+        note_load(self, "detector", self.name, self.device)
+
         log.info(
             "detector ready",
             extra={
@@ -280,6 +286,7 @@ class YoloPersonDetector:
             del model
         if getattr(self, "device", None) == "cuda":
             self._torch.cuda.empty_cache()
+        note_release(self)
 
     def _require_model(self):
         if getattr(self, "_model", None) is None:
@@ -427,17 +434,41 @@ class YoloPersonDetector:
     def detect_stream(
         self, frames: Iterable[VideoFrame]
     ) -> Iterator[tuple[VideoFrame, list[Detection]]]:
-        """Run over a `VideoStream`, honouring `frame_stride` from config.
+        """Run over a `VideoStream`, honouring `frame_stride` and `batch`.
 
         Skipped frames are not yielded at all rather than yielded with an empty
         detection list: an empty list means "looked, found nobody", and a
         consumer cannot be expected to tell that apart from "did not look".
+
+        **Frames are yielded in the order they arrived**, batching or not. That
+        is not a nicety: the tracker downstream associates by time, so a
+        reordered stream would not be slower or noisier, it would be wrong. A
+        batch is therefore buffered, inferred in one call, and then handed on
+        one pair at a time in the order it was filled.
+
+        `batch: 1` restores the frame-at-a-time path exactly, which is what
+        every phase before 22 measured against.
         """
         stride = self.config.frame_stride
-        for position, frame in enumerate(frames):
-            if position % stride:
-                continue
-            yield frame, self.detect(frame.image)
+        size = max(self.config.batch, 1)
+        kept = (frame for position, frame in enumerate(frames) if not position % stride)
+
+        if size == 1:
+            for frame in kept:
+                yield frame, self.detect(frame.image)
+            return
+
+        buffer: list[VideoFrame] = []
+        for frame in kept:
+            buffer.append(frame)
+            if len(buffer) == size:
+                yield from zip(buffer, self.detect_batch([f.image for f in buffer]), strict=True)
+                buffer = []
+        # The tail. A video whose frame count is not a multiple of the batch
+        # would otherwise lose up to `batch - 1` frames off the end, silently,
+        # and a run that quietly stops early is the hardest kind of wrong.
+        if buffer:
+            yield from zip(buffer, self.detect_batch([f.image for f in buffer]), strict=True)
 
     # -- reporting ---------------------------------------------------------- #
 

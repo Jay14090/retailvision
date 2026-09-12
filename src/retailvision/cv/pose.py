@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 import numpy as np
 
 from retailvision.config import project_root
+from retailvision.evaluation.residency import note_load, note_release
 from retailvision.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -222,6 +223,8 @@ class YoloPoseEstimator:
         self._crops = 0
         self._found = 0
 
+        note_load(self, "pose", self.name, self.device)
+
         log.info(
             "pose estimator ready",
             extra={
@@ -288,6 +291,7 @@ class YoloPoseEstimator:
             self._model = None
         if getattr(self, "device", None) == "cuda":
             self._torch.cuda.empty_cache()
+        note_release(self)
 
     def __enter__(self) -> YoloPoseEstimator:
         return self

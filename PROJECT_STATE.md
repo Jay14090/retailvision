@@ -22,12 +22,14 @@
 **Phase 19 — Visual Floor Plan** · COMPLETE — the map, verified in a browser
 **Phase 20 — Processing UI** · COMPLETE
 **Phase 21 — Evaluation** · COMPLETE — three components measured on public benchmarks, nine rows NOT EVALUATED with reasons
-**Phase 22 — GPU Optimization** · NEXT
+**Phase 22 — GPU Optimization** · COMPLETE — one config change worth 1.28x, and two measurements corrected
+**Phase 23 — Failure Handling** · NEXT
 
 ## Completed Phases
 
 | Phase | Status | Note |
 |-------|--------|------|
+| 22 — GPU Optimization | **COMPLETE** | What the pipeline costs, and which lever is worth turning. Per stage on MOT17-04: detection 20.29 ms/frame (+22 MiB), tracking 2.32 ms/frame (+0 MiB), re-ID 13.18 ms/crop (+0 MiB, CPU-only by D-014), pose 4.20 ms/crop (+52 MiB). **One config change: `detector.batch: 8`** — the only swept lever that changes when the model is asked rather than what it answers (2 619 boxes vs 2 618), worth 2.4x on the stage and **1.28x end to end**, +4 MiB (D-025). The four frequency levers are composed against a declared shop rather than swept: detection is **86% of a second of video**, pose 0.03%, so the brief's order is not this machine's ranking and levers 6-7 keep their values (D-026). Embedding caching is worth **62x** and is what keeps the pipeline ahead of its footage. **Two corrections:** the co-residency test was inferring from VRAM totals and had published a false finding — replaced by a recorded load/release timeline showing at most 1 model live (D-027); and the A/B design was defeated by thermal throttling until runs were interleaved (D-028). Found and fixed: the shipped re-ID backend had no `unload()` at all. 825 tests. |
 | 21 — Evaluation | **COMPLETE** | Real numbers where ground truth exists and a written reason everywhere else. MOT17: detection precision 0.805 / recall 0.472 at the shipped threshold, AP@0.5 0.528, mAP 0.267; best F1 sits at confidence 0.07, not the shipped 0.25. Tracking: best IDF1 0.417 (`bytetrack` at det conf 0.1), 353 ID switches. Market-1501: OSNet Rank-1 0.605 / mAP 0.342 against `timm` 0.136 and `ultralytics` 0.009, confirming D-014 by 4.5x. POS: the matcher falls from precision 0.742 at 2 shoppers/min to 0.085 at 40 (D-022). Nine components stay NOT EVALUATED, six of them permanently. 757 tests. |
 | 20 — Processing UI | **COMPLETE** | One pipeline path (`run_analysis`) shared by the CLI, the dashboard and the demo; `processing_runs` written first so a crash is visible (D-019); inputs validated into sentences, not tracebacks; POS association now runs inside an ordinary run. 703 tests. |
 | 00 — Machine + AWS Bootstrap | **COMPLETE (local half)** | AWS half 00.5–00.11 **DEFERRED** by user decision (D-006). It does not gate Phase 01+. |
@@ -52,10 +54,23 @@
 
 ## Current Objective
 
-Phase 22 — GPU optimization: real throughput and VRAM numbers for this machine,
-and a pipeline tuned to fit 4 096 MiB. Phase 21 measured whether the answers are
-right; this measures what they cost. The two are separate on purpose, and
-Phase 21's evaluation page says so in the row it leaves for Phase 22 to fill.
+Phase 23 — Failure handling: every named failure mode degrades gracefully rather
+than taking down a run that has already processed thousands of frames. Video
+missing, video corrupt, differing FPS, differing resolution, GPU unavailable,
+model missing, re-ID mismatch, invalid homography points, invalid polygon,
+malformed POS row, database locked, AWS unavailable — each with a useful message,
+a survivable state, and a test that feeds it a deliberately broken input.
+
+Superseded objective, kept for context — Phase 22 was: real throughput and VRAM
+numbers for this machine, and a pipeline tuned to fit 4 096 MiB. What it mostly
+found was that this machine responds to exactly one lever, and that two of its
+own measurements were wrong. The co-residency check was arithmetic over VRAM
+totals and had published a finding that the models sit resident together; the
+totals were tens of megabytes apart on a 4 096 MiB card and the test was
+measuring CUDA's caching allocator. The A/B comparison was defeated three times
+by thermal throttling before the runs were interleaved. Both are now measured
+rather than inferred, and both failures are written down (D-027, D-028) because
+the method that produced them looked convincing.
 
 Superseded objective, kept for context — Phase 21 was: honest measured numbers
 wherever public or synthetic ground truth exists, and an explicit NOT EVALUATED

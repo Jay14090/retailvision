@@ -1131,3 +1131,208 @@ tracker never sees more than half the people. A tracking number measured on top
 of a detector this lossy is a measurement of the pair, and improving it is a
 detection problem before it is an association one — `imgsz` is capped at 640 by
 D-004, and Phase 22 owns what that ceiling costs.
+
+---
+
+## D-025 — Phase 22's one config change: the detector runs in batches of 8
+
+**Date:** 2026-09-12 · **Phase:** 22 · **Status:** Accepted
+
+**Context.** The brief lists nine optimisation levers in order: resolution, frame
+sampling, detection frequency, model size, batching, pose frequency, re-ID
+frequency, embedding caching, multiprocessing. Applying all nine would be a way
+of not choosing. Phase 22 measured which of them this machine actually responds
+to, and it is one.
+
+**Why batching and not the others.** Three of the measured levers — resolution,
+model size, half precision — buy throughput by changing *what the model answers*.
+`docs/benchmarks/pipeline.md` reports them, and its `boxes found` column moves by
+hundreds across those rows. Trading accuracy for speed is a decision Phase 21 has
+numbers about and Phase 22 does not, so this phase has no standing to take it.
+
+Batching is the exception: it changes **when** the model is asked, never what it
+answers. Measured on MOT17-04 at 1920x1080:
+
+| batch | ms/frame | fps | peak VRAM | boxes found |
+|---:|---:|---:|---:|---:|
+| 1 | 15.35 | 65.2 | 70 MiB | 2 618 |
+| 2 | 10.76 | 92.9 | 74 MiB | 2 621 |
+| 4 | 7.63 | 131.1 | 100 MiB | 2 620 |
+| **8** | **6.42** | **155.7** | **146 MiB** | **2 619** |
+
+Three boxes in 2 618 — the same answers, 2.4x sooner.
+`tests/test_detector.py::TestBatchedDetectStream` asserts that directly: the same
+clip detected at batch 1 and batch 4 returns the same count on every frame.
+
+**Decision.** `detector.batch: 8` in `config/models.yaml`, and `detect_stream`
+buffers to it. 8 rather than 16 because the curve is flattening (4 to 8 is +19%,
+and each doubling holds more decoded frames in RAM) while 146 MiB of 4 096 is
+not a constraint. `batch: 1` restores the frame-at-a-time path every phase before
+22 measured against.
+
+**What it is worth on the pipeline, which is less.** The stage gets 2.4x; a whole
+run gets **1.28x** — 17.7 to 22.6 frames/s, median of three interleaved runs each.
+A run also decodes, tracks, maps, embeds, resolves and estimates pose, and none
+of that got faster. Both figures are in the document, and they disagree on
+purpose: quoting the stage figure as the pipeline's would be the most ordinary
+way that document could mislead.
+
+**The cost.** +4 MiB peak VRAM (138 to 142 of 4 096), and up to `batch` decoded
+frames held in RAM. Frame *order* is preserved across the batch boundary and the
+final partial batch is flushed — both tested, because the tracker associates by
+time and a reordered or truncated stream is wrong rather than merely slower.
+
+---
+
+## D-026 — The brief's optimisation order is not this machine's ranking, and four of its levers are arithmetic
+
+**Date:** 2026-09-12 · **Phase:** 22 · **Status:** Accepted
+
+**Context.** Four of the brief's levers — detection frequency, pose frequency,
+re-ID frequency, embedding caching — cannot be swept the way `imgsz` and batch
+size were. They do not change what a unit costs; they change **how many units
+there are**, and that is a property of a shop: how many people stand in frame,
+how long each stays, how many of them work there. Sweeping them against the
+rehearsal fixture would have measured five synthetic walkers and reported it as a
+finding, which D-010 exists to prevent.
+
+**Decision.** They are composed instead — `evaluation/performance.compose_cost_model`
+combines the measured per-unit costs with a **declared** scenario, and every
+rendering of it says in its first line that it is arithmetic rather than a run.
+The scenario (25 fps, 5 people in frame, 20 s each, 1 employee, a 10-minute run)
+is five assumptions, labelled as unmeasured, and every number recomputes against
+a different five.
+
+**What it says.** At that scenario a second of video costs 592 ms of work:
+
+| stage | ms per second of video | share |
+|---|---:|---:|
+| detection | 507.2 | 86% |
+| tracking | 58.1 | 10% |
+| re-ID | 26.4 | 4% |
+| pose | 0.2 | 0.03% |
+
+**So the brief's order is not the order to optimise in.** Pose frequency is lever
+6 and costs 0.03% of the second; halving it would save 0.08 ms and halve the
+evidence behind every employee observation the dashboard shows (D-016 counts
+samples, never seconds). Re-ID frequency is lever 7 and moves the total by 3%
+between `samples_per_track` 2 and 8, while trading against how representative the
+identity mean is (D-014). **Both keep their shipped values, and the reason is
+recorded rather than the change being made for the look of it.**
+
+**Embedding caching is worth more than everything else combined, and it is already
+how the stage works.** A track is embedded `samples_per_track` times in its whole
+life, not once per frame it appears in: 26.4 ms per second of video against
+1 647 ms uncached — **62x** at a 20 s visit. The two costs also answer to
+different things. Uncached, the cost is people-in-frame x frame rate and does not
+care how long anybody stays; cached, it is arrivals x quota, so the longer each
+person stays the fewer arrive per second and the *cheaper* the stage gets. The
+saving therefore grows with dwell. Without it, re-ID alone is 1 647 ms of work
+per second of video: the cache is the difference between a pipeline that keeps up
+with its footage and one that does not.
+
+**Lever 9, multiprocessing, is not taken.** The brief says "only where useful".
+Detection is 86% of the second and already saturates one GPU; a second process
+would contend for the same 4 096 MiB, which D-004 spends this project's whole
+budget avoiding.
+
+---
+
+## D-027 — Model co-residency is measured on a timeline, not inferred from VRAM totals
+
+**Date:** 2026-09-12 · **Phase:** 22 · **Status:** Accepted, corrects a Phase 22 finding
+
+**Context.** Phase 22's third success criterion is that models load and release
+stage by stage rather than sitting resident together (D-004, C-001). The first
+implementation answered it arithmetically: sum what each stage adds to VRAM,
+compare against the peak of a whole run, call them co-resident if the two are
+close. It reported **72.0 MiB against a 74.0 MiB sum — 97%** and concluded, in
+the generated document, that the stages *are* co-resident: "the thing D-004 says
+must not happen, and it is a finding rather than a footnote."
+
+**That finding was wrong, and the method could not have found otherwise.** Both
+numbers are tens of megabytes out of 4 096. CUDA's caching allocator returns
+freed blocks to its own pool rather than to the driver, so a peak never falls.
+And stages timed in one process inherit their predecessor's residue, so "what
+this stage adds" is already contaminated by what the last one kept. At this scale
+the test was measuring the allocator.
+
+**Decision.** `evaluation/residency.py` records model loads and releases directly.
+Each wrapper announces when it takes a handle on weights and when it lets go; the
+question becomes whether two were ever live at the same instant. Measured over a
+full two-camera run with an employee assigned so all three stages participate:
+
+```
+detector load -> detector release -> detector load -> detector release
+  -> reid load -> reid release -> pose load -> pose release
+```
+
+**At most 1 model live at any moment. No overlaps.** The criterion holds, and the
+earlier finding is withdrawn.
+
+**Why the hooks live in the wrappers rather than in the benchmark.** A benchmark
+that monkey-patched the factories would prove something about the benchmark. In
+the wrappers, the invariant is a property of the pipeline and
+`tests/test_residency.py` can assert it — including, deliberately, that the check
+**can fail**: a constructed overlapping pair is asserted to be caught, because a
+residency check that only ever reports "no overlap" is worth nothing.
+
+**Two things the timeline exposed that the arithmetic could not.**
+
+1. `OnnxOsnetEmbedder` — the *shipped* re-ID backend (D-014) — **had no `unload()`
+   at all**, and nothing noticed because `processor.py` looks for the method with
+   `getattr`. On this machine onnxruntime has only a CPU provider, so the session
+   that was never released was holding RAM rather than any of the 4 096 MiB this
+   project is careful about. It is still a handle held past its stage, and
+   `build_embedder` may return a CUDA-provider session on another machine. Added,
+   with a use-after-unload guard.
+2. A run with nobody marked as staff never loads pose at all (D-015, D-016), so
+   the timeline covers two stages and would have read as a clean pass. The report
+   now names the expected stages and calls an absent one **a gap in the evidence,
+   not a pass**.
+
+**An empty timeline is not a pass either.** `max_concurrent == 0` — nothing ever
+loaded — is a distinct answer from 1, and both the module and the report keep
+them apart rather than letting `<= 1` stand for success.
+
+---
+
+## D-028 — This laptop's thermal drift is larger than the effect being measured, so A/B runs interleave
+
+**Date:** 2026-09-12 · **Phase:** 22 · **Status:** Accepted
+
+**Context.** Criterion 5 asks that a tuning change be a config edit whose effect
+on the measured numbers is **recorded**. Recording it needs a before and an
+after, and the first three attempts produced a different number each time.
+
+| attempt | what was run | result |
+|---|---|---|
+| 1 | one run of each configuration | 28.4 vs 31.8 fps — a 1.12x "gain" |
+| 2 | an *unchanged* configuration, twice | **42.3 and 31.8 fps** — 28% apart |
+| 3 | one configuration three times, back to back | **28.5, 19.3, 18.5** |
+
+Attempt 3 is the one that settles it. That is not noise around a value, it is a
+**steady decay**: the laptop heats and throttles, and a run is slower for having
+been preceded by other runs. Averaging more runs of a blocked design cannot fix
+it — whichever configuration runs second is measured on a hotter machine, and the
+drift is larger than any edit this phase makes.
+
+**Decision.** End-to-end comparisons **interleave**: one configuration, then the
+other, repeated. The trend then falls on both arms equally. `scripts/benchmark.py
+endtoend` accumulates runs against the configuration that produced them rather
+than overwriting, and the report takes a median with the spread beside it and
+**refuses to call an effect a result unless it exceeds the drift**.
+
+Measured that way, batching gives 17.7 to 22.6 frames/s: a 28% effect against a
+9% spread, with every batched run faster than every unbatched one.
+
+**The absolute figures in that table are not this pipeline's best**, and the
+document says so. They were taken on a thermally saturated laptop on purpose,
+because that is the condition under which two configurations can be compared at
+all. The same run measured cold reached 42.3 fps — which is the more flattering
+number and the less useful one.
+
+**This is a hardware fact, not a benchmark detail**, and it applies to Phase 21's
+figures too: any throughput number from this machine depends on what ran before
+it. The levers table already carried its own control rows for this reason; this
+decision extends the same discipline to whole runs.

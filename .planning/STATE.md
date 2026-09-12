@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 21
+  completed_phases: 22
   total_plans: 0
   completed_plans: 0
-  percent: 65
+  percent: 68
 ---
 
 # Project State
@@ -18,18 +18,18 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 22 — GPU Optimization (21 done)
+**Current focus:** Phase 23 — Failure Handling (22 done)
 
 ## Current Position
 
-Phase: 22 of 32 (GPU Optimization) — **NEXT**
-Phases 00, 01, 03-21 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 23 of 32 (Failure Handling) — **NEXT**
+Phases 00, 01, 03-22 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-21 COMPLETE; 02 partially unblocked — 757 tests pass, ruff clean
-Last activity: 2026-09-07 — Phase 21 (Evaluation) complete. Three components measured on public benchmarks, nine NOT EVALUATED with written reasons, and two config decisions taken from curves rather than from habit (D-023, D-024).
+Status: Phases 00 (local half), 01, 03-22 COMPLETE; 02 partially unblocked — 825 tests pass, ruff clean
+Last activity: 2026-09-12 — Phase 22 (GPU Optimization) complete. One config change taken (`detector.batch: 8`, 1.28x end to end), four levers composed rather than swept because they change unit counts rather than unit costs, and two of this phase's own measurements corrected: the co-residency test was inferring from VRAM totals and had published a false finding (D-027), and the A/B design was defeated by thermal throttling until the runs were interleaved (D-028).
 
-Progress: [███████░░░] 65%
+Progress: [███████░░░] 68%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
