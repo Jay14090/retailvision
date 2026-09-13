@@ -55,7 +55,7 @@ never productivity and no number is ever asserted without measurement.
 - [x] **Phase 26: Test Suite** - Unit, integration and one end-to-end test on small fixtures
 - [x] **Phase 27: Demo Mode** - `python -m retailvision demo` runs the whole pipeline reproducibly
 - [ ] **Phase 28: AWS Integration (Optional)** - Lazy, non-blocking S3 export; cloud dashboard deferred
-- [ ] **Phase 29: Documentation** - README plus a complete, current `docs/` set
+- [x] **Phase 29: Documentation** - README plus a complete, current `docs/` set
 - [ ] **Phase 30: Privacy & Limitations** - Honest limits, stated where users will see them
 - [ ] **Phase 31: Final Demo** - The customer, employee and store-insight stories, end to end
 

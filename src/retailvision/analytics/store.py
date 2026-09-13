@@ -1,7 +1,10 @@
-"""Store-level analytics. Implemented in Phase 16.
+"""Store-level analytics. PLACEHOLDER — not implemented.
 
-Zone performance, traffic by time of day, peak hours, bottlenecks, and
-high-dwell/low-conversion zones flagged for a human to review.
+Its earlier docstring said "Implemented in Phase 16"; Phase 29 found the module
+empty. What exists at store level today is per-zone dwell and the funnel in
+`analytics/customer.py`. Planned here and not built: zone performance, traffic by
+time of day, peak hours, bottlenecks, and high-dwell/low-conversion zones flagged
+for a human to review.
 
 "Flagged for review" is the ceiling on what this can claim. The system observes
 that a zone shows high dwell and low observed purchase association; deciding

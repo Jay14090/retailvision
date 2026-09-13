@@ -1640,3 +1640,54 @@ pipeline, the demo and every test run with AWS absent, which Phase 27 verified
 **Resumption.** `docs/aws.md` holds the Phase 00 bootstrap path. Phase 28 would start
 there, and would stay an optional export of the SQLite store — the brief's own
 "simplest architecture that works".
+
+## D-037 — Documentation is checked by tests where it can be, and every stale claim found is corrected rather than kept
+
+**Date:** 2026-09-13 · **Phase:** 29 · **Status:** Accepted
+
+**Context.** Every document the brief lists already existed except a real
+`docs/architecture.md`, so Phase 29 audited what the docs claimed against the
+shipped code. It found claims that had been true once and no longer were:
+
+- README "Status" still described Phase 19 of 32 and said "Next is Phase 20".
+- README "Limitations" said re-ID accuracy was NOT EVALUATED; Phase 21 measured OSNet
+  on Market-1501 (Rank-1 0.605). Both dashboard pages repeated the claim for
+  detection, tracking and re-ID (corrected in Phase 27).
+- `docs/privacy.md` offered "detected activity in 87% of observed intervals" as the
+  *permitted* wording — the share-of-time framing D-016 withdrew in Phase 10.
+- `docs/troubleshooting.md` described a fix through `paths.model_dir`, a key Phase 25
+  deleted.
+- `storage/repositories.py` and `analytics/store.py` said "Implemented in Phase 15/16"
+  over empty modules.
+- The generated `docs/evaluation.md` summarised throughput and VRAM as NOT EVALUATED
+  while its own reason said Phase 22 had measured them.
+- `retailvision status` printed 75% progress, from a line not updated since Phase 24.
+
+**Decision.**
+- Correct every one in place, and say where a correction replaces an earlier claim
+  (the privacy example, the troubleshooting fix) rather than silently rewriting it.
+- `docs/architecture.md` is written from the code: module table, run stages, GPU
+  residency order, event-store tables. The two empty modules are listed as
+  **placeholders**, and their docstrings now say so.
+- The README gains the brief's missing sections (architecture, features, dataset
+  sources and licences, GPU requirements, dashboard, privacy, AWS architecture,
+  future work) and quotes only figures present in the generated reports.
+- `report.py` gains `Component.measured_in`: a component measured in another
+  generated document is linked there, not labelled a gap.
+- `tests/test_documentation.py` makes the mechanical half permanent: every brief
+  README section present; every `python`/`streamlit` command in the README accepted by
+  the CLI parser or by the script's own options; every relative link in README and
+  `docs/` resolving; `architecture.md` naming every module and no phantom one; every
+  evaluation figure in the README present in `docs/evaluation.md`, every GPU figure in
+  `docs/benchmarks/pipeline.md`.
+
+**How criterion 4 (a newcomer can install and run it) was checked, and how far.** A
+fresh `git clone` of the committed repository, driven with the existing interpreter
+and `RETAILVISION_ROOT` pointed at the clone: `check_aws.py` exits 0 and reports
+DEFERRED, `retailvision status` runs, and `retailvision demo` refuses to start with one
+actionable line per missing input (both weights files, both videos) naming the exact
+command that supplies it; `download_models.py --list` shows what those commands fetch.
+**Not checked:** creating a virtualenv and installing PyTorch from scratch, and the
+downloads themselves — both are network-bound, and a full run was declined in favour
+of the offline check. The torch install steps are the ones that built this machine's
+environment (D-003) and are unchanged.

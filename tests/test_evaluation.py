@@ -540,6 +540,18 @@ def test_permanent_gaps_are_marked_as_permanent():
     assert any(c.permanent for c in COMPONENTS)
 
 
+def test_a_component_measured_elsewhere_is_not_labelled_a_gap():
+    """Phase 29: throughput was measured in Phase 22 and still summarised as NOT EVALUATED."""
+    throughput = next(c for c in COMPONENTS if c.name == "Throughput and VRAM")
+    assert throughput.measured_in == "docs/benchmarks/pipeline.md"
+    document = build_report({}, generated_at="2026-09-13T00:00:00+00:00")
+    row = next(line for line in document.splitlines() if line.startswith("| Throughput"))
+    assert "NOT EVALUATED" not in row
+    assert "benchmarks/pipeline.md" in row
+    gaps = document.split("## NOT EVALUATED — and why")[1]
+    assert "### Throughput and VRAM" not in gaps
+
+
 def test_a_measured_component_moves_into_the_measured_section():
     results = {
         "pos": {

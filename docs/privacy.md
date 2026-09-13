@@ -41,14 +41,25 @@ Therefore, throughout the code, database schema, dashboard and documentation:
 | observed workload | actual workload |
 
 **Never write:** "Employee worked 87% of the day."
-**Write:** "Employee exhibited detected activity in 87% of observed intervals."
+**Write:** "Pose samples for EMP001: STATIONARY ×14, MOVING ×9 — counts of sampled
+frames, not seconds and not a share of the shift."
+
+An earlier version of this document suggested "detected activity in 87% of
+observed intervals" as the permitted form. That was withdrawn in Phase 10
+(`DECISIONS.md` D-016): pose runs on a *sample* of frames, so any percentage invites
+being read as a share of someone's time, which the data cannot support. The shipped
+system reports counts of samples and nothing else.
 
 Any pull request that reintroduces productivity language should be rejected.
 
 ## Demographics
 
 Demographic estimation is **optional, disabled by default**, and never a
-dependency of the core analytics.
+dependency of the core analytics. As shipped it has **no model behind it at all**:
+it was assessed and switched off because the implied face height in this footage
+is about 26 px against the ~224 px a classifier needs, and there is nothing to
+validate an estimate against (`DECISIONS.md` D-017). Enabling it returns UNKNOWN
+with that reason.
 
 Where enabled, output is a coarse category with an explicit confidence
 (`estimated_age_group`, `estimated_gender`, `confidence`) — never asserted truth.
@@ -66,7 +77,9 @@ Sensitive characteristics beyond these are not inferred at all.
   several public CCTV datasets are research-use-only and may not be redistributed.
 - The pipeline stores **events and intervals**, not every frame. Retention is
   minimised by design, not by policy.
-- Nothing sensitive is uploaded to S3.
+- Nothing is uploaded anywhere. AWS is deferred (D-006, D-036); if an S3 export is
+  ever added it must not carry footage or crops.
+- Pose estimation runs only on people assigned as staff, never on shoppers (D-016).
 
 ## What a real deployment would require
 

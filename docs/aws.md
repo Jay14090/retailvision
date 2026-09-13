@@ -6,6 +6,12 @@
 > carries `deferred: true`, which makes `scripts/check_aws.py` report `DEFERRED`
 > and exit 0 rather than fail. Nothing in the CV pipeline depends on this — work
 > through the steps below whenever you want cloud storage, then flip the flag.
+>
+> **Phase 28 (AWS integration) is deferred too.** Asked after the demo was finished
+> on 13 September 2026, the project owner chose to skip it (`DECISIONS.md` D-036).
+> Nothing below has been built: no bucket, no export code, no IaC. The pipeline, the
+> demo and the test suite all run with AWS absent, and `python -m retailvision demo`
+> reports "AWS: not used (deferred, D-006)".
 
 AWS is **supporting infrastructure**, not the inference machine. The RTX 3050
 does the computer vision locally. AWS holds artifacts and, optionally, hosts a
@@ -138,8 +144,8 @@ Project=RetailVision  Environment=prototype  Owner=student  Purpose=<purpose>
 
 Deliberately **not yet**. Phase 00 creates at most one bucket; wrapping that in
 Terraform or CDK is ceremony without benefit. IaC gets introduced if and when the
-resource count justifies it (Phase 28), and the choice is recorded in
-`DECISIONS.md` at that point.
+resource count justifies it — which Phase 28 would have decided, and Phase 28 is
+deferred (D-036).
 
 ---
 

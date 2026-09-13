@@ -65,6 +65,38 @@ Do not run detection, pose and re-ID concurrently on this GPU.
 
 ---
 
+## The demo says its fingerprint DIFFERS
+
+`python -m retailvision demo` compares a hash of every stored row with the previous
+demo at the same `--limit`, and exits 1 when they differ. On the development machine
+two full runs matched (`0233e075c7df0659`). A mismatch means something changed —
+check, in order: `git status` (code or `config/`), whether the rehearsal footage was
+regenerated with a different `--seed`/`--seconds`/`--people`, and whether the GPU,
+driver or PyTorch build changed. FP16 CUDA kernels are not guaranteed bit-identical
+across hardware or driver versions, so on another machine a different fingerprint
+can be legitimate — it is still worth knowing (D-035).
+
+## Timings or the test suite are suddenly several times slower
+
+This laptop throttles as it heats. The same configuration has measured 42 then 32 fps
+back to back, and the test suite took 46 s cold but 275 s straight after two full demo
+runs, with every GPU-bound test slower by a similar factor (D-028). Let it cool, and
+only compare timings taken under the same conditions — interleave A/B runs.
+
+## Dashboard: console 404s for `/<Page>/_stcore/health`
+
+Opening a dashboard page by its deep URL (for example
+`http://localhost:8501/System_and_Processing`) logs two browser-console 404s for
+`_stcore/health` and `_stcore/host-config` requested relative to the page path. The
+page still renders completely. It comes from Streamlit's client, not this project;
+navigating from the overview page avoids it.
+
+## A dashboard shows a traceback while `curl` says 200
+
+Streamlit answers HTTP before it runs the page script, so a status code proves
+nothing about the page. Check dashboard changes in a real browser (Phase 18 found a
+"Cannot operate on a closed database" error this way).
+
 ## `aws sts get-caller-identity` fails
 
 - `NoCredentialsError` → no profile configured. Run `aws configure sso`.
@@ -189,9 +221,11 @@ as `YOLO("yolov8n.pt")` it downloads into `weights_dir`.
 
 Those settings are **global to the user, not per project** — changing them here
 would silently reconfigure every other Ultralytics project on this machine. So we
-do not touch them. Instead, pass an **absolute path** to the detector
-(`YOLO(cfg.paths.model_dir / "yolov8n.pt")`), which bypasses `weights_dir`
-entirely and keeps weights under this project's `models/` per `config/app.yaml`.
+do not touch them. Instead, the detector is handed an **absolute path** —
+`DetectorConfig.resolved_weights()` anchors `models.yaml`'s `detector.weights` to the
+project root — which bypasses `weights_dir` entirely and keeps weights under this
+project's `models/`. (This section used to cite `paths.model_dir`; that key was
+removed in Phase 25 because nothing read it.)
 
 Worth checking after an `ultralytics` upgrade: the package resets its settings to
 defaults, resolved against the current working directory. Run

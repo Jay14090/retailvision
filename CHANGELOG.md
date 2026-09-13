@@ -4,6 +4,42 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 29 — Documentation (COMPLETE)
+
+An audit of what the documents claimed against what ships, and a test file so the
+mechanical half cannot drift again (D-037).
+
+**Written**
+- `docs/architecture.md` — was a two-line stub. The run stage by stage, the GPU
+  residency order, every module, the event-store tables, the dashboard, what is
+  generated.
+- README — the brief's missing sections: architecture, features, dataset sources and
+  licences, GPU requirements, dashboard, privacy, AWS architecture, future work. Every
+  evaluation and GPU figure it quotes is checked against the generated reports.
+
+**Corrected**
+- README status (was Phase 19) and limitations (said re-ID was never measured).
+- `docs/privacy.md`: the "87% of observed intervals" example D-016 withdrew; demographics
+  shipped with no model; nothing uploaded anywhere.
+- `docs/aws.md`: Phase 28 deferred (D-036).
+- `docs/troubleshooting.md`: a fix citing the removed `paths.model_dir`; new entries for a
+  differing demo fingerprint, thermal timing drift, Streamlit deep-link 404s, and
+  `curl` 200 on a broken page.
+- `storage/repositories.py`, `analytics/store.py`: "Implemented" docstrings over empty
+  modules now say PLACEHOLDER.
+- `docs/evaluation.md` (regenerated): throughput and VRAM linked to
+  `benchmarks/pipeline.md` instead of summarised as NOT EVALUATED
+  (`Component.measured_in`).
+- `retailvision status` progress bar (was 75%, from Phase 24).
+
+**Checked**
+- `tests/test_documentation.py`: brief sections, every README command valid, every
+  relative link resolves, architecture covers every module and no phantom one, quoted
+  figures exist in the generated reports.
+- A fresh clone, offline: AWS check exits 0, `status` runs, `demo` names each missing
+  input and the command that fetches it. The venv/torch install and the downloads
+  were not re-run.
+
 ### Phase 27 — Demo Mode (COMPLETE)
 
 `python -m retailvision demo` reproduces the whole system in one command (D-035).

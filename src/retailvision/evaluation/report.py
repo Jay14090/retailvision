@@ -46,10 +46,17 @@ class Component:
     result_key: str | None
     reason: str
     permanent: bool = False
+    #: A document where this component IS measured, reported there rather than
+    #: here. Phase 29 found throughput and VRAM rendered as NOT EVALUATED in the
+    #: summary while its own reason said Phase 22 had measured them — a gap
+    #: label on something that is not a gap.
+    measured_in: str = ""
 
     @property
     def status(self) -> str:
         """Whether the gap is permanent or merely current."""
+        if self.measured_in:
+            return f"measured in {self.measured_in}"
         if self.result_key is None:
             return "NOT EVALUATED — permanently" if self.permanent else "NOT EVALUATED"
         return "measured when the result file exists"
@@ -195,6 +202,7 @@ COMPONENTS: tuple[Component, ...] = (
         name="Throughput and VRAM",
         metric="FPS per stage, peak MiB",
         result_key=None,
+        measured_in="docs/benchmarks/pipeline.md",
         reason=(
             "Measured in Phase 22 on this machine, and reported there rather than "
             "here: it is a property of an RTX 3050 Laptop, not of the pipeline's "
@@ -536,7 +544,8 @@ def build_report(results: Mapping[str, dict], *, generated_at: str | None = None
     """Render the whole of `docs/evaluation.md`."""
     stamp = generated_at or datetime.now(UTC).isoformat(timespec="seconds")
     measured = [c for c in COMPONENTS if c.result_key and c.result_key in results]
-    unmeasured = [c for c in COMPONENTS if c not in measured]
+    elsewhere = [c for c in COMPONENTS if c.measured_in and c not in measured]
+    unmeasured = [c for c in COMPONENTS if c not in measured and c not in elsewhere]
 
     lines = [
         "# Evaluation",
@@ -564,6 +573,13 @@ def build_report(results: Mapping[str, dict], *, generated_at: str | None = None
                 f"| {component.name} | {component.metric} | "
                 f"measured — [see below](#{_anchor(component.name)}) |"
             )
+        elif component in elsewhere:
+            # evaluation.md lives in docs/, so the link drops that prefix.
+            target = component.measured_in.removeprefix("docs/")
+            lines.append(
+                f"| {component.name} | {component.metric} | "
+                f"measured — [{target}]({target}) |"
+            )
         else:
             suffix = " (permanent)" if component.permanent else ""
             lines.append(f"| {component.name} | {component.metric} | NOT EVALUATED{suffix} |")
@@ -583,6 +599,14 @@ def build_report(results: Mapping[str, dict], *, generated_at: str | None = None
             lines += ["No renderer for this result file.", ""]
             continue
         lines += renderer(results[component.result_key])
+
+    for component in elsewhere:
+        lines += [
+            f"### {component.name}",
+            "",
+            f"Measured and reported in `{component.measured_in}`. {component.reason}",
+            "",
+        ]
 
     lines += [
         "## NOT EVALUATED — and why",

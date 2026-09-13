@@ -1,8 +1,12 @@
-"""Data access for the pipeline and dashboard. Implemented in Phase 15.
+"""Data access for the pipeline and dashboard. PLACEHOLDER — not implemented.
 
-Repositories keep SQL out of the analytics and dashboard code, so the storage
-engine can change without rewriting either, and so queries are written and tested
-in one place.
+Planned in Phase 01 as a repository layer. Phase 15 put every write and query in
+`storage/database.py` instead, and nothing imports this module; its earlier
+docstring said "Implemented in Phase 15", which Phase 29 found untrue. Kept so the
+Phase 01 package layout still imports.
+
+The intent still stands: repositories would keep SQL out of the analytics and
+dashboard code, so the storage engine could change without rewriting either.
 
 The dashboard reads through these too. It must never compute analytics itself:
 the brief requires the analytics engine to be independent of the video pipeline,
