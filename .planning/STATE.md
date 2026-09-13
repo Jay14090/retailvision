@@ -18,11 +18,11 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 28 — AWS Integration (optional; 27 done)
+**Current focus:** Phase 29 — Documentation (27 done; 28 AWS DEFERRED by Jay, D-036)
 
 ## Current Position
 
-Phase: 28 of 32 (AWS Integration, optional) — **NEXT**
+Phase: 29 of 32 (Documentation) — **NEXT** (Phase 28 AWS deferred, D-036)
 Phases 00, 01, 03-27 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)

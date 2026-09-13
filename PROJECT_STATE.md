@@ -28,7 +28,8 @@
 **Phase 25 — Configuration** · COMPLETE — an audit; no run had written a log since Phase 01
 **Phase 26 — Test Suite** · COMPLETE — the pipeline tested whole, on the fixture, for consistency
 **Phase 27 — Demo Mode** · COMPLETE — one command, and a fingerprint that proves it repeats
-**Phase 28 — AWS Integration (optional)** · NEXT
+**Phase 28 — AWS Integration (optional)** · DEFERRED by Jay, 2026-09-13 (D-036)
+**Phase 29 — Documentation** · NEXT
 
 ## Completed Phases
 

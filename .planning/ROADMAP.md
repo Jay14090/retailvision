@@ -380,6 +380,7 @@ never productivity and no number is ever asserted without measurement.
 **Plans**: TBD
 
 ### Phase 28: AWS Integration (Optional)
+**Status**: DEFERRED — Jay chose to skip it on 2026-09-13 (DECISIONS.md D-036); resume from `docs/aws.md`
 **Goal**: Optional cloud export that the local pipeline never depends on
 **Depends on**: Phase 27
 **Requirements**: REQ-aws-integration, REQ-aws-strategy

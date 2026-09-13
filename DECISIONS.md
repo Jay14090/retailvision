@@ -1623,3 +1623,20 @@ frames on every commit.
 footage. FP16 CUDA kernels are not guaranteed bit-identical across GPUs or driver
 versions; on other hardware the fingerprint may legitimately differ, and the printed
 comparison is how someone would find out.
+
+## D-036 — Phase 28 (AWS integration) is deferred, not attempted
+
+**Date:** 2026-09-13 · **Phase:** 28 · **Status:** Accepted
+
+**Context.** The brief marks AWS integration optional and says it must never become a
+dependency for local inference. The AWS half of Phase 00 was already deferred by
+Jay's choice (D-006): no account bootstrap, no credentials, no budget alarm.
+
+**Decision.** Asked directly after Phase 27, Jay chose to skip Phase 28 and continue
+with Phase 29. Nothing is built: no export code, no S3 bucket, no IaC. The local
+pipeline, the demo and every test run with AWS absent, which Phase 27 verified
+(`demo` reports "AWS: not used (deferred, D-006)").
+
+**Resumption.** `docs/aws.md` holds the Phase 00 bootstrap path. Phase 28 would start
+there, and would stay an optional export of the SQLite store — the brief's own
+"simplest architecture that works".
