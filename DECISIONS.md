@@ -1809,15 +1809,16 @@ acknowledge the EC Funded CAVIAR project/IST 2001 37540.
 per view at a 0.01 floor, scored at the configured confidence (0.10), ByteTrack as
 configured — and `docs/evaluation.md` gains the row. Nothing was tuned against it.
 
-**Measured** (7 views, 18,500 frames, 47,284 annotated boxes): precision **0.613**,
-recall **0.780**, AP@0.5 **0.774**, mAP 0.559; IDF1 **0.598**, 127 identity switches,
-MOTA 0.628. The views split sharply: corridor views reach precision 0.63–0.98 and
-recall 0.85–0.93, front views precision 0.16–0.38 and recall 0.39–0.56. Front-view
-people are small (median annotated height 44–52 px against 55–70 px along the
-corridor), which fits the low recall. **The low front-view precision is not explained
-here:** it may be false detections, or people the annotation does not cover, and the
-data in hand does not separate the two. WalkByShop1front was still downloading and is
-not in these figures.
+**Measured** (all 8 views, 20,860 frames, 48,296 annotated boxes): precision **0.599**,
+recall **0.781**, AP@0.5 **0.773**, mAP 0.560; IDF1 **0.598**, 132 identity switches,
+MOTA 0.617. The views split sharply: corridor views reach precision 0.63–0.98 and
+recall 0.85–0.93, front views precision 0.16–0.38. Three of the four front views have
+small people (median annotated height 44–52 px against 55–70 px along the corridor) and
+low recall (0.39–0.56), which size explains. **Size does not explain the precision:**
+WalkByShop1front, added once its download finished, has large people (median 121 px)
+and good recall (0.856) but precision 0.303. So the front camera's precision problem is
+something else — false detections peculiar to that view, or people its annotation leaves
+out — and the data in hand does not separate the two.
 
 **Not claimed.** These describe 384x288 footage from 2004-era cameras, not a modern
 CCTV installation, and a public dataset, not any particular shop.
