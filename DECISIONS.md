@@ -1548,3 +1548,36 @@ place directly: it failed on a `GPU_TOTAL_MIB` copy in `scripts/benchmark.py`
 after the fixes had been believed complete. Of the read-key test's first two
 failures, one was the test's own fault (it missed `analytics_config().x`) and
 one was real (`project.name`, read by nothing).
+
+## D-034 — The pipeline is tested whole, on the fixture, for consistency and never for accuracy
+
+**Date:** 2026-09-13 · **Phase:** 26 · **Status:** Accepted
+
+**Context.** The brief's eight unit areas already had tests; what did not exist
+was anything above them. `test_orchestrator.py` said `run_analysis` was
+"exercised by running the demo rather than by a unit test", so the one function
+every entry point shares ran on no commit. The suite also took 118 s, and 66 s of
+that was two tests sitting out the production 30 s SQLite busy timeout against a
+lock that is never released.
+
+**Decision.**
+- `tests/test_pipeline_integration.py` runs the real pipeline twice over the
+  rehearsal footage, 50 frames per camera (~13 s together), each into a
+  temporary database: video -> detections -> tracks -> zones -> database, then the
+  demo path with the till feed, read back through the dashboard's data layer.
+- **The assertions are about consistency, never accuracy.** Every camera decoded
+  to the limit, every stage produced output, every stored row points at a real
+  identity and a configured zone, every transaction has a MATCHED / AMBIGUOUS /
+  UNMATCHED answer, no rate below the sample floor. The footage is a fixture
+  (D-010); an accuracy threshold on it would be a number about a drawing.
+- The event store is redirected, and a test asserts the real
+  `data/processed/retailvision.db` was not touched — a test suite that quietly
+  adds runs to the dashboard's database is a test suite that falsifies it.
+- Marked `slow`, skip when weights or videos are absent. The locked-database
+  tests patch the timeout to 0.2 s: they test the message, not the wait.
+- `tests/test_suite_map.py` pins each brief item to the files that answer it.
+
+**Consequences.** 1000 tests in 46 s. Not changed, and noted: the resolver logs
+one console WARNING per ambiguous cross-camera match. That is per track, not per
+frame, so D-032's rule does not forbid it, but a long run with many shoppers will
+print many; it is the first candidate if the console becomes unreadable.

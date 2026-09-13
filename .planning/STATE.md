@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 25
+  completed_phases: 26
   total_plans: 0
   completed_plans: 0
-  percent: 78
+  percent: 81
 ---
 
 # Project State
@@ -18,16 +18,17 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 26 — Test Suite (25 done)
+**Current focus:** Phase 27 — Demo Mode (26 done)
 
 ## Current Position
 
-Phase: 26 of 32 (Test Suite) — **NEXT**
-Phases 00, 01, 03-25 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 27 of 32 (Demo Mode) — **NEXT**
+Phases 00, 01, 03-26 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-25 COMPLETE; 02 partially unblocked — 980 tests pass, ruff clean
-Last activity: 2026-09-13 — Phase 25 (Configuration) complete, an audit of seven existing files (D-033). Every key asked: is it read, does the code default equal the file, is it declared once. `paths.log_dir` and `runtime.log_level` were never applied, so NO run had written a log file since Phase 01 — now wired and verified with a real run. Detector defaults still held the values D-023/D-025 rejected. `scripts/benchmark.py` stored the card total as the budget, publishing 596 MiB of headroom that does not exist (3954 -> 3358). Constants declared once, `reid.onnx_weights` and `analytics.min_samples_for_a_rate` added, three unread keys deleted. Brief key names mapped in `docs/configuration.md`; `reid.enabled` refused. `tests/test_configuration.py` enforces five rules. 980 tests (+85).
+Status: Phases 00 (local half), 01, 03-26 COMPLETE; 02 partially unblocked (CAVIAR terms accepted by Jay 2026-09-13, MMPTrack T&C pending) — 1000 tests pass in 46 s, ruff clean
+Last activity: 2026-09-13 — Phase 26 (Test Suite) complete. Unit coverage of the brief's eight areas already existed; nothing above it did. Added a real integration test (video -> detections -> tracks -> zones -> database, 50 frames per rehearsal camera, temporary DB) and an end-to-end test (demo path with the till feed, read back through the dashboard data layer), asserting consistency never accuracy and that the real event store is untouched. Suite 118 s -> 46 s: two locked-DB tests were waiting out the production 30 s busy timeout. Brief items mapped in docs/testing.md, enforced by tests/test_suite_map.py (D-034). 1000 tests (+20).
+Earlier: 2026-09-13 — Phase 25 (Configuration) complete, an audit of seven existing files (D-033). Every key asked: is it read, does the code default equal the file, is it declared once. `paths.log_dir` and `runtime.log_level` were never applied, so NO run had written a log file since Phase 01 — now wired and verified with a real run. Detector defaults still held the values D-023/D-025 rejected. `scripts/benchmark.py` stored the card total as the budget, publishing 596 MiB of headroom that does not exist (3954 -> 3358). Constants declared once, `reid.onnx_weights` and `analytics.min_samples_for_a_rate` added, three unread keys deleted. Brief key names mapped in `docs/configuration.md`; `reid.enabled` refused. `tests/test_configuration.py` enforces five rules. 980 tests (+85).
 Previous activity: 2026-09-12 — Phase 24 (Logging) complete. The sinks existed since Phase 01; what was missing was a reader, and two gaps behind it. The orchestrator's eight stages were announced to the dashboard and timed nowhere, and the run summary logged "warnings": 3 while the three sentences reached only the transient progress row (D-031). `retailvision logs` now reads a finished run back — stages slowest-first, every warning and error in full, unparseable lines counted rather than dropped — with retention by count and never automatic. Phase 23 had also reintroduced the console-spam the brief forbids: one WARNING per failed frame, and one per rejected crop above a summary that already carried the total. Both fixed, and the rule is now an AST guard checked against the pre-fix file so it cannot pass vacuously (D-032). 895 tests pass (+28), ruff clean.
 
 Progress: [████████░░] 75%

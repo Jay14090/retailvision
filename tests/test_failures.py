@@ -229,6 +229,17 @@ class TestMalformedPos:
 
 
 class TestDatabaseLocked:
+    @pytest.fixture(autouse=True)
+    def _short_busy_timeout(self, monkeypatch):
+        """Phase 26: these two tests were 66 s of a 118 s suite.
+
+        Each sat out the production 30 s busy timeout against a lock that is
+        never released. What they test is the message, not the wait, and the
+        timeout is read at call time, so a fifth of a second proves the same
+        thing.
+        """
+        monkeypatch.setattr("retailvision.storage.database.BUSY_TIMEOUT_SECONDS", 0.2)
+
     def test_a_locked_database_names_the_file_and_the_likely_cause(self, tmp_path):
         from retailvision.storage.database import DatabaseError, open_database
 

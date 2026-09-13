@@ -2,7 +2,8 @@
 validation that keeps a stack trace off the screen.
 
 `run_analysis` itself decodes video and loads models, so it is exercised by
-running the demo rather than by a unit test. What is tested here is everything
+`tests/test_pipeline_integration.py` (Phase 26) rather than here. What is tested
+here is everything
 around it that decides whether a person can use it: which inputs are refused and
 why, what the progress reporter writes, and that a run in flight is
 distinguishable from a run that died.

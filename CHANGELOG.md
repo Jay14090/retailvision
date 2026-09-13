@@ -4,6 +4,28 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 26 — Test Suite (COMPLETE)
+
+The unit level already covered the brief's list. What was missing was every level
+above it, and a suite that did not spend half its time waiting (D-034).
+
+- **Integration test** — `tests/test_pipeline_integration.py::TestVideoToDatabase`
+  runs the real pipeline on 50 frames per rehearsal camera into a temporary
+  database and checks each stage and every stored row's references.
+- **End-to-end test** — `TestDemoPathEndToEnd` adds the till feed and reads the run
+  back through `dashboard/components/data.py`: runs listed, journeys and
+  transactions loaded, every transaction answered, no rate below the floor.
+- Both assert the real event store was not written to, and neither asserts
+  accuracy — the footage is a fixture (D-010).
+- **118 s -> 46 s.** Two locked-database tests waited out the production 30 s
+  busy timeout each; they now patch it to 0.2 s.
+- `tests/test_suite_map.py` + `docs/testing.md` — each brief item mapped to its
+  tests, and the map fails if a target disappears.
+- Also recorded: Jay accepted the CAVIAR terms on 2026-09-13 (`docs/dataset.md`).
+  Not yet downloaded. MMPTrack still needs the signed T&C.
+
+1000 tests, ruff clean.
+
 ### Phase 25 — Configuration (COMPLETE)
 
 The seven config files already existed, so this phase audited them. Every key was

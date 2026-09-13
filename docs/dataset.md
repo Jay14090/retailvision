@@ -168,7 +168,7 @@ invented number.
 
 ## 7. Before anything is downloaded
 
-- [ ] Confirm CAVIAR's terms of use on the Edinburgh page
+- [x] Confirm CAVIAR's terms of use on the Edinburgh page (Jay, 2026-09-13)
 - [ ] Sign and email the MMPTrack T&C (lead time is outside our control — do this first)
 - [ ] Check MOT17 and Market-1501 sizes against the disk budget (`D:` had 75 GiB free; the venv already took ~5 GiB)
 - [ ] Record actual size and SHA of every download in the manifest
@@ -219,7 +219,10 @@ Market-1501 number would invite exactly the comparison that should not be made.
 
 ### The section 7 checklist, worked through
 
-- **CAVIAR terms — NOT done.** Still a human step; CAVIAR was not downloaded.
+- **CAVIAR terms — DONE, 13 September 2026.** Jay read the terms on the Edinburgh
+  page and accepted them. That clears the human step only: CAVIAR has still not
+  been downloaded, and its fps, duration and view synchronisation (section 3) are
+  still unconfirmed until it is.
 - **MMPTrack T&C — NOT done.** Still a human step.
 - **Sizes against the disk budget — done.** 1.98 GiB of archives plus roughly
   the same again once extracted, against 68 GiB free on `D:`.
