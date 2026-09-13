@@ -1691,3 +1691,37 @@ command that supplies it; `download_models.py --list` shows what those commands 
 downloads themselves — both are network-bound, and a full run was declined in favour
 of the offline check. The torch install steps are the ones that built this machine's
 environment (D-003) and are unchanged.
+
+## D-038 — The privacy posture ships inside the dashboard, and retention is described as built
+
+**Date:** 2026-09-13 · **Phase:** 30 · **Status:** Accepted
+
+**Context.** `docs/privacy.md` already covered the brief's list and the real-deployment
+duties. Two things did not hold. Inside the dashboard — where the output is actually
+read — the only privacy signal was a "student research prototype" caption on the
+overview page. And the document said retention was "minimised by design", which is
+true of *what* is stored but not of *how long*: the event store keeps every run
+indefinitely, preview videos in `outputs/` draw boxes on the footage and are never
+deleted, and there is no access control at all.
+
+**Decision.**
+- A collapsible **"Privacy & limits of this prototype"** panel in the sidebar of every
+  dashboard page (`ui.privacy_notice`): prototype status, run-scoped synthetic ids, no
+  face recognition, movement is not work, demographics off, and what a real deployment
+  would need. It is rendered from `ui.apply_theme()`, which all eleven pages already
+  call, and a test fails if any page stops calling it. Verified in a real browser on
+  the Employees page: present, expands, full text shown.
+- `docs/privacy.md` gains **"What this must never be presented as"** (no objective
+  employee surveillance, no ranking or judging staff) and **"Retention, as actually
+  built"** / **"Access control, as actually built"**: what is kept, for how long, that
+  there is no schedule and no login, and why that is acceptable only for synthetic
+  footage on one laptop.
+- `tests/test_privacy.py`: every brief/roadmap privacy requirement present in the
+  document; retention described as built; the notice on every page with its key
+  phrases; and a framing guard over README, dashboard and docs against marketing the
+  prototype as employee surveillance — with positive controls proving the pattern
+  matches the lines it exists to catch.
+
+**Not changed.** No retention mechanism or login was built. For synthetic footage on
+a single machine they would add work without protecting anyone; the documents now say
+plainly that a real deployment must add both.

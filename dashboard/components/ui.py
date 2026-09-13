@@ -20,7 +20,15 @@ import streamlit as st
 if TYPE_CHECKING:
     from retailvision.analytics.customer import Metric
 
-__all__ = ["apply_theme", "caveat", "metric_tile", "not_evaluated", "page_header"]
+__all__ = [
+    "PRIVACY_POINTS",
+    "apply_theme",
+    "caveat",
+    "metric_tile",
+    "not_evaluated",
+    "page_header",
+    "privacy_notice",
+]
 
 # Dark, information-dense, and deliberately restrained. Colour is used for
 # meaning — amber for uncertainty, red for a false claim — never for decoration,
@@ -51,8 +59,49 @@ _CSS = """
 """
 
 
+PRIVACY_POINTS = (
+    "<b>A student research prototype</b> on prerecorded synthetic or licensed "
+    "footage. Not a surveillance product, and not validated for any decision "
+    "about a real person.",
+    "<b>Identities are synthetic ids scoped to one run</b> (G001, G002…). They are "
+    "not names, and the same person gets a new id in the next run.",
+    "<b>No face recognition.</b> People are linked across cameras by whole-body "
+    "appearance, timing and position — probabilistically, with a confidence.",
+    "<b>Movement is not work.</b> Employee pages describe observed activity as "
+    "counts of sampled frames. Nothing here measures effort or supports comparing "
+    "people.",
+    "<b>Demographics are switched off</b> — no model runs.",
+    "<b>A real deployment would need</b> a legal basis (e.g. India's DPDP Act 2023, "
+    "the EU GDPR), an impact assessment, notice to staff, access control, audit "
+    "logging, a retention schedule and human review before any consequence for "
+    "anyone. None of that exists here.",
+)
+
+
+def privacy_notice() -> None:
+    """The privacy posture, in the sidebar of every page. Phase 30.
+
+    Collapsed so it does not crowd the run picker, but always present: before
+    Phase 30 the only signal inside the dashboard was a "student research
+    prototype" caption on the overview, and everything else lived in
+    `docs/privacy.md`, a file a dashboard user has no reason to open.
+    """
+    with st.sidebar.expander("Privacy & limits of this prototype", expanded=False):
+        st.markdown(
+            "<br><br>".join(PRIVACY_POINTS) + "<br><br>Full text: `docs/privacy.md`.",
+            unsafe_allow_html=True,
+        )
+
+
 def apply_theme() -> None:
+    """Theme and privacy notice for a page.
+
+    The notice rides on this call because every page already makes it, and
+    `tests/test_privacy.py` fails if a page stops — so a new page cannot ship
+    without the notice by forgetting a second call.
+    """
     st.markdown(_CSS, unsafe_allow_html=True)
+    privacy_notice()
 
 
 def page_header(title: str, subtitle: str = "") -> None:

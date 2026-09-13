@@ -4,6 +4,23 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 30 — Privacy & Limitations (COMPLETE)
+
+The written posture was already largely there; the gaps were where it was visible and
+how honestly it described retention (D-038).
+
+- **Dashboard:** a "Privacy & limits of this prototype" panel in the sidebar of all
+  eleven pages — prototype status, run-scoped synthetic ids, no face recognition,
+  movement is not work, demographics off, real-deployment duties. Before, the only
+  in-app signal was one caption on the overview. Verified in a real browser.
+- **`docs/privacy.md`:** "What this must never be presented as"; "Retention, as actually
+  built" (the store keeps runs indefinitely, preview videos and logs until deleted, no
+  schedule); "Access control, as actually built" (none — localhost, no login).
+- **`tests/test_privacy.py`:** every required privacy statement present; retention
+  described as built; the notice on every page; a framing guard against marketing the
+  prototype as employee surveillance, with positive controls so it cannot pass
+  vacuously.
+
 ### Phase 29 — Documentation (COMPLETE)
 
 An audit of what the documents claimed against what ships, and a test file so the

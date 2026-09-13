@@ -81,6 +81,37 @@ Sensitive characteristics beyond these are not inferred at all.
   ever added it must not carry footage or crops.
 - Pose estimation runs only on people assigned as staff, never on shoppers (D-016).
 
+## What this must never be presented as
+
+This project must not be marketed, demonstrated or described as an **objective
+employee surveillance system** — or as objective about anyone. Every output is an
+estimate with a confidence, built on synthetic footage and on assumptions this
+repository measures and publishes the cost of (`DECISIONS.md` D-012 to D-017). A
+demonstration that shows employee pages as a way to rank, monitor or judge staff
+misrepresents it, whatever the numbers look like.
+
+## Retention, as actually built
+
+"Minimised by design" is true of *what* is stored, not of *how long*:
+
+| Kept | What | For how long |
+|---|---|---|
+| Nothing | video frames or person crops — crops live in RAM for the re-ID pass and are discarded | — |
+| `data/processed/retailvision.db` | intervals, identities, sampled floor positions (2 Hz), transactions | **indefinitely** — until a run is replaced by one with the same id or the file is deleted |
+| `logs/run-*.jsonl` | run logs | until `retailvision logs --prune KEEP` is run; never automatic |
+| `outputs/` | preview videos with boxes drawn on the footage, JSON exports | until deleted by hand |
+
+There is **no retention schedule and no automatic deletion.** That is acceptable for
+synthetic footage on one laptop and would not be for real people: a deployment would
+need a defined period, deletion of the store and the preview videos with it, and no
+preview video of real footage kept by default.
+
+## Access control, as actually built
+
+None. The dashboard listens on `localhost` with no login, and anyone with the
+SQLite file can read every stored run. Again acceptable for a local prototype on
+synthetic data, and a hard requirement to fix before any real footage.
+
 ## What a real deployment would require
 
 Everything below is **out of scope here** and would be mandatory in reality:

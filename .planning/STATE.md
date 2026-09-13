@@ -3,10 +3,10 @@ gsd_state_version: '1.0'
 status: planning
 progress:
   total_phases: 32
-  completed_phases: 28
+  completed_phases: 29
   total_plans: 0
   completed_plans: 0
-  percent: 88
+  percent: 91
 ---
 
 # Project State
@@ -18,22 +18,23 @@ See: .planning/PROJECT.md (updated 2026-09-06)
 **Core value:** Prerecorded multi-camera footage becomes credible retail analytics on one 4 GiB
 laptop GPU, with every uncertain claim exposed as uncertain and every number measured rather than
 asserted.
-**Current focus:** Phase 30 — Privacy & Limitations (29 done; 28 AWS DEFERRED by Jay, D-036)
+**Current focus:** Phase 31 — Final Demo (30 done; 28 AWS DEFERRED by Jay, D-036)
 
 ## Current Position
 
-Phase: 30 of 32 (Privacy & Limitations) — **NEXT** (Phase 28 AWS deferred, D-036)
-Phases 00, 01, 03-27, 29 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
+Phase: 31 of 32 (Final Demo) — **NEXT** (Phase 28 AWS deferred, D-036)
+Phases 00, 01, 03-27, 29-30 COMPLETE (11 shipped DISABLED by decision). Phase 02 research done; the two COMPONENT BENCHMARKS were acquired in Phase 21 (MOT17, Market-1501); the two END-TO-END DEMO candidates are still blocked on two human steps (MMPTrack T&C signature, CAVIAR terms check).
 Phase 00: **COMPLETE (local half)**; AWS half DEFERRED (D-006), which does not gate anything
 Plan: none yet (roadmap bootstrapped from existing docs, phases not yet planned)
-Status: Phases 00 (local half), 01, 03-27, 29 COMPLETE; 28 DEFERRED (D-036); 02 partially unblocked (CAVIAR terms accepted by Jay 2026-09-13, MMPTrack T&C pending) — 1077 tests pass, ruff clean
-Last activity: 2026-09-13 — Phase 29 (Documentation) complete. docs/architecture.md written from the code; README given the brief's missing sections; stale claims corrected (README status and re-ID limitation, privacy's withdrawn 87% example, troubleshooting's removed model_dir, two placeholder modules documented as implemented, evaluation.md labelling measured throughput NOT EVALUATED, a 75% progress bar). tests/test_documentation.py checks sections, commands, links, module coverage and quoted figures. Fresh-clone check done offline; venv/torch install not re-run (D-037).
+Status: Phases 00 (local half), 01, 03-27, 29-30 COMPLETE; 28 DEFERRED (D-036); 02 partially unblocked (CAVIAR terms accepted by Jay 2026-09-13, MMPTrack T&C pending) — 1109 tests pass, ruff clean
+Last activity: 2026-09-13 — Phase 30 (Privacy & Limitations) complete. A privacy panel now sits in the sidebar of all eleven dashboard pages (verified in a browser), where before the only in-app signal was one caption. docs/privacy.md now describes retention and access control as built — runs kept indefinitely, preview videos and logs until deleted, no schedule, no login — and states the prototype must never be presented as objective employee surveillance. tests/test_privacy.py pins every required statement, the notice on every page, and a framing guard with positive controls (D-038).
+Earlier: 2026-09-13 — Phase 29 (Documentation) complete. docs/architecture.md written from the code; README given the brief's missing sections; stale claims corrected (README status and re-ID limitation, privacy's withdrawn 87% example, troubleshooting's removed model_dir, two placeholder modules documented as implemented, evaluation.md labelling measured throughput NOT EVALUATED, a 75% progress bar). tests/test_documentation.py checks sections, commands, links, module coverage and quoted figures. Fresh-clone check done offline; venv/torch install not re-run (D-037).
 Earlier: 2026-09-13 — Phase 27 (Demo Mode) complete. `python -m retailvision demo` runs the shared run_analysis path on the seeded rehearsal footage, generates a synthetic till feed from that run's own journeys, stores run `demo`, computes analytics, measures VRAM, launches the dashboard, and prints a SHA-256 fingerprint of every stored row compared with the previous demo (D-035). Two separate full runs gave fingerprint 0233e075c7df0659 both times; peak VRAM 142 MiB of 3500; dashboard verified in a real browser. Stale dashboard text claiming detection/tracking/re-ID were never measured corrected. Phase 28 (AWS) is optional and AWS is deferred by Jay (D-006) — needs Jay's call before any work.
 Earlier: 2026-09-13 — Phase 26 (Test Suite) complete. Unit coverage of the brief's eight areas already existed; nothing above it did. Added a real integration test (video -> detections -> tracks -> zones -> database, 50 frames per rehearsal camera, temporary DB) and an end-to-end test (demo path with the till feed, read back through the dashboard data layer), asserting consistency never accuracy and that the real event store is untouched. Suite 118 s -> 46 s: two locked-DB tests were waiting out the production 30 s busy timeout. Brief items mapped in docs/testing.md, enforced by tests/test_suite_map.py (D-034). 1000 tests (+20).
 Earlier: 2026-09-13 — Phase 25 (Configuration) complete, an audit of seven existing files (D-033). Every key asked: is it read, does the code default equal the file, is it declared once. `paths.log_dir` and `runtime.log_level` were never applied, so NO run had written a log file since Phase 01 — now wired and verified with a real run. Detector defaults still held the values D-023/D-025 rejected. `scripts/benchmark.py` stored the card total as the budget, publishing 596 MiB of headroom that does not exist (3954 -> 3358). Constants declared once, `reid.onnx_weights` and `analytics.min_samples_for_a_rate` added, three unread keys deleted. Brief key names mapped in `docs/configuration.md`; `reid.enabled` refused. `tests/test_configuration.py` enforces five rules. 980 tests (+85).
 Previous activity: 2026-09-12 — Phase 24 (Logging) complete. The sinks existed since Phase 01; what was missing was a reader, and two gaps behind it. The orchestrator's eight stages were announced to the dashboard and timed nowhere, and the run summary logged "warnings": 3 while the three sentences reached only the transient progress row (D-031). `retailvision logs` now reads a finished run back — stages slowest-first, every warning and error in full, unparseable lines counted rather than dropped — with retention by count and never automatic. Phase 23 had also reintroduced the console-spam the brief forbids: one WARNING per failed frame, and one per rejected crop above a summary that already carried the total. Both fixed, and the rule is now an AST guard checked against the pre-fix file so it cannot pass vacuously (D-032). 895 tests pass (+28), ruff clean.
 
-Progress: [█████████░] 88%
+Progress: [█████████░] 91%
 
 **Phase 00 detail:**
 - Local half (00.1-00.4, 00.12): machine inspected, `environment_report.json` written, `.venv` on
