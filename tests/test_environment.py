@@ -134,8 +134,7 @@ class TestCli:
         assert main(["status"]) == 0
         assert "RetailVision" in capsys.readouterr().out
 
-    def test_demo_reports_not_implemented(self, capsys: pytest.CaptureFixture[str]) -> None:
-        from retailvision.cli import main
+    def test_demo_is_a_real_command_since_phase_27(self) -> None:
+        from retailvision.cli import _cmd_demo, build_parser
 
-        assert main(["demo"]) == 2
-        assert "Phase 27" in capsys.readouterr().out
+        assert build_parser().parse_args(["demo"]).func is _cmd_demo

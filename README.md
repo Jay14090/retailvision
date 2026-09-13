@@ -182,11 +182,23 @@ Copy `.env.example` to `.env` for environment-specific values. **Never commit `.
 
 ## Running the demo
 
-_Not available until Phase 27._ The target is a single reproducible command:
-
 ```bash
-python -m retailvision demo
+python -m retailvision demo                 # whole rehearsal videos, then the dashboard
+python -m retailvision demo --limit 100     # quick: first 100 frames per camera
+python -m retailvision demo --no-dashboard
 ```
+
+One command runs the whole system on the seeded two-camera rehearsal footage with
+the committed configuration: detection, tracking, cross-camera identities, floor
+positions, journeys, a synthetic till feed generated from that run's own journeys
+(seed 20260906), POS association, the event store, the analytics, and the
+dashboard at <http://localhost:8501> (launched, or refreshed if already running).
+
+It stores run `demo`, replacing the previous one, and prints a **fingerprint** of
+every stored row. Run it twice: the second run says whether it reproduced the
+first. It also prints peak VRAM against the 3500 MiB budget. No AWS, no
+demographics. The footage is synthetic — the demo shows the system working and
+repeating itself, not how accurate it is (`docs/evaluation.md` covers that).
 
 ## Evaluation
 

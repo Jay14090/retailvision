@@ -4,6 +4,30 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 27 — Demo Mode (COMPLETE)
+
+`python -m retailvision demo` reproduces the whole system in one command (D-035).
+
+- Runs the shared `run_analysis` path on the seeded rehearsal footage with the
+  committed config: detection, tracking, cross-camera identities, positions,
+  journeys, a **synthetic till feed generated from that run's own journeys** (seed
+  20260906, written to `outputs/demo/` with its ground truth), POS association, the
+  event store as run `demo`, the analytics, and the dashboard (launched, or reported
+  as already running).
+- Prints a **fingerprint of every stored row** and compares it with the previous
+  demo; exits 1 if it differs or if peak VRAM reaches the budget. `--limit N` for a
+  quick run, `--no-dashboard` to skip the launch.
+- **Verified:** two separate full runs gave fingerprint `0233e075c7df0659` both times
+  (1250 frames, 18 identities, 13 journeys, 2 transactions MATCHED); peak VRAM
+  142 MiB of 3500; dashboard checked in a real browser, run `demo` selected, no
+  console errors.
+- `RunInputs.synthetic_pos_seed` / `synthetic_pos_dir`; a POS file and a seed together
+  are refused.
+- `tests/test_demo.py`: fingerprint ignores `started_at`, changes with a row, ignores
+  insertion order and other runs; dashboard port probe; the demo run twice at 50
+  frames must reproduce itself.
+- README "Running the demo" written.
+
 ### Phase 26 — Test Suite (COMPLETE)
 
 The unit level already covered the brief's list. What was missing was every level

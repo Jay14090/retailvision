@@ -53,7 +53,7 @@ never productivity and no number is ever asserted without measurement.
 - [ ] **Phase 24: Logging** - Structured, level-controlled run logs under `logs/`
 - [x] **Phase 25: Configuration** - Six YAML files; nothing important hard-coded
 - [x] **Phase 26: Test Suite** - Unit, integration and one end-to-end test on small fixtures
-- [ ] **Phase 27: Demo Mode** - `python -m retailvision demo` runs the whole pipeline reproducibly
+- [x] **Phase 27: Demo Mode** - `python -m retailvision demo` runs the whole pipeline reproducibly
 - [ ] **Phase 28: AWS Integration (Optional)** - Lazy, non-blocking S3 export; cloud dashboard deferred
 - [ ] **Phase 29: Documentation** - README plus a complete, current `docs/` set
 - [ ] **Phase 30: Privacy & Limitations** - Honest limits, stated where users will see them

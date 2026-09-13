@@ -178,9 +178,11 @@ def main() -> None:
     st.markdown("---")
     ui.not_evaluated(
         "Detection, tracking and re-identification accuracy",
-        "Measuring them needs annotated footage, which this project does not have "
-        "— dataset acquisition is blocked on two steps only a human can take. "
-        "The one exception is POS association, which has ground truth by "
+        "Not measured on this footage, nor on real retail footage. Each component was "
+        "measured on a public benchmark instead (MOT17, Market-1501; "
+        "docs/evaluation.md), and those numbers describe the components, not this "
+        "store. Cross-camera identity on retail "
+        "footage waits on the MMPTrack agreement. POS association has ground truth by "
         "construction; see the POS &amp; Sales page.",
     )
 

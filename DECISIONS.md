@@ -1581,3 +1581,45 @@ lock that is never released.
 one console WARNING per ambiguous cross-camera match. That is per track, not per
 frame, so D-032's rule does not forbid it, but a long run with many shoppers will
 print many; it is the first candidate if the console becomes unreadable.
+
+## D-035 — The demo is the shared pipeline under a fixed run id, and reproducibility is a printed fingerprint
+
+**Date:** 2026-09-13 · **Phase:** 27 · **Status:** Accepted
+
+**Context.** The brief asks for one command that runs every stage and "must be
+reproducible". Two ways to fail that quietly: a demo-only code path (a second set
+of answers that drifts from the real one), and "reproducible" as an adjective
+nobody checks.
+
+**Decision.**
+- `python -m retailvision demo` calls `pipeline.demo.run_demo`, which calls the same
+  `run_analysis` as `identify` and the dashboard. Inputs are the committed config and
+  the seeded rehearsal footage; nothing is demo-specific except three constants: run
+  id `demo`, POS seed 20260906, dashboard port 8501.
+- **The synthetic till feed is generated from that run's own journeys**
+  (`RunInputs.synthetic_pos_seed`), written to `outputs/demo/` with its ground truth,
+  then loaded through the ordinary CSV path. Reusing `data/pos/transactions.csv` was
+  rejected: its timestamps belong to whichever run generated it, and a transaction
+  timed against someone else's checkout visit is ground truth about nobody. A POS file
+  and a synthetic seed together are refused as an input problem.
+- The fixed run id replaces the previous demo (cascade delete), so repeated demos do
+  not pile up in the dashboard's run list.
+- **Every demo prints a SHA-256 over every stored row of the run**, excluding only
+  `runs.started_at`, and compares it with the previous demo at the same limit. A
+  mismatch exits 1. So does peak VRAM at or over the configured budget.
+- The dashboard is launched detached, or reported as already running (it reads the
+  store on every rerun, so a refresh is enough; a live session is never killed).
+
+**Measured.** Before any code: two in-process full runs, row-for-row identical in all
+eight tables. After: `demo` run twice as separate processes on the whole videos —
+1250 frames, 33 tracks, 18 identities, 13 journeys, 503 position samples, 2 synthetic
+transactions (both MATCHED) — fingerprint `0233e075c7df0659` both times; peak VRAM
+142 MiB of the 3500 MiB budget; AWS deferred and demographics disabled throughout.
+The dashboard, opened in a real browser, showed run `demo` selected with the same
+counts and no console errors. `tests/test_demo.py` repeats the two-run check at 50
+frames on every commit.
+
+**Not claimed.** Reproducibility is shown on this machine, this driver and this
+footage. FP16 CUDA kernels are not guaranteed bit-identical across GPUs or driver
+versions; on other hardware the fingerprint may legitimately differ, and the printed
+comparison is how someone would find out.

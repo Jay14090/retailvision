@@ -54,6 +54,13 @@ that holds tests.
   shared constants declared once (D-033).
 - `test_failures.py` — every failure mode the brief names, with the registry that
   generates `docs/failure-handling.md` (D-029).
+- `test_demo.py` — the demo run twice must produce the same stored-row fingerprint
+  (D-035).
+
+**Timings on this laptop drift with its thermal state (D-028).** The suite measured
+46 s cold in Phase 26 and 275 s immediately after two full demo runs, with every
+GPU-bound test slower by a similar factor. Compare timings only between runs taken
+under the same conditions.
 
 ## Keeping the suite fast
 

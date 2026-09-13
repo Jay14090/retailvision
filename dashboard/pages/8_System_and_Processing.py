@@ -69,8 +69,9 @@ else:
 st.markdown("#### Deliberately not measured")
 ui.not_evaluated(
     "Detection, tracking and re-identification accuracy",
-    "They need annotated footage. Dataset acquisition is blocked on two steps "
-    "only a human can take, and an invented number would be worse than none.",
+    "Not on this footage, which has no annotations. Measured instead on "
+    "MOT17 and Market-1501 (docs/evaluation.md) — numbers about the components, not "
+    "this store. Cross-camera identity on retail footage waits on MMPTrack access.",
 )
 ui.not_evaluated(
     "Positional accuracy against a real floor",
