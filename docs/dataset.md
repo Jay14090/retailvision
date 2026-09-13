@@ -220,9 +220,22 @@ Market-1501 number would invite exactly the comparison that should not be made.
 ### The section 7 checklist, worked through
 
 - **CAVIAR terms — DONE, 13 September 2026.** Jay read the terms on the Edinburgh
-  page and accepted them. That clears the human step only: CAVIAR has still not
-  been downloaded, and its fps, duration and view synchronisation (section 3) are
-  still unconfirmed until it is.
+  page and accepted them. The page states **"Usability is Creative Commons BY-SA"**
+  (share-alike, like MOT17) and asks that published results acknowledge "the EC
+  Funded CAVIAR project/IST 2001 37540". It also settles two of section 3's open
+  questions: 384×288 at **25 fps**, and the two views of each sequence are "time
+  synchronised frame by frame" but "may start at a slightly different time" — the
+  burned-in timecode aligns them. Files live under
+  `https://homepages.inf.ed.ac.uk/rbf/CAVIARDATA2/`, not `CAVIARDATA1/`.
+  Four sequences are fetched by `scripts/download_benchmarks.py caviar`.
+- **CAVIAR acquired and measured — 13 September 2026.** ShopAssistant2, OneStopEnter2,
+  TwoEnterShop1 and WalkByShop1, both views, MPEG video plus CVML ground truth, into
+  `data/raw/caviar/` (git-ignored). Reading the ground truth settled what it can
+  measure: detection and per-view tracking, yes; **cross-camera identity, no** — CVML
+  identities are numbered per view with nothing linking them; **employees, no** — the
+  only roles annotated are walker and browser. The MPEG containers misreport their
+  frame counts, so frames are counted by decoding; each decoded count matched its
+  ground truth. Results: `python scripts/evaluate.py caviar`, in `docs/evaluation.md`.
 - **MMPTrack T&C — NOT done.** Still a human step.
 - **Sizes against the disk budget — done.** 1.98 GiB of archives plus roughly
   the same again once extracted, against 68 GiB free on `D:`.

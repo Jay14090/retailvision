@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from retailvision.evaluation.caviar import caviar_rows
+
 __all__ = [
     "COMPONENTS",
     "Component",
@@ -196,6 +198,17 @@ COMPONENTS: tuple[Component, ...] = (
             "the same uncertainty while looking like new evidence. Conversion in "
             "particular divides real movement by SYNTHETIC transactions and is a "
             "demonstration of the calculation, not a measurement of a store."
+        ),
+    ),
+    Component(
+        name="Detection and tracking on real shopping-centre footage",
+        metric="precision / recall / AP / IDF1 per view (CAVIAR, 384x288)",
+        result_key="caviar",
+        reason=(
+            "Needs CAVIAR on disk: `python scripts/download_benchmarks.py caviar`, then "
+            "`python scripts/evaluate.py caviar`. Terms accepted 2026-09-13 (CC BY-SA). "
+            "It measures detection and per-view tracking only — its identities are "
+            "numbered per view, so it cannot measure cross-camera association."
         ),
     ),
     Component(
@@ -537,6 +550,7 @@ _RENDERERS = {
     "tracking": _tracking_rows,
     "reid": _reid_rows,
     "pos": _pos_rows,
+    "caviar": caviar_rows,
 }
 
 

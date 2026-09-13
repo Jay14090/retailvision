@@ -1781,3 +1781,43 @@ dashboard: a server started before the change served a stale data module and rai
 `KeyError: 'store'` until restarted, which is recorded in troubleshooting rather than
 worked around. `tests/test_story.py` pins the flag rule, the customer rule, the "no
 eligible customer" answer, the employee wording and the full-footage-only assignment.
+
+## D-040 — CAVIAR measures detection and per-view tracking on real shopping-centre footage, and nothing it cannot
+
+**Date:** 2026-09-13 · **Status:** Accepted · (post-roadmap)
+
+**Context.** The project owner accepted CAVIAR's terms and asked for it to be acquired.
+It is the first real retail-like footage available here: a Lisbon shopping-centre
+corridor filmed from two views, 384x288 at 25 fps, with hand-annotated CVML boxes.
+The page's licence line is "Creative Commons BY-SA"; published results must
+acknowledge the EC Funded CAVIAR project/IST 2001 37540.
+
+**What the ground truth allows, read before any code was written.**
+- Identities are **numbered per view**: ShopAssistant2 has 18 in the corridor view and
+  10 in the front view, and per-frame person counts agree in under 40% of frames.
+  Nothing links a person across views, so **cross-camera association stays NOT
+  EVALUATED** — MMPTrack remains the only route to that number.
+- Roles are only "walker" and "browser", so **employee classification cannot be
+  measured** here either, despite a sequence named ShopAssistant2.
+- The MPEG containers misreport frame counts (30 for a 2,725-frame video); decoded
+  counts match the annotations exactly, so frames are counted by decoding and a view
+  whose counts disagree is skipped and reported rather than scored.
+
+**Decision.** Four sequences, both views, video plus ground truth
+(`scripts/download_benchmarks.py caviar`, from `CAVIARDATA2/`, SHA-256 recorded). A new
+`evaluation/caviar.py` reuses Phase 21's metric code unchanged — detection cached once
+per view at a 0.01 floor, scored at the configured confidence (0.10), ByteTrack as
+configured — and `docs/evaluation.md` gains the row. Nothing was tuned against it.
+
+**Measured** (7 views, 18,500 frames, 47,284 annotated boxes): precision **0.613**,
+recall **0.780**, AP@0.5 **0.774**, mAP 0.559; IDF1 **0.598**, 127 identity switches,
+MOTA 0.628. The views split sharply: corridor views reach precision 0.63–0.98 and
+recall 0.85–0.93, front views precision 0.16–0.38 and recall 0.39–0.56. Front-view
+people are small (median annotated height 44–52 px against 55–70 px along the
+corridor), which fits the low recall. **The low front-view precision is not explained
+here:** it may be false detections, or people the annotation does not cover, and the
+data in hand does not separate the two. WalkByShop1front was still downloading and is
+not in these figures.
+
+**Not claimed.** These describe 384x288 footage from 2004-era cameras, not a modern
+CCTV installation, and a public dataset, not any particular shop.

@@ -4,6 +4,21 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### CAVIAR — real shopping-centre footage measured (post-roadmap)
+
+- `scripts/download_benchmarks.py caviar`: ShopAssistant2, OneStopEnter2, TwoEnterShop1,
+  WalkByShop1 — both views, MPEG video plus CVML ground truth (CC BY-SA, from
+  `CAVIARDATA2/`).
+- `evaluation/caviar.py` + `python scripts/evaluate.py caviar`: detection and per-view
+  tracking against the hand annotations, with Phase 21's metric code unchanged.
+- **Measured on 7 views, 18,500 frames:** precision 0.613, recall 0.780, AP@0.5 0.774,
+  IDF1 0.598, 127 identity switches. Corridor views strong (AP 0.88–0.96), front views
+  weak (AP 0.36–0.50) where people are ~50 px tall. Low front-view precision not explained.
+- Established from the ground truth: CVML identities are per view, so cross-camera
+  association is still NOT EVALUATED; roles are only walker/browser, so employees are
+  not measurable here. MPEG containers misreport frame counts — frames counted by decoding.
+- `docs/evaluation.md` regenerated with the CAVIAR row (D-040).
+
 ### Phase 31 — Final Demonstration (COMPLETE)
 
 `python -m retailvision demo` now tells the story the brief asks for — from the stored

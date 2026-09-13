@@ -110,6 +110,63 @@ BENCHMARKS: tuple[Benchmark, ...] = (
 )
 
 # --------------------------------------------------------------------------- #
+# CAVIAR, shopping centre in Lisbon — real footage, two views per sequence
+# --------------------------------------------------------------------------- #
+#
+# The first real retail-like footage this project runs on. Terms accepted by the
+# project owner on 2026-09-13; the page states "Usability is Creative Commons
+# BY-SA" and asks that published results acknowledge the EC Funded CAVIAR
+# project/IST 2001 37540. Share-alike, like MOT17.
+#
+# Each sequence is one corridor filmed twice at the same time: `cor` looks along
+# it, `front` across it. 384x288 at 25 fps. The page warns the two videos "may
+# start at a slightly different time" — the burned-in timecode is how to align
+# them, so no offset is assumed here.
+#
+# Four of the 26 sequences, chosen for what they exercise rather than at random:
+# ShopAssistant2 has somebody working in a shop (the employee path), OneStopEnter2
+# and TwoEnterShop1 have people entering shops (zones, dwell), and WalkByShop1 is
+# the longest walk-past. The MPEG video is fetched rather than the JPEG archive —
+# the pipeline decodes video — plus the hand-annotated CVML ground truth per view.
+CAVIAR_BASE = "https://homepages.inf.ed.ac.uk/rbf/CAVIARDATA2"
+CAVIAR_SEQUENCES: dict[str, dict[str, str]] = {
+    # sequence -> {view: ground-truth file name}
+    "ShopAssistant2": {"cor": "csa2gt.xml", "front": "fsa2gt.xml"},
+    "OneStopEnter2": {"cor": "cose2gt.xml", "front": "fose2gt.xml"},
+    "TwoEnterShop1": {"cor": "c2es1gt.xml", "front": "f2es1gt.xml"},
+    "WalkByShop1": {"cor": "cwbs1gt.xml", "front": "fwbs1gt.xml"},
+}
+
+
+def _caviar_assets() -> tuple[Benchmark, ...]:
+    assets = []
+    for sequence, views in CAVIAR_SEQUENCES.items():
+        for view, truth in views.items():
+            folder = f"{sequence}{view}"
+            for kind, filename, purpose in (
+                ("video", f"{folder}.mpg", "real shopping-centre video, 384x288 @ 25 fps"),
+                ("truth", truth, "hand-annotated CVML boxes and identities for this view"),
+            ):
+                assets.append(
+                    Benchmark(
+                        name=f"caviar-{folder}-{kind}",
+                        url=f"{CAVIAR_BASE}/{folder}/{filename}",
+                        target=RAW / "caviar" / folder / filename,
+                        purpose=f"CAVIAR {sequence} ({view} view): {purpose}",
+                        licence=(
+                            "Creative Commons BY-SA; acknowledge the EC Funded CAVIAR "
+                            "project/IST 2001 37540"
+                        ),
+                        provenance="homepages.inf.ed.ac.uk, the dataset's own host",
+                        approx_bytes=0,
+                    )
+                )
+    return tuple(assets)
+
+
+BENCHMARKS = BENCHMARKS + _caviar_assets()
+
+# --------------------------------------------------------------------------- #
 # MOT17 frames, from a mirror, because the benchmark's own host throttled us
 # --------------------------------------------------------------------------- #
 #
@@ -252,7 +309,8 @@ def _fetch_once(benchmark: Benchmark, expected: int | None) -> tuple[int, str | 
 
 def download(benchmark: Benchmark, *, attempts: int = 12) -> dict[str, object]:
     """Fetch one archive, resuming until it is complete or stops progressing."""
-    RAW.mkdir(parents=True, exist_ok=True)
+    # The target's own folder, not just RAW: CAVIAR assets live one level down.
+    benchmark.target.parent.mkdir(parents=True, exist_ok=True)
     expected = remote_size(benchmark.url) or benchmark.approx_bytes or None
 
     have = benchmark.target.stat().st_size if benchmark.target.exists() else 0
@@ -606,6 +664,11 @@ def main(argv: list[str] | None = None) -> int:
     # thousands of JPEGs from a mirror, handled by its own function.
     frames_wanted = "mot17-frames" in args.names or args.all
     names = [n for n in args.names if n != "mot17-frames"]
+    # `caviar` is a group: every CAVIAR video and ground-truth file.
+    if "caviar" in names:
+        names = [n for n in names if n != "caviar"] + [
+            b.name for b in BENCHMARKS if b.name.startswith("caviar-")
+        ]
 
     if names:
         unknown = [n for n in names if n not in known]

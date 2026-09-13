@@ -797,6 +797,28 @@ def command_extract(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_caviar(args: argparse.Namespace) -> int:
+    """Detection and per-view tracking on real shopping-centre footage (CAVIAR)."""
+    from retailvision.evaluation.caviar import evaluate_caviar
+
+    root = RAW / "caviar"
+    if not root.exists():
+        print(f"  CAVIAR is not on disk at {root}")
+        print("  Fix: python scripts/download_benchmarks.py caviar")
+        return 1
+    payload = evaluate_caviar(root, PREDICTIONS, force=args.force)
+    for view in payload["views"]:
+        d, t = view["detection"], view["tracking"]
+        print(
+            f"  {view['view']}: P {d['precision']:.3f}  R {d['recall']:.3f}  "
+            f"AP {d['average_precision']:.3f}  IDF1 {t['idf1']:.3f}  IDSW {t['id_switches']}"
+        )
+    for skipped in payload["skipped"]:
+        print(f"  {skipped['view']}: NOT SCORED — {skipped['reason']}")
+    _write_result("caviar", payload)
+    return 0
+
+
 def _write_result(key: str, payload: dict) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"{key}.json"
@@ -833,6 +855,7 @@ def main(argv: list[str] | None = None) -> int:
         ("tracking", command_tracking, "MOT17 IDF1, ID switches, MOTA"),
         ("reid", command_reid, "Market-1501 Rank-1 and mAP"),
         ("pos", command_pos, "synthetic POS association"),
+        ("caviar", command_caviar, "CAVIAR shopping centre: detection and tracking"),
         ("report", command_report, "regenerate docs/evaluation.md"),
         ("all", command_all, "everything, in order"),
     ):
