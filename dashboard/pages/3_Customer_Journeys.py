@@ -102,3 +102,55 @@ if visits:
         "A blank duration means the visit never closed — the person was still "
         "there when the recording stopped. It is not zero."
     )
+
+st.markdown("#### Cameras that saw this person")
+st.dataframe(
+    [
+        {
+            "camera": row["camera_id"],
+            "track": row["local_track_id"],
+            "seen_s": f"{row['first_seen']:.1f} to {row['last_seen']:.1f}",
+            "appearance similarity": (
+                round(row["reid_similarity"], 2) if row["reid_similarity"] is not None else None
+            ),
+            "match confidence": round(row["match_confidence"], 2),
+            "why": row["match_reason"],
+        }
+        for row in loaded["identities"]
+        if row["global_id"] == journey["global_id"]
+    ],
+    use_container_width=True,
+    hide_index=True,
+)
+
+st.markdown("#### Purchases linked to this person")
+linked = [t for t in loaded["transactions"] if t["matched_to"] == journey["global_id"]]
+if linked:
+    st.dataframe(
+        [
+            {
+                "transaction": t["transaction_id"],
+                "at_s": round(t["timestamp"], 1),
+                "items": str(t["items"]).replace("|", ", "),
+                "category": t["category"],
+                "amount": f"₹{t['total_amount']:,.2f}",
+                "state": t["state"],
+                "match score": round(t["match_score"], 2) if t["match_score"] is not None else None,
+                "confidence": (
+                    round(t["match_confidence"], 2) if t["match_confidence"] is not None else None
+                ),
+            }
+            for t in linked
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+    st.caption(
+        "Synthetic transactions. MATCHED means the evidence pointed to this person above "
+        "the threshold and clearly ahead of anyone else — not that it is certain."
+    )
+else:
+    st.caption(
+        "No transaction is linked to this person. That includes AMBIGUOUS transactions, "
+        "which are never assigned to anyone."
+    )

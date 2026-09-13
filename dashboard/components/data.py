@@ -115,10 +115,12 @@ def load_run(database, run_id: str) -> dict[str, Any]:
     """
     from retailvision.analytics.customer import compute_customer_metrics
     from retailvision.analytics.employee import compute_employee_metrics
+    from retailvision.analytics.store import compute_store_insights
 
     return {
         "customer": compute_customer_metrics(database, run_id),
         "employee": compute_employee_metrics(database, run_id),
+        "store": compute_store_insights(database, run_id),
         "journeys": [
             dict(row)
             for row in database.query(

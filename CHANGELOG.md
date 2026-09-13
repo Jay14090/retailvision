@@ -4,6 +4,33 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 31 — Final Demonstration (COMPLETE)
+
+`python -m retailvision demo` now tells the story the brief asks for — from the stored
+run, with confidences, chosen by rule (D-039).
+
+- **Customer** (`analytics/story.py`): the person seen by two cameras with a matched
+  purchase and the highest match confidence. On the demo run, G001: cam01, then cam02
+  (appearance 0.94/0.98); Electronics 15.3 s → Grocery → Checkout; rice ×2, ₹360.00,
+  MATCHED (score 0.61, confidence 0.21) — correct by the synthetic feed's ground truth.
+  The brief's example passes through Accessories; this run's person does not, and the
+  story says what happened.
+- **Employee:** the fixture's staff walker is G004 by box overlap with the rehearsal
+  ground truth (359 frames vs 14). The full-footage demo assigns G004 → EMP001 through
+  the manual channel; `--limit` runs assign nobody. EMP001: MOVING ×17, STATIONARY ×16,
+  UNKNOWN ×1 over sampled frames; zero interaction indicators and zero samples in the
+  work zone, because the floor position lands off the plan (D-015).
+- **Store** (`analytics/store.py`, previously a placeholder): retail zones at or above
+  median dwell, visited by two or more customers, with no matched in-category purchase —
+  flagged for manager review in counts. Electronics and Clothing flagged.
+- Dashboard: Zones page shows the flags and caveats; Customer Journeys shows the cameras
+  that saw a person and the purchases linked to them.
+- Demo reproduces: fingerprint `3c16f0361af93a66` twice, 142 MiB peak VRAM. Both pages
+  checked in a browser.
+- `docs/final-demo.md`; `tests/test_story.py`.
+- Found: a dashboard server started before an upgrade serves a stale data module
+  (`KeyError: 'store'`) until restarted — now in troubleshooting.
+
 ### Phase 30 — Privacy & Limitations (COMPLETE)
 
 The written posture was already largely there; the gaps were where it was visible and

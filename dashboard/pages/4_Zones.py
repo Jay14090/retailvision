@@ -79,6 +79,35 @@ st.caption(
     "the position error. A zone at 0% cannot classify anybody reliably."
 )
 
+store = loaded["store"]
+st.markdown("#### Flagged for manager review")
+st.caption(
+    "Retail zones with dwell at or above the median and no visitor linked to a matched "
+    "purchase in that zone's category. Counts, not rates — and a flag is a question for "
+    "somebody who knows the store, not an answer."
+)
+if store.flagged:
+    for zone in store.flagged:
+        ui.caveat(f"<b>{zone.zone_id}</b> — {zone.reason}.")
+else:
+    st.caption("No zone meets the flag condition in this run.")
+if store.zones:
+    st.dataframe(
+        [
+            {
+                "zone": zone.zone_id,
+                "dwell_s": round(zone.dwell_seconds, 1),
+                "visitors": zone.visitors,
+                "matched purchases in category": zone.matched_purchases_in_category,
+                "flag": "review" if zone.flagged else "",
+            }
+            for zone in store.zones
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+ui.caveat("<br>".join(f"• {caveat}" for caveat in store.caveats))
+
 visits = loaded["zone_visits"]
 if visits:
     st.markdown("#### Visits recorded")

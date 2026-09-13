@@ -999,6 +999,18 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     print(result.customer.describe())
     print()
     print(result.employee.describe())
+    if result.story is not None:
+        # Phase 31: the three stories the brief asks the demonstration to tell, each
+        # step with the confidence the system recorded. Also written to
+        # outputs/demo/story.md.
+        print("\n" + "=" * 78)
+        print(result.story.describe())
+        print("=" * 78)
+    if args.limit:
+        print(
+            "  (A --limit run assigns no staff: global ids are numbered differently on "
+            "shortened footage.)"
+        )
 
     print(
         f"\n  Stored as run `{DEMO_RUN_ID}` in {load_app_config().paths.database}: "

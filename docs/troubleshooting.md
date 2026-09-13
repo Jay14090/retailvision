@@ -91,6 +91,16 @@ Opening a dashboard page by its deep URL (for example
 page still renders completely. It comes from Streamlit's client, not this project;
 navigating from the overview page avoids it.
 
+## Dashboard: `KeyError` on a page right after updating the code
+
+Seen in Phase 31: the Zones page raised `KeyError: 'store'` although the tests passed.
+Streamlit re-runs a page's script on every load but keeps modules it has already
+imported — here `dashboard/components/data.py` — so a server started before the update
+served the old `load_run()` to the new page. **Restart the dashboard** (stop
+`streamlit run`, start it again). `python -m retailvision demo` reuses a dashboard that
+is already running rather than restarting it, so after pulling new code, restart it by
+hand.
+
 ## A dashboard shows a traceback while `curl` says 200
 
 Streamlit answers HTTP before it runs the page script, so a status code proves

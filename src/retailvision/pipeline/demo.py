@@ -142,6 +142,21 @@ def preflight() -> DemoPreflight:
     return check
 
 
+#: Who is staff in the full-length demo, asserted the way D-015 says staff must be:
+#: by a person, through the manual channel, recorded as `method="manual"`.
+#:
+#: The "person" here is the rehearsal footage's own ground truth. Phase 31 matched
+#: every pipeline track box against `data/videos/rehearsal_truth.json`: the fixture's
+#: one employee walker (E01) overlapped global id G004 in 359 frames against 14 for
+#: anybody else (D-039). The heuristic calls G004 unclassifiable — their legs are
+#: hidden behind the counter — which is exactly the case manual assignment exists for.
+#:
+#: Applied to the WHOLE footage only. Global ids are numbered in resolution order, so
+#: on a `--limit` run G004 may be a different person, and assigning a customer as
+#: staff would be worse than assigning nobody.
+DEMO_ASSIGNMENTS = {"G004": "EMP001"}
+
+
 def demo_inputs(*, limit: int = 0, pos_dir: Path | None = None):
     """The one set of inputs the demo runs with. Committed config, nothing else."""
     from retailvision.pipeline.orchestrator import RunInputs
@@ -150,6 +165,7 @@ def demo_inputs(*, limit: int = 0, pos_dir: Path | None = None):
         limit=limit,
         synthetic_pos_seed=DEMO_POS_SEED,
         synthetic_pos_dir=pos_dir,
+        assignments=dict(DEMO_ASSIGNMENTS) if limit == 0 else {},
     )
 
 
@@ -162,6 +178,9 @@ class DemoResult:
     budget_mib: int
     customer: Any
     employee: Any
+    store: Any = None
+    #: Phase 31: the final demonstration's story, built from the store (`analytics.story`).
+    story: Any = None
 
     @property
     def reproduced(self) -> bool | None:
@@ -222,10 +241,17 @@ def run_demo(*, limit: int = 0, progress=None, output_dir: Path | None = None) -
     )
     peak = _peak_vram_mib()
 
+    from retailvision.analytics.store import compute_store_insights
+    from retailvision.analytics.story import build_story
+
     with open_database() as database:
         fingerprint = run_fingerprint(database, DEMO_RUN_ID)
         customer = compute_customer_metrics(database, DEMO_RUN_ID)
         employee = compute_employee_metrics(database, DEMO_RUN_ID)
+        store = compute_store_insights(database, DEMO_RUN_ID)
+        story = build_story(database, DEMO_RUN_ID)
+
+    (directory / "story.md").write_text(story.describe(), encoding="utf-8")
 
     record.write_text(
         json.dumps(
@@ -251,6 +277,8 @@ def run_demo(*, limit: int = 0, progress=None, output_dir: Path | None = None) -
         budget_mib=budget_mib(),
         customer=customer,
         employee=employee,
+        store=store,
+        story=story,
     )
 
 

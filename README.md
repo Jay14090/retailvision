@@ -168,6 +168,12 @@ every stored row. Run it twice: the second run says whether it reproduced the fi
 against the budget. No AWS, no demographics. The footage is synthetic — the demo
 shows the system working and repeating itself, not how accurate it is.
 
+It also tells the final demonstration's three stories, chosen by rule rather than by
+hand: a customer followed across both cameras to a matched purchase, an employee's
+observed activity, and the retail zones flagged for manager review. What they said on
+the development machine, and where they differ from the brief's example:
+[`docs/final-demo.md`](docs/final-demo.md).
+
 ## Dashboard
 
 ```bash
@@ -286,8 +292,9 @@ carries `deferred: true` and the setup path is written up in
   end to end (at 384×288, which will hurt re-ID).
 - **Fewer, larger zones** — the zones as drawn are smaller than the measured position
   error (D-013); this is a config edit.
-- **Store-level analytics** (zone performance, peak hours) — `analytics/store.py` is
-  still a placeholder.
+- **More store-level analytics** — traffic by time of day and peak hours. Today
+  `analytics/store.py` answers one question: which zones hold people without an
+  observed purchase.
 - **Optional S3 export** of the event store, if a cloud copy is ever wanted.
 
 ## Documentation

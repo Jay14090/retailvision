@@ -1725,3 +1725,59 @@ deleted, and there is no access control at all.
 **Not changed.** No retention mechanism or login was built. For synthetic footage on
 a single machine they would add work without protecting anyone; the documents now say
 plainly that a real deployment must add both.
+
+## D-039 — The final demonstration tells the story the run actually contains, chosen by rule
+
+**Date:** 2026-09-13 · **Phase:** 31 · **Status:** Accepted
+
+**Context.** The brief's final demonstration is a story: a visitor followed from camera
+1 to camera 2 through Electronics and Accessories to a purchase; an employee's observed
+activity; a high-dwell, low-conversion zone flagged for review. Three things stood in
+the way. The stored demo run had no staff at all — the heuristic cannot see someone
+behind a counter (D-015). `analytics/store.py` was an empty placeholder. And the easiest
+way to make a story match the brief is to pick the person who fits, which is the one
+thing an honest demonstration cannot do.
+
+**Decision.**
+- **The customer is chosen by a written rule** (`analytics/story.py`): a non-staff person
+  seen by more than one camera with a MATCHED transaction, highest cross-camera match
+  confidence first. If nobody qualifies the story says so rather than substituting
+  someone. On the demo run the rule picks **G001**: cam01 track #1 at 0.0–3.5 s, then
+  cam02 at 13.3 s (appearance 0.94, confidence 0.93) and 16.0 s (0.98, 0.94); path
+  Electronics 15.3 s → Grocery 0.9 s → Checkout 1.7 s; transaction T0002, rice ×2,
+  ₹360.00, MATCHED with score 0.61 and confidence 0.21. The synthetic feed's ground
+  truth pairs T0002 with G001, so the match is correct. **The path does not include
+  Accessories**, as the brief's example does; the story reports the path the run has.
+- **The employee is asserted, not guessed.** Every pipeline track box was compared with
+  `data/videos/rehearsal_truth.json`: the fixture's one employee walker (E01) overlapped
+  global id **G004** in 359 frames against 14 for anyone else, and a second fragment
+  G010 in 114. `pipeline.demo.DEMO_ASSIGNMENTS = {"G004": "EMP001"}` applies it through
+  the manual channel D-015 made primary — the ground truth standing in for a person who
+  watched the footage — and **only on the whole footage**: global ids are numbered in
+  resolution order, so on a `--limit` run G004 can be a customer. Result: EMP001 observed
+  as MOVING ×17, STATIONARY ×16, UNKNOWN ×1 over 34 sampled frames. **Zero customer
+  interaction indicators and zero samples inside the work zone** — this person's floor
+  position lands off the plan, the D-015 failure, so the work-zone test has nothing to
+  test. Reported as zero, not hidden. G010 remains an unlabelled fragment of the same
+  person; the resolver splits rather than merges by design (D-014).
+- **The store flag is counts, not rates** (`analytics/store.py`). A retail zone is flagged
+  for manager review when its dwell is at or above the retail-zone median, at least two
+  customers visited, and none was linked to a MATCHED purchase whose category is that
+  zone. No rate is stated: every zone here has fewer than 20 visitors. Every flag carries
+  four caveats — association not cause, counts not rates, category-as-zone is an
+  assumption, and D-013's boundary error. On the demo run: **Electronics** (47.4 s, 5
+  visitors, 0 in-category purchases) and **Clothing** (33.8 s, 7 visitors, 0) are flagged;
+  Grocery and Accessories are below the 24.8 s median.
+- `python -m retailvision demo` prints the three stories and writes
+  `outputs/demo/story.md`. The dashboard's Zones page shows the flags with the caveats;
+  Customer Journeys shows which cameras saw a person, with confidences, and the purchases
+  linked to them.
+
+**Verified.** Full-footage demo run three times: fingerprint `3c16f0361af93a66` on each
+of the last two, peak VRAM 142 MiB (the first differed from Phase 27's `0233e075c7df0659`
+because staff assignment adds activity rows — the change the fingerprint exists to
+show). Zones and Customer Journeys checked in a real browser after restarting the
+dashboard: a server started before the change served a stale data module and raised
+`KeyError: 'store'` until restarted, which is recorded in troubleshooting rather than
+worked around. `tests/test_story.py` pins the flag rule, the customer rule, the "no
+eligible customer" answer, the employee wording and the full-footage-only assignment.

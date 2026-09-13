@@ -57,7 +57,7 @@ never productivity and no number is ever asserted without measurement.
 - [ ] **Phase 28: AWS Integration (Optional)** - Lazy, non-blocking S3 export; cloud dashboard deferred
 - [x] **Phase 29: Documentation** - README plus a complete, current `docs/` set
 - [x] **Phase 30: Privacy & Limitations** - Honest limits, stated where users will see them
-- [ ] **Phase 31: Final Demo** - The customer, employee and store-insight stories, end to end
+- [x] **Phase 31: Final Demo** - The customer, employee and store-insight stories, end to end
 
 ## Phase Details
 

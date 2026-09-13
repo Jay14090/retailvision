@@ -93,7 +93,8 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | analytics | `retailvision/analytics/floorplan.py` | position samples and density for the map (D-018) |
 | analytics | `retailvision/analytics/customer.py` | customer metrics from the store; no rate below the sample floor |
 | analytics | `retailvision/analytics/employee.py` | observations as counts of samples, never shares of time |
-| analytics | `retailvision/analytics/store.py` | **placeholder** — store-level analytics are not implemented |
+| analytics | `retailvision/analytics/store.py` | retail zones with high dwell and no observed in-category purchase, flagged for review in counts |
+| analytics | `retailvision/analytics/story.py` | the final demonstration's customer, employee and store story, told from the store with confidences |
 | pos | `retailvision/pos/simulator.py` | seeded synthetic transactions with ground truth by construction |
 | pos | `retailvision/pos/loader.py` | CSV loading: skip bad rows, refuse bad files (D-030) |
 | pos | `retailvision/pos/matcher.py` | transaction-to-person association |

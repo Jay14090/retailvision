@@ -157,8 +157,12 @@ def test_architecture_names_no_module_that_does_not_exist():
 
 
 def test_placeholders_are_called_placeholders():
-    """Two modules said "Implemented in Phase 15/16" over an empty file."""
-    for module in ("storage/repositories.py", "analytics/store.py"):
+    """Two modules said "Implemented in Phase 15/16" over an empty file.
+
+    `analytics/store.py` was implemented in Phase 31; `storage/repositories.py` remains
+    a placeholder.
+    """
+    for module in ("storage/repositories.py",):
         source = (ROOT / "src" / "retailvision" / module).read_text(encoding="utf-8")
         assert "PLACEHOLDER" in source
         assert f"`retailvision/{module}` | **placeholder**" in ARCHITECTURE
