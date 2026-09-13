@@ -177,6 +177,9 @@ reid:
   # satisfied structurally instead of by scheduling.
   backend: onnx-osnet
 
+  # The OSNet graph `onnx-osnet` loads. The other two backends fetch their own.
+  onnx_weights: models/osnet_x0_25_msmt17.onnx
+
   # Crops embedded per track. The spike measured ~3 ms per crop, so embedding
   # every person in every frame would cost ~375 ms per second of video at five
   # shoppers and 25 fps. A handful of frames per track, averaged, is what makes

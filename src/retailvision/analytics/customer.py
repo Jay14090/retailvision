@@ -28,6 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from retailvision.config import analytics_config
 from retailvision.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -38,8 +39,11 @@ __all__ = ["CustomerMetrics", "Metric", "compute_customer_metrics"]
 log = get_logger(__name__)
 
 # Below this, a rate is reported as None. Deliberately the same threshold Phase
-# 14's scorer uses, because the reasoning is identical.
-MIN_FOR_A_RATE = 20
+# 14's scorer uses, because the reasoning is identical — and since Phase 25 that
+# is enforced rather than promised: both read this one value from `app.yaml`.
+# Before, each module carried its own literal 20 and this comment was the only
+# thing claiming they matched.
+MIN_FOR_A_RATE = analytics_config().min_samples_for_a_rate
 
 BOUNDARY_CAVEAT = (
     "built on zone transitions, which inherit the position error D-013 measured: "

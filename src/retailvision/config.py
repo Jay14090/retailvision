@@ -33,7 +33,9 @@ if TYPE_CHECKING:
     from retailvision.schemas import CameraConfig
 
 __all__ = [
+    "GPU_TOTAL_MIB",
     "ActivityConfig",
+    "AnalyticsConfig",
     "AppConfig",
     "AwsConfig",
     "ConfigError",
@@ -42,10 +44,10 @@ __all__ = [
     "ModelsConfig",
     "POSMatchConfig",
     "PathsConfig",
-    "ProjectConfig",
     "ReIDConfig",
     "RuntimeConfig",
     "TrackerConfig",
+    "analytics_config",
     "config_dir",
     "load_app_config",
     "load_aws_config",
@@ -55,6 +57,13 @@ __all__ = [
     "load_yaml",
     "project_root",
 ]
+
+# The card this project is pinned to (D-004). A hardware fact rather than a
+# preference, so it is a constant rather than a config key — but it is declared
+# HERE, once, because three modules used to carry their own copy of it and the
+# benchmark's copy was the one the VRAM verdict trusted. Phase 25 found that: a
+# literal repeated across modules is a config key that has not noticed yet.
+GPU_TOTAL_MIB = 4096
 
 # src/retailvision/config.py -> src/retailvision -> src -> <root>
 _ROOT = Path(__file__).resolve().parents[2]
@@ -113,18 +122,14 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class ProjectConfig(_Strict):
-    name: str
-    environment: str
-
-
 class PathsConfig(_Strict):
-    data_dir: Path
+    # Phase 25 removed `data_dir` and `model_dir`: validated, never read. Model
+    # paths are per-model keys in models.yaml, and a directory key beside them
+    # invited an edit that would have moved nothing.
     video_dir: Path
     pos_dir: Path
     output_dir: Path
     log_dir: Path
-    model_dir: Path
     database: Path
 
     def resolved(self) -> PathsConfig:
@@ -154,18 +159,39 @@ class RuntimeConfig(_Strict):
         not a budget, so refuse it here rather than discovering it as an OOM
         thirty minutes into a run.
         """
-        if v >= 4096:
+        if v >= GPU_TOTAL_MIB:
             raise ValueError(
                 f"vram_budget_mib={v} leaves nothing for the driver or display; "
-                "the GPU has 4096 MiB total (DECISIONS.md D-004). Use <= 3500."
+                f"the GPU has {GPU_TOTAL_MIB} MiB total (DECISIONS.md D-004). "
+                "Use <= 3500."
             )
         return v
 
 
+class AnalyticsConfig(_Strict):
+    """Policy about what the analytics refuse to say, not about how they say it.
+
+    This exists because Phase 25 found the same threshold written twice — in
+    `analytics/customer.py` and in `evaluation/analytics_metrics.py` — with a
+    comment in the first saying it was "deliberately the same threshold" as the
+    second. Nothing enforced that. Editing one would have left the reporting
+    floor and the evaluation floor silently disagreeing about when a rate is
+    allowed to exist, which is exactly the class of drift D-020 was written to
+    prevent in the documents.
+    """
+
+    # Below this many samples, a rate is reported as None rather than as a
+    # number. Deliberately arbitrary and obviously small: the point is to refuse
+    # "100% accurate (n=2)", not to claim that 20 is a sufficient sample.
+    min_samples_for_a_rate: int = Field(default=20, ge=1)
+
+
 class AppConfig(_Strict):
-    project: ProjectConfig
+    # No `project:` section since Phase 25: its `name` and `environment` were
+    # validated and read by nothing.
     paths: PathsConfig
     runtime: RuntimeConfig
+    analytics: AnalyticsConfig = Field(default_factory=AnalyticsConfig)
 
     def resolve_paths(self) -> AppConfig:
         return self.model_copy(update={"paths": self.paths.resolved()})
@@ -232,6 +258,22 @@ def load_app_config() -> AppConfig:
 
 
 @lru_cache(maxsize=1)
+def analytics_config() -> AnalyticsConfig:
+    """The analytics policy, from `app.yaml`, falling back to its own defaults.
+
+    Falls back rather than raising because this is read at import time by two
+    modules, and a module that cannot be imported without a readable config file
+    is a module that cannot be unit-tested without one. The fallback is the same
+    declared default the file normally carries, so the two cannot disagree —
+    which is the entire point of this function existing.
+    """
+    try:
+        return load_app_config().analytics
+    except (ConfigError, OSError):
+        return AnalyticsConfig()
+
+
+@lru_cache(maxsize=1)
 def load_aws_config() -> AwsConfig:
     """Load `config/aws.yaml`. A missing file is not fatal while AWS is deferred."""
     try:
@@ -257,7 +299,11 @@ class DetectorConfig(_Strict):
     backend: Literal["ultralytics"] = "ultralytics"
     weights: Path
     imgsz: int = Field(default=640, gt=0)
-    confidence: float = Field(default=0.25, ge=0.0, le=1.0)
+    # Defaults equal the MEASURED values in models.yaml (D-023, D-025), and
+    # `tests/test_config.py` fails the build if they drift apart. Until Phase 25
+    # these were still 0.25 and 1, so a models.yaml that omitted either key
+    # silently ran the configuration both phases had measured and rejected.
+    confidence: float = Field(default=0.10, ge=0.0, le=1.0)
     iou: float = Field(default=0.45, ge=0.0, le=1.0)
     max_detections: int = Field(default=100, gt=0)
     person_class_id: int = Field(default=0, ge=0)
@@ -269,7 +315,7 @@ class DetectorConfig(_Strict):
     # at 16: the win is flattening by 8 while the activation memory is still
     # growing, and a 4 GiB card should not be asked to hold more decoded frames
     # than the win justifies.
-    batch: int = Field(default=1, ge=1, le=16)
+    batch: int = Field(default=8, ge=1, le=16)
     warmup_iterations: int = Field(default=3, ge=0)
 
     @field_validator("imgsz")
@@ -401,6 +447,9 @@ class ReIDConfig(_Strict):
     """
 
     backend: Literal["onnx-osnet", "timm", "ultralytics"] = "onnx-osnet"
+    # Read only by `onnx-osnet`. Was a path literal inside `cv/reid.py` until
+    # Phase 25; every other model this project loads already had a config key.
+    onnx_weights: Path = Path("models/osnet_x0_25_msmt17.onnx")
     samples_per_track: int = Field(default=8, ge=1)
     sample_stride: int = Field(default=12, ge=1)
     min_crop_confidence: float = Field(default=0.4, ge=0.0, le=1.0)
@@ -433,6 +482,11 @@ class ReIDConfig(_Strict):
                 "reported ambiguous."
             )
         return self
+
+    def resolved_onnx_weights(self) -> Path:
+        """The OSNet graph, anchored to the project root."""
+        weights = self.onnx_weights
+        return weights if weights.is_absolute() else (project_root() / weights).resolve()
 
 
 class ActivityConfig(_Strict):

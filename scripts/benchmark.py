@@ -48,7 +48,8 @@ from pathlib import Path
 
 import numpy as np
 
-from retailvision.config import load_models_config, project_root
+from retailvision.config import GPU_TOTAL_MIB, load_models_config, project_root
+from retailvision.evaluation.performance import budget_mib
 from retailvision.utils.console import use_utf8_stdout
 
 ROOT = project_root()
@@ -56,9 +57,6 @@ JSON_PATH = ROOT / "outputs" / "pipeline_benchmark.json"
 DOC_PATH = ROOT / "docs" / "benchmarks" / "pipeline.md"
 MOT_LABELS = ROOT / "data" / "raw" / "MOT17Labels"
 MOT_IMAGES = ROOT / "data" / "raw" / "MOT17Det"
-
-# The 4 GiB ceiling, and the budget config.py refuses to exceed (D-004).
-GPU_TOTAL_MIB = 4096
 
 
 # --------------------------------------------------------------------------- #
@@ -576,8 +574,11 @@ def command_endtoend(args: argparse.Namespace) -> int:
         "seconds": round(elapsed, 2),
         "frames_per_second": round(frames / elapsed, 2) if elapsed > 0 else None,
         "vram_peak_mib": round(peak, 1),
-        "vram_budget_mib": GPU_TOTAL_MIB,
-        "headroom_mib": round(GPU_TOTAL_MIB - peak, 1),
+        # Phase 25: this key used to hold the CARD TOTAL under the budget's name,
+        # which published 596 MiB of headroom the budget does not have.
+        "gpu_total_mib": GPU_TOTAL_MIB,
+        "vram_budget_mib": budget_mib(),
+        "headroom_mib": round(budget_mib() - peak, 1),
         "global_identities": len(getattr(outcome.resolver, "identities", []) or []),
         "journeys": len(outcome.journeys),
         "warnings": outcome.warnings[:10],

@@ -205,7 +205,11 @@ class YoloPoseEstimator:
 
         from pathlib import Path as _Path
 
-        path = _Path(weights) if weights else _Path("models/yolo11n-pose.pt")
+        from retailvision.config import ActivityConfig
+
+        # The fallback is the declared default in config.py, not a second copy
+        # of it (Phase 25).
+        path = _Path(weights) if weights else _Path(ActivityConfig().weights)
         self.weights = path if path.is_absolute() else (project_root() / path).resolve()
         if not self.weights.exists():
             raise PoseError(

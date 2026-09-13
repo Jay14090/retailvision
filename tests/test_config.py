@@ -85,7 +85,7 @@ class TestAppConfig:
     def test_the_real_config_file_loads(self) -> None:
         cfg = load_app_config()
         assert isinstance(cfg, AppConfig)
-        assert cfg.project.name == "RetailVision"
+        assert cfg.runtime.vram_budget_mib > 0
 
     def test_paths_are_absolute_and_root_anchored(self) -> None:
         # Otherwise the DB lands in a different place depending on the cwd

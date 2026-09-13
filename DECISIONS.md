@@ -1490,3 +1490,61 @@ per-frame detail at `DEBUG` and surface **one console warning in fifty** —
 must never rate-limit the arithmetic. Rejected crops drop to `DEBUG` outright,
 since the summary that follows them already carries the real number: two
 messages for one fact, one of them per-item, is the spam itself.
+
+## D-033 — A configured key must be read, a default must equal the file, and a constant lives once
+
+**Date:** 2026-09-13 · **Phase:** 25 · **Status:** Accepted
+
+**Context.** All seven config files already existed, so Phase 25 was an audit
+rather than a build. The audit asked three questions of every key and found each
+one failing somewhere:
+
+1. **Is the key read?** Five `app.yaml` keys were validated and read by nothing.
+   Two mattered: `paths.log_dir` and `runtime.log_level`. Every command called
+   `configure_logging()` bare, and the file sink only exists when handed a
+   directory — so **no run had written a log file since Phase 01**, while Phase
+   24's `retailvision logs` read a cwd-relative `logs` nothing wrote to. D-031's
+   premise that "the sinks existed and nothing read them" was half right: the
+   sink existed, and nothing was pointed at it. Phase 24's tests passed because
+   they fed `runlog` hand-written files. The other three (`data_dir`,
+   `model_dir`, `project.{name,environment}`) did nothing at all.
+2. **Does the code default equal the file?** `detector.confidence` defaulted to
+   0.25 and `detector.batch` to 1 — the values D-023 and D-025 measured and
+   rejected. Any config omitting those keys ran the rejected configuration
+   silently.
+3. **Is the value declared once?** `GPU_TOTAL_MIB` existed in three modules,
+   the VRAM budget in two, `MIN_FOR_A_RATE` in two (with a comment promising they
+   matched). `scripts/benchmark.py` wrote the card total under the key
+   `vram_budget_mib`, and `docs/benchmarks/pipeline.md` published **596 MiB more
+   headroom than the budget leaves**. The OSNet weight path was a literal inside
+   `cv/reid.py`, the pose fallback a second copy of its config default.
+
+**Decision.**
+- Unread keys are **deleted, not wired up**, unless the thing they name should
+  exist. Logging should, so `cli._log_settings()` now feeds `log_dir` and
+  `log_level` to every command; verified by a real `retailvision detect` run
+  that wrote `logs/run-<id>.jsonl` and was listed by `retailvision logs`.
+  `data_dir`/`model_dir`/`project` are gone.
+- Defaults are set to the measured values, and a parametrised test compares every
+  default against every key the YAML sets.
+- Shared values live in `config.py` (`GPU_TOTAL_MIB`, `analytics.min_samples_for_a_rate`)
+  or are read at call time (`performance.budget_mib()`). An AST test fails on a
+  literal copy anywhere in `src/`, `dashboard/` or `scripts/`. `reid.onnx_weights`
+  is a new key.
+- **The brief's key names are mapped, not adopted and not aliased.** Renaming
+  would break 24 phases of ADRs and generated documents; an alias is two names
+  for one knob, which is the drift this phase removed. `docs/configuration.md`
+  holds the map and a test resolves every target.
+- **`reid.enabled` is refused.** Journeys, POS association and every customer
+  metric are keyed on global identities. Switching re-ID off would not skip a
+  stage — it would redefine a person as one camera's track and double-count every
+  shopper two cameras saw, with nothing on the dashboard to say so.
+
+**Consequences.** `tests/test_configuration.py` turns all five rules into build
+failures. The default and read-key rules were first run as throwaway audit
+scripts over the pre-fix tree, which is how `confidence`/`batch` and the five
+keys were found; the tests encode those scripts. The constant rule earned its
+place directly: it failed on a `GPU_TOTAL_MIB` copy in `scripts/benchmark.py`
+after the fixes had been believed complete. Of the read-key test's first two
+failures, one was the test's own fault (it missed `analytics_config().x`) and
+one was real (`project.name`, read by nothing).

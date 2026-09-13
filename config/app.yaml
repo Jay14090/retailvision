@@ -1,21 +1,34 @@
 # RetailVision application configuration.
 # Nothing important should be hard-coded in Python — it belongs here.
 
-project:
-  name: RetailVision
-  environment: prototype
+#
+# Every key below is read by the code. Phase 25 found five that were not —
+# `log_dir` and `log_level` among them, so no run had written a log file since
+# Phase 01 — and `tests/test_config.py` now fails the build on a key nothing
+# reads. `data_dir`, `model_dir` and the whole `project:` section (name and
+# environment) were removed rather than wired up: model paths are per-model keys
+# in models.yaml, the product name is not a tunable, and a key whose edit changes
+# nothing is a promise the file cannot keep.
 
 paths:
-  data_dir: ./data
   video_dir: ./data/videos
   pos_dir: ./data/pos
   output_dir: ./outputs
+  # Every CLI run writes logs/run-<run_id>.jsonl here; `retailvision logs` reads it.
   log_dir: ./logs
-  model_dir: ./models
   database: ./data/processed/retailvision.db
 
 runtime:
   device: cuda            # cuda | cpu — check_gpu.py must pass for cuda
+  # Console level. The run log file always records DEBUG.
   log_level: INFO
   # 4 GiB VRAM ceiling (see DECISIONS.md D-004): never hold two heavy models at once.
   vram_budget_mib: 3500
+
+analytics:
+  # Below this many samples a rate is reported as None rather than as a number.
+  # Deliberately arbitrary and obviously small: the point is to refuse
+  # "100% accurate (n=2)", not to claim that 20 is a sufficient sample.
+  # Phase 25 moved this here after finding it written twice in Python, once with
+  # a comment promising it matched the other copy and nothing enforcing it.
+  min_samples_for_a_rate: 20

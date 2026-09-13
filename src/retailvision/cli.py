@@ -23,6 +23,27 @@ from retailvision.utils.console import use_utf8_stdout
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _app_log_dir() -> Path:
+    from retailvision.config import load_app_config
+
+    return load_app_config().paths.log_dir
+
+
+def _log_settings() -> dict[str, object]:
+    """Where and how loudly a run logs, from `app.yaml`.
+
+    Phase 25 found every command calling `configure_logging()` bare: the file
+    sink only exists when handed a directory, so `paths.log_dir` and
+    `runtime.log_level` were configured, validated and never applied, and no
+    run had written a log since Phase 01 — while Phase 24's `retailvision logs`
+    read a directory nothing wrote to.
+    """
+    from retailvision.config import load_app_config
+
+    runtime = load_app_config().runtime
+    return {"log_dir": _app_log_dir(), "console_level": runtime.log_level}
+
+
 def _cmd_logs(args: argparse.Namespace) -> int:
     """Read a finished run back out of logs/.
 
@@ -32,7 +53,9 @@ def _cmd_logs(args: argparse.Namespace) -> int:
     """
     from retailvision.utils.runlog import find_log, list_runs, prune_runs, read_run
 
-    log_dir = args.log_dir
+    # The directory runs WRITE to, from app.yaml, unless one is given. Until
+    # Phase 25 this defaulted to a cwd-relative `logs` while runs wrote nowhere.
+    log_dir = args.log_dir or _app_log_dir()
 
     if args.prune is not None:
         removed = prune_runs(log_dir, keep=args.prune)
@@ -107,7 +130,7 @@ def _cmd_detect(args: argparse.Namespace) -> int:
     from retailvision.utils.logging import configure_logging
     from retailvision.utils.visualise import draw_detections, draw_footer
 
-    configure_logging()
+    configure_logging(**_log_settings())
     output_dir = load_app_config().paths.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -242,7 +265,7 @@ def _cmd_track(args: argparse.Namespace) -> int:
         side_by_side,
     )
 
-    configure_logging()
+    configure_logging(**_log_settings())
     output_dir = load_app_config().paths.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -477,7 +500,7 @@ def _cmd_identify(args: argparse.Namespace) -> int:
     from retailvision.storage.database import open_database
     from retailvision.utils.logging import configure_logging, current_run_id
 
-    configure_logging()
+    configure_logging(**_log_settings())
     output_dir = load_app_config().paths.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -757,7 +780,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="one run id, or a unique prefix of one (default: list every run)",
     )
     logs.add_argument(
-        "--log-dir", type=Path, default=Path("logs"), help="where the run logs are"
+        "--log-dir",
+        type=Path,
+        default=None,
+        help="where the run logs are (default: app.yaml paths.log_dir)",
     )
     logs.add_argument(
         "--limit", type=int, default=15, help="how many runs to list (default: 15)"

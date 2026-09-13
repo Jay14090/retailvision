@@ -29,9 +29,30 @@ __all__ = [
     "vram_verdict",
 ]
 
-# The card, and the budget `config.py` refuses to exceed (D-004).
-GPU_TOTAL_MIB = 4096
-BUDGET_MIB = 3500
+# The card (a hardware fact, declared once in `config.py`) and the budget, which
+# is a CONFIGURED value read from `app.yaml` rather than a second copy of it.
+#
+# Phase 25 found this module carrying its own `GPU_TOTAL_MIB = 4096` and
+# `BUDGET_MIB = 3500` under a comment saying they were "the budget config.py
+# refuses to exceed". They were not read from it, and `scripts/benchmark.py`
+# carried a third copy which it wrote out under the key `vram_budget_mib` while
+# actually holding the CARD TOTAL. That published a headroom of 3954 MiB in
+# `docs/benchmarks/pipeline.md` where the budget leaves 3358 — overstated by
+# 596 MiB, because a duplicated constant drifted from the one that was correct.
+from retailvision.config import GPU_TOTAL_MIB, load_app_config
+
+
+def budget_mib() -> int:
+    """The configured VRAM budget, read at call time, never copied.
+
+    A function rather than a module constant so that editing `app.yaml` changes
+    the verdict — which is what a configured value is for, and was the whole
+    thing the duplicated literal above quietly prevented.
+    """
+    try:
+        return load_app_config().runtime.vram_budget_mib
+    except Exception:  # a report must render without a readable config
+        return 3500
 
 
 # --------------------------------------------------------------------------- #
@@ -176,11 +197,12 @@ def vram_verdict(peak_mib: float) -> str:
     """What a peak figure means against a 4 GiB laptop card."""
     if peak_mib <= 0:
         return "not measured on a CUDA device"
+    budget = budget_mib()
     if peak_mib >= GPU_TOTAL_MIB:
         return f"**OVER the {GPU_TOTAL_MIB} MiB the card has**"
-    if peak_mib >= BUDGET_MIB:
-        return f"over the {BUDGET_MIB} MiB budget, under the {GPU_TOTAL_MIB} MiB ceiling"
-    return f"inside the {BUDGET_MIB} MiB budget"
+    if peak_mib >= budget:
+        return f"over the {budget} MiB budget, under the {GPU_TOTAL_MIB} MiB ceiling"
+    return f"inside the {budget} MiB budget"
 
 
 def _machine_lines(machine: Mapping[str, Any]) -> list[str]:
@@ -514,7 +536,12 @@ def _endtoend_lines(run: Mapping[str, Any], stages: Mapping[str, Any] | None) ->
         f"| Wall clock | {run.get('seconds', 0)} s |",
         f"| Throughput | {run.get('frames_per_second') or 0} frames/s |",
         f"| **Peak VRAM** | **{peak:.1f} MiB** of {GPU_TOTAL_MIB} — {vram_verdict(peak)} |",
-        f"| Headroom | {run.get('headroom_mib', 0)} MiB |",
+        # Derived HERE from the measured peak and the configured budget, rather
+        # than read from the run's stored `headroom_mib`. A derived number frozen
+        # into an artefact keeps whatever constant was current when it was
+        # written; this one had kept 4096 and overstated headroom by 596 MiB.
+        f"| Headroom | {budget_mib() - peak:.1f} MiB against the "
+        f"{budget_mib()} MiB budget |",
         "",
     ]
 

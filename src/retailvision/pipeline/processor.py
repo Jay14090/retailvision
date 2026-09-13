@@ -287,7 +287,13 @@ def resolve_identities(
     crops = [crop for result in results for crop in result.crops]
     if crops:
         with stage(log, "embed", crops=len(crops)):
-            embedder = build_embedder(config.backend)
+            # Only the ONNX backend reads a local file; the other two resolve
+            # their own weights, so they are not handed a path they would reject.
+            embedder = (
+                build_embedder(config.backend, weights=config.resolved_onnx_weights())
+                if config.backend == "onnx-osnet"
+                else build_embedder(config.backend)
+            )
             rejected = 0
             try:
                 batch = 16

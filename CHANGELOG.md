@@ -4,6 +4,34 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Phase 25 — Configuration (COMPLETE)
+
+The seven config files already existed, so this phase audited them. Every key was
+asked three things: is it read, does the code default equal the file, is it
+declared once. Each question failed somewhere (D-033).
+
+**Found and fixed**
+- **No run had written a log file since Phase 01.** `paths.log_dir` and
+  `runtime.log_level` were validated and never applied; every command called
+  `configure_logging()` bare. Now `cli._log_settings()` passes both, and
+  `retailvision logs` / `runlog` default to the same directory instead of a
+  cwd-relative `logs`. Verified with a real run that wrote and listed its log.
+- `detector.confidence` defaulted to 0.25 and `detector.batch` to 1 in code, the
+  values D-023 and D-025 rejected. Now 0.10 and 8.
+- `scripts/benchmark.py` stored the card total as `vram_budget_mib`, overstating
+  headroom by 596 MiB in `docs/benchmarks/pipeline.md`. The report now derives
+  headroom from the configured budget.
+- `GPU_TOTAL_MIB` (3 copies), the VRAM budget (2) and `MIN_FOR_A_RATE` (2) are
+  declared once; `analytics.min_samples_for_a_rate` is a new `app.yaml` key.
+- `reid.onnx_weights` replaces a path literal in `cv/reid.py`; the pose fallback
+  reads its config default.
+- Removed keys nothing read: `paths.data_dir`, `paths.model_dir`, `project:`.
+
+**Added**
+- `docs/configuration.md` — the files, what each value does, and the map from the
+  brief's key names to this project's. `reid.enabled` is refused with its reason.
+- `tests/test_configuration.py` — five rules as build failures.
+
 ### Phase 22 — GPU Optimization (COMPLETE)
 
 What the pipeline costs on this laptop, which lever is worth turning, and — twice

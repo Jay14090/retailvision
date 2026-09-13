@@ -23,8 +23,8 @@ import pytest
 
 from retailvision.config import project_root
 from retailvision.evaluation.performance import (
-    BUDGET_MIB,
     GPU_TOTAL_MIB,
+    budget_mib,
     build_pipeline_report,
     vram_verdict,
 )
@@ -136,15 +136,27 @@ class TestVramVerdict:
         assert "not measured" in vram_verdict(0.0)
 
     def test_inside_the_budget(self):
-        assert "inside" in vram_verdict(BUDGET_MIB - 1)
+        assert "inside" in vram_verdict(budget_mib() - 1)
 
     def test_over_the_budget_but_under_the_ceiling_is_not_silently_fine(self):
-        verdict = vram_verdict(BUDGET_MIB + 1)
+        verdict = vram_verdict(budget_mib() + 1)
         assert "over the" in verdict
-        assert str(BUDGET_MIB) in verdict
+        assert str(budget_mib()) in verdict
 
     def test_over_the_card_is_shouted(self):
         assert "**OVER" in vram_verdict(GPU_TOTAL_MIB + 1)
+
+    def test_the_budget_comes_from_config_not_from_a_copy_of_it(self):
+        """Phase 25. The verdict must follow `app.yaml`, not a literal.
+
+        This module used to carry `BUDGET_MIB = 3500` beside a comment saying it
+        was the budget `config.py` refuses to exceed. It was never read from
+        there, so editing the configured budget moved the guard and left the
+        verdict behind.
+        """
+        from retailvision.config import load_app_config
+
+        assert budget_mib() == load_app_config().runtime.vram_budget_mib
 
 
 # --------------------------------------------------------------------------- #

@@ -29,6 +29,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from retailvision.config import analytics_config
 from retailvision.schemas import MatchState, TransactionMatch
 
 __all__ = [
@@ -40,7 +41,12 @@ __all__ = [
 # Below this many transactions, no rate is reported at all. Chosen to be
 # obviously arbitrary and obviously small: the point is to refuse
 # "100% accurate (n=2)", not to claim that 20 is a sufficient sample.
-MIN_FOR_A_RATE = 20
+#
+# Phase 25: one value, read from `app.yaml`, shared with the reporting floor in
+# `analytics/customer.py`. These two must agree — an evaluation that scores a
+# rate the analytics would have refused to print is measuring something the
+# product does not do — and until Phase 25 nothing made them.
+MIN_FOR_A_RATE = analytics_config().min_samples_for_a_rate
 
 
 @dataclass(slots=True, frozen=True)

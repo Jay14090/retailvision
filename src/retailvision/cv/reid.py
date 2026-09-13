@@ -180,7 +180,11 @@ class OnnxOsnetEmbedder:
                 "pip install 'onnxruntime>=1.20,<2'"
             ) from exc
 
-        self.weights = _resolve(weights, "models/osnet_x0_25_msmt17.onnx")
+        from retailvision.config import ReIDConfig
+
+        # `reid.onnx_weights` in models.yaml; the fallback is that key's declared
+        # default rather than a path literal of its own (Phase 25).
+        self.weights = _resolve(weights, str(ReIDConfig().onnx_weights))
         if not self.weights.exists():
             raise ReIDError(
                 f"OSNet weights not found: {self.weights}\n"

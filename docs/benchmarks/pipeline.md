@@ -194,7 +194,7 @@ So the runs alternate, one configuration then the other, three times each. The t
 | Wall clock | 53.81 s |
 | Throughput | 23.23 frames/s |
 | **Peak VRAM** | **142.0 MiB** of 4096 — inside the 3500 MiB budget |
-| Headroom | 3954.0 MiB |
+| Headroom | 3358.0 MiB against the 3500 MiB budget |
 
 ### Do the models load and release, or sit resident together?
 

@@ -211,25 +211,39 @@ def read_run(path: Path | str) -> RunLog:
     return log
 
 
-def list_runs(log_dir: Path | str = "logs") -> list[Path]:
+def _log_dir(log_dir: Path | str | None) -> Path:
+    """The given directory, or the one runs actually write to (`app.yaml`).
+
+    Not a cwd-relative `"logs"`: that default read a different directory
+    depending on where the command was launched, and Phase 25 found it reading
+    a directory nothing had written to since Phase 01.
+    """
+    if log_dir is not None:
+        return Path(log_dir)
+    from retailvision.config import load_app_config
+
+    return load_app_config().paths.log_dir
+
+
+def list_runs(log_dir: Path | str | None = None) -> list[Path]:
     """Every run log, newest first.
 
     Sorted by name rather than mtime: `new_run_id()` is timestamp-prefixed, so
     the name sorts chronologically and does not lie after a file is copied.
     """
-    directory = Path(log_dir)
+    directory = _log_dir(log_dir)
     if not directory.is_dir():
         return []
     return sorted(directory.glob(LOG_GLOB), key=lambda p: p.name, reverse=True)
 
 
-def find_log(run_id: str, log_dir: Path | str = "logs") -> Path:
+def find_log(run_id: str, log_dir: Path | str | None = None) -> Path:
     """The log for one run id, accepting a unique prefix.
 
     Prefixes are accepted because run ids are timestamp plus six hex characters
     and nobody types those. An ambiguous prefix is an error rather than a guess.
     """
-    directory = Path(log_dir)
+    directory = _log_dir(log_dir)
     exact = directory / f"run-{run_id}.jsonl"
     if exact.exists():
         return exact
@@ -246,7 +260,7 @@ def find_log(run_id: str, log_dir: Path | str = "logs") -> Path:
     return matches[0]
 
 
-def prune_runs(log_dir: Path | str = "logs", *, keep: int = 20) -> list[Path]:
+def prune_runs(log_dir: Path | str | None = None, *, keep: int = 20) -> list[Path]:
     """Delete all but the `keep` newest run logs. Returns what was removed.
 
     Retention is by count rather than by age on purpose: this is a prototype run

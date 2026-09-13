@@ -51,7 +51,7 @@ never productivity and no number is ever asserted without measurement.
 - [x] **Phase 22: GPU Optimization** - Benchmark this machine and stay under 4096 MiB
 - [ ] **Phase 23: Failure Handling** - Every named failure mode degrades gracefully
 - [ ] **Phase 24: Logging** - Structured, level-controlled run logs under `logs/`
-- [ ] **Phase 25: Configuration** - Six YAML files; nothing important hard-coded
+- [x] **Phase 25: Configuration** - Six YAML files; nothing important hard-coded
 - [ ] **Phase 26: Test Suite** - Unit, integration and one end-to-end test on small fixtures
 - [ ] **Phase 27: Demo Mode** - `python -m retailvision demo` runs the whole pipeline reproducibly
 - [ ] **Phase 28: AWS Integration (Optional)** - Lazy, non-blocking S3 export; cloud dashboard deferred
