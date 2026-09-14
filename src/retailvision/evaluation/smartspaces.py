@@ -162,6 +162,105 @@ def calibration_check(scene: Scene, rows: np.ndarray, *, visible_margin_px: int 
     return per_camera
 
 
+def detection_cache_path(
+    cache: Path, scene: Scene, camera: int, weights: str, imgsz: int, stride: int
+) -> Path:
+    model = f"{Path(weights).stem}@{imgsz}"
+    return cache / f"smartspaces-{scene.name}-{camera:04d}-{model}-s{stride}.npz"
+
+
+def detect_camera(
+    scene: Scene,
+    camera: int,
+    cache: Path,
+    *,
+    weights: str,
+    imgsz: int,
+    stride: int = 3,
+    batch: int = 8,
+    floor: float = 0.01,
+    force: bool = False,
+) -> Path:
+    """Detect every `stride`-th frame of one camera once, keep boxes above `floor`, cache them.
+
+    Frames are indexed by their position in the video, which is the ground truth's
+    frame number (checked on scene 071: offset 0 matches best). Skipped frames are
+    grabbed, not decoded, so a stride costs decoding only for the frames it keeps.
+    """
+    import time
+
+    import cv2
+
+    from retailvision.config import load_models_config
+    from retailvision.cv.detector import build_detector
+
+    path = detection_cache_path(cache, scene, camera, weights, imgsz, stride)
+    if path.exists() and not force:
+        return path
+    config = load_models_config().detector.model_copy(
+        update={"confidence": floor, "weights": Path(weights), "imgsz": imgsz}
+    )
+    frames: list[int] = []
+    counts: list[int] = []
+    boxes: list[tuple[float, float, float, float]] = []
+    scores: list[float] = []
+    started = time.perf_counter()
+    capture = cv2.VideoCapture(str(scene.video(camera)))
+    try:
+        with build_detector(config) as detector:  # type: ignore[attr-defined]
+            pending: list[np.ndarray] = []
+
+            def flush() -> None:
+                for detections in detector.detect_batch(pending):
+                    counts.append(len(detections))
+                    boxes.extend(d.bbox for d in detections)
+                    scores.extend(d.confidence for d in detections)
+                pending.clear()
+
+            index = 0
+            while True:
+                if index % stride:
+                    if not capture.grab():
+                        break
+                else:
+                    ok, image = capture.read()
+                    if not ok:
+                        break
+                    frames.append(index)
+                    pending.append(image)
+                    if len(pending) >= batch:
+                        flush()
+                index += 1
+            if pending:
+                flush()
+    finally:
+        capture.release()
+    cache.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        path,
+        frames=np.asarray(frames, dtype=np.int32),
+        counts=np.asarray(counts, dtype=np.int32),
+        boxes=np.asarray(boxes, dtype=np.float32).reshape(-1, 4),
+        scores=np.asarray(scores, dtype=np.float32),
+        decoded_frames=np.int32(index),
+        seconds=np.float32(time.perf_counter() - started),
+    )
+    return path
+
+
+def load_detections(path: Path) -> dict[int, tuple[np.ndarray, np.ndarray]]:
+    """A detection cache -> {frame: (boxes xyxy, scores)}."""
+    data = np.load(path)
+    offsets = np.concatenate(([0], np.cumsum(data["counts"])))
+    return {
+        int(frame): (
+            data["boxes"][offsets[i] : offsets[i + 1]],
+            data["scores"][offsets[i] : offsets[i + 1]],
+        )
+        for i, frame in enumerate(data["frames"])
+    }
+
+
 def self_check(rows: np.ndarray) -> dict:
     """The truth scored as its own prediction must be perfect, or the scorer is wrong."""
     truth = floor_truth(rows)

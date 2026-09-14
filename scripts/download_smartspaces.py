@@ -22,6 +22,7 @@ import json
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = "nvidia/PhysicalAI-SmartSpaces"
@@ -88,20 +89,31 @@ def fetch(entry: dict, target: Path, attempts: int = 20) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("scenes", nargs="+", type=int, choices=list(RETAIL_SCENES))
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="files fetched at once; the host limits each connection, not the total",
+    )
     args = parser.parse_args()
     for scene in args.scenes:
         files = list_files(scene)
         total = sum(e["size"] for e in files)
         print(f"scene_{scene:03d}: {len(files)} files, {total / 2**30:.2f} GiB", flush=True)
-        for entry in files:
+
+        def one(entry: dict, scene: int = scene) -> None:
             relative = entry["path"].split(f"scene_{scene:03d}/", 1)[1]
             target = ROOT / f"scene_{scene:03d}" / relative
             if target.exists() and target.stat().st_size == entry["size"]:
-                continue
+                return
             started = time.perf_counter()
             fetch(entry, target)
             rate = entry["size"] / 2**20 / max(time.perf_counter() - started, 1e-3)
             print(f"  ok {relative} {entry['size'] / 2**20:.0f} MiB {rate:.1f} MiB/s", flush=True)
+
+        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+            for future in [pool.submit(one, entry) for entry in files]:
+                future.result()
         print(f"scene_{scene:03d}: complete, every file hash-checked", flush=True)
     return 0
 

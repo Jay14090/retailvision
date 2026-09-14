@@ -16,9 +16,11 @@ All meaningful project changes. Newest first.
   calibration check. **Scene 071:** 31 people, 23,992 frames; truth against itself IDF1 1.0;
   true boxes' bottom edges land a median 0.14-0.31 m from the true position, but 13.4% land
   over 1 m away — people cut off by shelves.
-- **Prototype (scene 071, not shipped):** placing a shelf-cut person by their head, using the
-  camera's projection matrix and a 1.772 m head height, cuts >1 m foot errors to 2.96% and the
-  95th percentile from 3.49 m to 0.65 m. To be checked on 072-075.
+- `spatial/foot.py`: placing a shelf-cut person by their head, using the camera's projection
+  matrix and a 1.772 m head height. On scene 071's true boxes with their top inside the frame
+  it cuts >1 m foot errors from 13.37% to 2.96% (p95 3.49 m -> 0.65 m); boxes cut by the top of
+  the frame stay 13.8% over 1 m and are marked `uncertain`; over all boxes 4.73%. Constants
+  from scene 071, to be checked on 072-075. Not yet used by the pipeline.
 - **Detector (not applied):** yolo11s at 640, chosen on WiseNET set 1, raises held-out set-2
   recall 0.536 -> 0.842 (F1 0.675 -> 0.823). `config/models.yaml` unchanged until CAVIAR and
   MOT17 are re-checked.

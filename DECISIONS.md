@@ -2184,9 +2184,13 @@ frame: median height 76-103 px against about 260 px for accurate boxes, squatter
 not feet. Because the calibration carries a full projection matrix, the head gives the position
 instead: the median head height of accurate boxes is 1.772 m (IQR 1.71-1.83); where a box is
 shorter than 0.8 of a 1.772 m person standing at its bottom point, solve for the floor point under
-the head. On scene 071 this cuts foot points more than 1 m out from **13.37% to 2.96%**, and the
-95th percentile from 3.49 m to 0.65 m. Both numbers (1.772 m, 0.8) came from scene 071, a
-development scene; they are checked on 072-075 before anything ships, and never set on 076-080.
+the head (`spatial/foot.py`). On scene 071's boxes **whose top is inside the frame** (83.7% of
+them) this cuts foot points more than 1 m out from **13.37% to 2.96%**, and the 95th percentile
+from 3.49 m to 0.65 m. Boxes cut by the **top** of the frame (16.3%) have no end that gives a
+height; 13.8% of them stay more than 1 m out, so over all boxes the rate is 4.73% (median 0.162 m,
+p95 0.94 m). Those are marked `uncertain` for fusion to down-weight rather than claimed fixed.
+Both constants (1.772 m, 0.8) came from scene 071, a development scene; they are checked on
+072-075 before anything ships, and never set on 076-080.
 
 **A detector finding on the way (not yet applied).** Chosen on WiseNET set 1 and then checked on
 set 2, which played no part in the choice: yolo11s at 640 raises set-2 recall from 0.536 to 0.842

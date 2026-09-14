@@ -86,6 +86,7 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | cv | `retailvision/cv/activity.py` | pose + motion features to described states, never to effort |
 | cv | `retailvision/cv/demographics.py` | the seam only; ships disabled, answers UNKNOWN (D-017) |
 | spatial | `retailvision/spatial/homography.py` | pixels to floor metres per camera |
+| spatial | `retailvision/spatial/foot.py` | where a person stands from a box and a 3x4 projection: by the head when shelves hide the feet (D-046) |
 | spatial | `retailvision/spatial/zones.py` | floor points to named zones, with distance to the nearest edge |
 | identity | `retailvision/identity/global_identity.py` | weighted cross-camera matching with vetoes; AMBIGUOUS starts a new identity |
 | identity | `retailvision/identity/employee.py` | employee registry, heuristic, manual assignment, `unclassifiable` (D-015) |
