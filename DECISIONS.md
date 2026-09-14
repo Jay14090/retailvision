@@ -2308,6 +2308,27 @@ exactly (0.751) and lets linking experiments run without importing PyTorch — o
 tracker import alone (1.22 GB) was enough for the system to stop jobs. **Chosen for scene 072
 before it is scored:** similarity 0.7, 7 m, 80 frames, `placement="path"`.
 
+**Scene 072, scored with that setting (round 10).** Development scene 072 (34 people, 6,182
+tracklets) gives **IDF1 0.686** (IDP 0.698, IDR 0.675; floor precision 0.830, recall 0.805; MOTA
+0.636; 61 identities for 34 people) — 0.112 below scene 071. The rest of the shortlist was scored
+beside it: 5 m / 160 frames 0.725, 5 m / 40 frames 0.636, mean placement 7 m / 80 frames 0.668,
+similarity 0.75 0.686. Path placement beats the mean again (+0.018), so that finding holds on a
+second scene; the setting that looked best on 071 did not. **Setting for the held-out scenes,
+chosen on 071 and 072 together before either held-out scene is scored:** the best mean over both
+development scenes — similarity 0.7, 5 m, 160 frames, `placement="path"` (mean 0.760, against 0.742
+for 7 m / 80 frames). Scenes 076 and 077 are scored once with it, and 7 m / 80 frames is reported
+beside it because it was the earlier pre-registered choice.
+
+**Held-out scene 076, scored once.** 31 people, 4,880 tracklets, yolo11n at 640 px every third
+frame. With the setting above: **IDF1 0.730** (IDP 0.759, IDR 0.703; floor precision 0.841,
+recall 0.781; MOTA 0.630; 56 identities for 31 people). The earlier 7 m / 80 frames choice gives
+0.738 — within 0.01, so the choice between them does not matter much. The first attempt was
+stopped by the system while computing appearance vectors, before any score existed; the rerun
+reused the saved tracklets and is the only scoring run. The figure sits between the two
+development scenes (0.798, 0.686), so there is no sign the setting was over-fitted to them. It is
+0.17 short of the 0.90 target, and the gap is in the design, not the settings: whatever setting is
+used, identities are still split (about 1.8 per person) and one in five people-frames is missed.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in

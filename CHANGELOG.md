@@ -6,6 +6,14 @@ All meaningful project changes. Newest first.
 
 ### Rethink — every person on the floor plan, on a store with one id across 16 cameras (post-roadmap, D-046)
 
+- **Scene 072 (second development scene), setting fixed on 071 beforehand:** IDF1 0.686, floor
+  precision 0.830 / recall 0.805, MOTA 0.636 (071: 0.798). Path placement beats the mean on 072
+  too. Held-out setting chosen on 071+072 together before 076/077 are scored: similarity 0.7,
+  5 m / 160 frames, path placement (mean IDF1 0.760 over the two).
+- **Held-out scene 076, scored once:** IDF1 **0.730**, floor precision 0.841 / recall 0.781,
+  MOTA 0.630, 56 identities for 31 people (earlier 7 m / 80 frames choice: 0.738). Target 0.90
+  not reached.
+
 - **Dataset:** NVIDIA PhysicalAI-SmartSpaces retail scenes 071-080 (CC-BY-4.0, synthetic).
   `scripts/download_smartspaces.py` fetches a scene with every file checked against its
   published SHA-256. Scenes 071-075 choose settings; 076-080 are scored once.
