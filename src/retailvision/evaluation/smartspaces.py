@@ -1,0 +1,185 @@
+"""NVIDIA PhysicalAI-SmartSpaces retail store: every person, on the floor plan. D-046.
+
+Acquired by `scripts/download_smartspaces.py` from Hugging Face
+`nvidia/PhysicalAI-SmartSpaces` (CC-BY-4.0). Scenes 071-080 of
+`MTMC_Tracking_2024/test` are one retail store (with a back storage room people can
+walk into), each watched by 16 calibrated 1080p cameras.
+
+What the ground truth is, read from the files before this module was written:
+
+- `ground_truth.txt` is one line per person per camera per frame:
+  `camera person frame x y w h x_world y_world` — a pixel box `xywh`, and the
+  person's floor position in metres. **The person id is the same on every camera**,
+  which is what lets this measure the thing the product promises: one identity per
+  shopper for the whole store.
+- Each `camera_NNNN/calibration.json` carries a 3x4 projection matrix and the 3x3
+  homography from floor metres `(x, y, 1)` to pixels (its columns 0, 1 and 3).
+- The dataset README marks `scene_071/camera_0649` as corrupt (its video is 262 KB);
+  it is excluded, never scored.
+
+It is **synthetic** (Omniverse): it says whether a method can track everyone on a
+floor, not how it does on real CCTV. Settings are chosen on `DEVELOPMENT_SCENES`
+and reported once on `HELD_OUT_SCENES`.
+
+Scoring follows the AI City Challenge 2024 protocol: the floor tracks of a scene,
+one position per person per frame (the first camera's line, as the official
+scorer's `drop_duplicates` keeps), matched within 1 m.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from retailvision.evaluation.tracking_metrics import (
+    FramePositions,
+    evaluate_floor_tracking,
+)
+
+__all__ = [
+    "CORRUPT_CAMERAS",
+    "DEVELOPMENT_SCENES",
+    "HELD_OUT_SCENES",
+    "RETAIL_SCENES",
+    "Scene",
+    "calibration_check",
+    "find_scenes",
+    "floor_truth",
+    "load_ground_truth",
+    "pixel_to_floor",
+    "self_check",
+]
+
+RETAIL_SCENES = tuple(range(71, 81))
+DEVELOPMENT_SCENES = (71, 72, 73, 74, 75)
+HELD_OUT_SCENES = (76, 77, 78, 79, 80)
+#: Named corrupt by the dataset's own README.
+CORRUPT_CAMERAS = frozenset({649})
+
+DATASET = "NVIDIA PhysicalAI-SmartSpaces MTMC_Tracking_2024, retail scenes (CC-BY-4.0, synthetic)"
+COLUMNS = ("camera", "person", "frame", "x", "y", "w", "h", "x_world", "y_world")
+CAMERA, PERSON, FRAME, X, Y, W, H, XW, YW = range(9)
+
+
+@dataclass(frozen=True, slots=True)
+class Scene:
+    number: int
+    root: Path
+
+    @property
+    def name(self) -> str:
+        return f"scene_{self.number:03d}"
+
+    @property
+    def ground_truth(self) -> Path:
+        return self.root / "ground_truth.txt"
+
+    def cameras(self) -> list[int]:
+        """Cameras with a video on disk, the corrupt one left out."""
+        found = []
+        for folder in self.root.glob("camera_*"):
+            camera = int(folder.name.split("_")[1])
+            if camera not in CORRUPT_CAMERAS and (folder / "video.mp4").exists():
+                found.append(camera)
+        return sorted(found)
+
+    def video(self, camera: int) -> Path:
+        return self.root / f"camera_{camera:04d}" / "video.mp4"
+
+    def homography(self, camera: int) -> np.ndarray:
+        """Floor metres `(x, y, 1)` -> pixels."""
+        path = self.root / f"camera_{camera:04d}" / "calibration.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return np.asarray(data["homography matrix"], dtype=np.float64)
+
+
+def find_scenes(root: Path, numbers: tuple[int, ...] = RETAIL_SCENES) -> list[Scene]:
+    """Scenes on disk whose ground truth has finished downloading."""
+    scenes = [Scene(n, root / f"scene_{n:03d}") for n in numbers]
+    return [s for s in scenes if s.ground_truth.exists()]
+
+
+def load_ground_truth(path: Path) -> np.ndarray:
+    """`ground_truth.txt` -> float array, one row per line, `COLUMNS` order."""
+    with path.open(encoding="utf-8") as handle:
+        width = len(handle.readline().split())
+    if width != len(COLUMNS):
+        raise ValueError(f"{path}: {width} columns, expected {len(COLUMNS)}")
+    values = np.fromfile(path, sep=" ")
+    if values.size % width:
+        raise ValueError(f"{path}: truncated ({values.size} values)")
+    return values.reshape(-1, width)
+
+
+def floor_truth(rows: np.ndarray) -> dict[int, list[tuple[int, tuple[float, float]]]]:
+    """One floor position per (frame, person): the first line, as the official scorer keeps."""
+    keys = rows[:, FRAME].astype(np.int64) * 1_000_000 + rows[:, PERSON].astype(np.int64)
+    _, first = np.unique(keys, return_index=True)
+    unique = rows[np.sort(first)]
+    frames: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for frame, person, xw, yw in unique[:, [FRAME, PERSON, XW, YW]].tolist():
+        frames.setdefault(int(frame), []).append((int(person), (xw, yw)))
+    return frames
+
+
+def pixel_to_floor(homography: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Pixels -> floor metres through the inverse of a floor-to-pixel homography."""
+    points = np.stack([np.asarray(u, float), np.asarray(v, float), np.ones(np.size(u))], axis=0)
+    floor = np.linalg.inv(homography) @ points
+    return (floor[:2] / floor[2]).T
+
+
+def calibration_check(scene: Scene, rows: np.ndarray, *, visible_margin_px: int = 2) -> dict:
+    """Where the bottom-centre of each true box lands on the floor, against the true position.
+
+    It measures two things at once: that the homography runs the way this module
+    assumes, and how far a box's bottom edge is from where the dataset says the
+    person stands — the error the pipeline's own foot estimate inherits before any
+    detector is involved. Boxes touching the bottom of the frame are left out: their
+    bottom edge is the frame, not the feet.
+    """
+    per_camera = {}
+    for camera in scene.cameras():
+        sel = rows[(rows[:, CAMERA] == camera)]
+        if not len(sel):
+            continue
+        bottom = sel[:, Y] + sel[:, H]
+        sel = sel[bottom < 1080 - visible_margin_px]
+        if not len(sel):
+            continue
+        floor = pixel_to_floor(
+            scene.homography(camera), sel[:, X] + sel[:, W] / 2, sel[:, Y] + sel[:, H]
+        )
+        error = np.linalg.norm(floor - sel[:, [XW, YW]], axis=1)
+        per_camera[camera] = {
+            "boxes": len(sel),
+            "median_m": round(float(np.median(error)), 3),
+            "p95_m": round(float(np.percentile(error, 95)), 3),
+        }
+    return per_camera
+
+
+def self_check(rows: np.ndarray) -> dict:
+    """The truth scored as its own prediction must be perfect, or the scorer is wrong."""
+    truth = floor_truth(rows)
+    frames = [
+        FramePositions(
+            frame_index=frame,
+            gt_ids=[p for p, _ in people],
+            gt_points=[xy for _, xy in people],
+            pred_ids=[p + 10_000 for p, _ in people],
+            pred_points=[xy for _, xy in people],
+        )
+        for frame, people in truth.items()
+    ]
+    result = evaluate_floor_tracking(frames)
+    return {
+        "frames": len(frames),
+        "people": len({p for people in truth.values() for p, _ in people}),
+        "idf1": round(result.idf1, 4),
+        "mota": round(result.mota, 4),
+        "id_switches": result.id_switches,
+    }

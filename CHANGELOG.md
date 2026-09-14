@@ -4,6 +4,25 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Rethink — every person on the floor plan, on a store with one id across 16 cameras (post-roadmap, D-046)
+
+- **Dataset:** NVIDIA PhysicalAI-SmartSpaces retail scenes 071-080 (CC-BY-4.0, synthetic).
+  `scripts/download_smartspaces.py` fetches a scene with every file checked against its
+  published SHA-256. Scenes 071-075 choose settings; 076-080 are scored once.
+- **Measure:** `tracking_metrics.evaluate_floor_tracking` — IDF1 and MOTA on floor positions
+  within 1 m, the AI City 2024 rule. Shares the box scorer's bookkeeping; existing tracking
+  figures unchanged.
+- `evaluation/smartspaces.py`: ground truth, calibration, the scorer's self-check and a
+  calibration check. **Scene 071:** 31 people, 23,992 frames; truth against itself IDF1 1.0;
+  true boxes' bottom edges land a median 0.14-0.31 m from the true position, but 13.4% land
+  over 1 m away — people cut off by shelves.
+- **Prototype (scene 071, not shipped):** placing a shelf-cut person by their head, using the
+  camera's projection matrix and a 1.772 m head height, cuts >1 m foot errors to 2.96% and the
+  95th percentile from 3.49 m to 0.65 m. To be checked on 072-075.
+- **Detector (not applied):** yolo11s at 640, chosen on WiseNET set 1, raises held-out set-2
+  recall 0.536 -> 0.842 (F1 0.675 -> 0.823). `config/models.yaml` unchanged until CAVIAR and
+  MOT17 are re-checked.
+
 ### WiseNET — a second real dataset, run through the model and watched by eye (post-roadmap, D-045)
 
 - `evaluation/wisenet.py` + `python scripts/evaluate.py wisenet`: detection, per-camera

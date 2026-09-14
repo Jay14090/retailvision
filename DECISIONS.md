@@ -2133,3 +2133,75 @@ to check it against. MMPTrack, when it arrives, is where it gets tested.
 
 **Not claimed.** A university building, not a shop; five and five people per set; no retail
 behaviour, dwell or conversion is measured by any of this.
+
+## D-046 — Rethink: track every person on the floor, measured on a store with one id across 16 cameras
+
+**Date:** 2026-09-14 · **Status:** Accepted (stage A done; stages B-F open) · (post-roadmap)
+
+**Context.** The project owner asked for every person to be mapped and tracked at about 90%,
+rethought from scratch, and — expecting no reply from MMPTrack — for the best dataset available
+instead. The measured state argued the current design cannot get there:
+
+- **Per-camera tracking is capped by per-camera detection.** On WiseNET's office cameras,
+  yolo11n recall stays at 0.57 and 0.45 even at confidence 0.01 (precision 0.28): the people
+  are not in the detector's output at any threshold.
+- **Appearance does not separate people** (D-045: different people 0.581 against a 0.55
+  threshold).
+- **No benchmark so far matched the product's problem** — overlapping calibrated cameras over
+  one floor with one identity per person. MOT17 is a street, Market-1501 photographs, CAVIAR
+  numbers ids per view, WiseNET's cameras barely overlap and carry no floor mapping.
+
+Published systems near 90% all fuse overlapping views on the ground plane: WILDTRACK IDF1 95.9
+(SCFusion), MMPTrack challenge best 88.18 over five venues; MMPTrack's retail venue is the hard
+one (MCTR IDF1 58.5, per-view recall 54% rising to 89% only when views combine).
+
+**Decision 1 — the dataset.** NVIDIA PhysicalAI-SmartSpaces, `MTMC_Tracking_2024/test` scenes
+071-080: one retail store (plus a back storage room), CC-BY-4.0, no request form. Read from the
+files, not the card: 16 calibrated 1080p cameras per scene; `ground_truth.txt` gives a pixel box,
+**one person id valid on every camera**, and the floor position in metres; each camera's
+calibration holds a 3x4 projection matrix and the floor-to-pixel homography. It is **synthetic**
+(Omniverse), so it measures whether a method works, never how it does on real CCTV.
+Scenes 071-075 are for choosing; 076-080 are scored once. `scripts/download_smartspaces.py`
+checks every file against the SHA-256 Hugging Face publishes and skips the 2025-format JSON
+duplicate of the ground truth. `scene_071/camera_0649` is excluded (the dataset README calls it
+corrupt; 262 KB).
+
+**Decision 2 — the measure.** `tracking_metrics.evaluate_floor_tracking`: IDF1, switches and
+MOTA on floor positions, matched within 1 m — TrackEval's `MotChallenge3DLocation` rule
+(`max(0, 1 - d / 2)` at a 0.5 cut), which the official AI City 2024 scorer uses. It shares the
+box scorer's bookkeeping line for line (`_evaluate_tracks`, `_associate`); only the match rule
+differs, and every existing tracking figure is unchanged (the full suite passes).
+
+**Stage A, measured on scene 071.** 1,371,078 ground-truth rows, 23,992 frames, 31 people. The
+truth scored as its own prediction gives IDF1 1.0, MOTA 1.0, 0 switches. Through each camera's
+homography, the bottom-centre of the **true** box lands a median 0.14-0.31 m from the true
+position on all 16 cameras — so the calibration runs the way the code assumes — but 13.4% of
+boxes land more than 1 m away, up to 44% on camera 642.
+
+**The finding that shapes the design.** Those boxes are **people cut off by shelves**, not by the
+frame: median height 76-103 px against about 260 px for accurate boxes, squatter (height/width
+1.7-2.3 against 2.7-3.2), and no more likely to touch a frame edge. Their bottom edge is a shelf,
+not feet. Because the calibration carries a full projection matrix, the head gives the position
+instead: the median head height of accurate boxes is 1.772 m (IQR 1.71-1.83); where a box is
+shorter than 0.8 of a 1.772 m person standing at its bottom point, solve for the floor point under
+the head. On scene 071 this cuts foot points more than 1 m out from **13.37% to 2.96%**, and the
+95th percentile from 3.49 m to 0.65 m. Both numbers (1.772 m, 0.8) came from scene 071, a
+development scene; they are checked on 072-075 before anything ships, and never set on 076-080.
+
+**A detector finding on the way (not yet applied).** Chosen on WiseNET set 1 and then checked on
+set 2, which played no part in the choice: yolo11s at 640 raises set-2 recall from 0.536 to 0.842
+(precision 0.913 to 0.804, F1 0.675 to 0.823) at the shipped confidence 0.10, for 152 MiB peak
+VRAM. yolo11n at 960 and 1280 gained less on set 1 (F1 0.627, 0.625, against 0.687 for yolo11s at
+640); yolo11s at 960 gained 0.019 more F1 and breaks the configured 640 cap. `config/models.yaml`
+is **not** changed by this ADR: a detector change re-derives every published figure and the demo
+fingerprint, and it is checked on CAVIAR and MOT17 first.
+
+**Plan.** B: today's pipeline, unchanged, on 071-075 for a starting number. C: floor-first
+tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
+metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;
+target floor IDF1 ≥ 0.90, published whatever it is. E: WILDTRACK for a real overlapping-camera
+check; CAVIAR and WiseNET must not regress. F: zones, journeys, POS and dashboard on floor tracks.
+
+**Not claimed.** Nothing about real CCTV from a synthetic store; nothing about stores whose cameras
+do not overlap, where view fusion has nothing to fuse; no tracking number exists yet for the new
+design.

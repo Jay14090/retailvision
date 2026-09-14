@@ -37,7 +37,7 @@ Three protocol decisions worth stating, because each changes the numbers:
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -48,13 +48,17 @@ if TYPE_CHECKING:
     from retailvision.schemas import BBox
 
 __all__ = [
+    "FLOOR_MATCH_DISTANCE_M",
     "DetectionResult",
     "FrameDetections",
+    "FramePositions",
     "FrameTracks",
     "TrackingResult",
     "average_precision",
     "evaluate_detection",
+    "evaluate_floor_tracking",
     "evaluate_tracking",
+    "floor_similarity",
     "iou_matrix",
     "mean_average_precision",
 ]
@@ -393,6 +397,52 @@ class TrackingResult:
         }
 
 
+def _associate(
+    similarity: np.ndarray,
+    gt_ids: Sequence[int],
+    pred_ids: Sequence[int],
+    threshold: float,
+    previous: Mapping[int, int],
+) -> tuple[dict[int, int], list[float], set[int], set[int]]:
+    """CLEAR-MOT association on any similarity (IoU for boxes, distance for floor points).
+
+    `similarity[i, j]` is ground truth i against prediction j, higher is better, and a
+    pair counts only at `threshold` or above. Returns the gt_id -> pred_id mapping, the
+    similarity of each match, and the matched row and column indices.
+    """
+    gt_index = {gid: i for i, gid in enumerate(gt_ids)}
+    pred_index = {pid: j for j, pid in enumerate(pred_ids)}
+
+    matches: dict[int, int] = {}
+    overlaps: list[float] = []
+    used_gt: set[int] = set()
+    used_pred: set[int] = set()
+
+    for gt_id, pred_id in previous.items():
+        i, j = gt_index.get(gt_id), pred_index.get(pred_id)
+        if i is None or j is None or similarity[i, j] < threshold:
+            continue
+        matches[gt_id] = pred_id
+        overlaps.append(float(similarity[i, j]))
+        used_gt.add(i)
+        used_pred.add(j)
+
+    free_gt = [i for i in range(len(gt_ids)) if i not in used_gt]
+    free_pred = [j for j in range(len(pred_ids)) if j not in used_pred]
+    if free_gt and free_pred:
+        sub = similarity[np.ix_(free_gt, free_pred)]
+        rows, cols = linear_sum_assignment(-sub)
+        for r, c in zip(rows, cols, strict=True):
+            if sub[r, c] < threshold:
+                continue
+            i, j = free_gt[r], free_pred[c]
+            matches[gt_ids[i]] = pred_ids[j]
+            overlaps.append(float(similarity[i, j]))
+            used_gt.add(i)
+            used_pred.add(j)
+    return matches, overlaps, used_gt, used_pred
+
+
 def _frame_associations(
     frame: FrameTracks, iou_threshold: float, previous: Mapping[int, int]
 ) -> tuple[dict[int, int], list[float], int, int]:
@@ -408,36 +458,9 @@ def _frame_associations(
     identity switch it never made.
     """
     ious = iou_matrix(frame.gt_boxes, frame.pred_boxes)
-    gt_index = {gid: i for i, gid in enumerate(frame.gt_ids)}
-    pred_index = {pid: j for j, pid in enumerate(frame.pred_ids)}
-
-    matches: dict[int, int] = {}
-    overlaps: list[float] = []
-    used_gt: set[int] = set()
-    used_pred: set[int] = set()
-
-    for gt_id, pred_id in previous.items():
-        i, j = gt_index.get(gt_id), pred_index.get(pred_id)
-        if i is None or j is None or ious[i, j] < iou_threshold:
-            continue
-        matches[gt_id] = pred_id
-        overlaps.append(float(ious[i, j]))
-        used_gt.add(i)
-        used_pred.add(j)
-
-    free_gt = [i for i in range(len(frame.gt_boxes)) if i not in used_gt]
-    free_pred = [j for j in range(len(frame.pred_boxes)) if j not in used_pred]
-    if free_gt and free_pred:
-        sub = ious[np.ix_(free_gt, free_pred)]
-        rows, cols = linear_sum_assignment(-sub)
-        for r, c in zip(rows, cols, strict=True):
-            if sub[r, c] < iou_threshold:
-                continue
-            i, j = free_gt[r], free_pred[c]
-            matches[frame.gt_ids[i]] = frame.pred_ids[j]
-            overlaps.append(float(ious[i, j]))
-            used_gt.add(i)
-            used_pred.add(j)
+    matches, overlaps, used_gt, used_pred = _associate(
+        ious, frame.gt_ids, frame.pred_ids, iou_threshold, previous
+    )
 
     unmatched_pred_idx = [j for j in range(len(frame.pred_boxes)) if j not in used_pred]
     if frame.ignore_boxes and unmatched_pred_idx:
@@ -505,6 +528,19 @@ def evaluate_tracking(
     frames: Iterable[FrameTracks], *, iou_threshold: float = 0.5
 ) -> TrackingResult:
     """IDF1, ID switches, MOTA and MOTP for one annotated sequence."""
+    return _evaluate_tracks(
+        frames,
+        lambda frame, previous: _frame_associations(frame, iou_threshold, previous),
+        iou_threshold,
+    )
+
+
+def _evaluate_tracks(
+    frames: Iterable[FrameTracks | FramePositions],
+    associate: Callable[[object, Mapping[int, int]], tuple[dict[int, int], list[float], int, int]],
+    threshold: float,
+) -> TrackingResult:
+    """The CLEAR-MOT and IDF1 bookkeeping, whichever rule decides that two things match."""
     frames = sorted(frames, key=lambda f: f.frame_index)
 
     previous: dict[int, int] = {}
@@ -520,9 +556,7 @@ def evaluate_tracking(
     was_tracked: dict[int, bool] = {}
 
     for frame in frames:
-        matches, overlaps, unmatched_pred, unmatched_gt = _frame_associations(
-            frame, iou_threshold, previous
-        )
+        matches, overlaps, unmatched_pred, unmatched_gt = associate(frame, previous)
 
         for gt_id, pred_id in matches.items():
             overlap[(gt_id, pred_id)] += 1
@@ -541,8 +575,8 @@ def evaluate_tracking(
         tp += len(matches)
         fp += unmatched_pred
         fn += unmatched_gt
-        gt_total += len(frame.gt_boxes)
-        pred_total += len(frame.pred_boxes)
+        gt_total += len(frame.gt_ids)
+        pred_total += len(frame.pred_ids)
         distances.extend(overlaps)
 
         # Carry every match forward, including ones this frame did not see, so a
@@ -572,5 +606,73 @@ def evaluate_tracking(
         frames=len(frames),
         gt_identities=len(gt_counts),
         pred_identities=len(pred_counts),
-        iou_threshold=iou_threshold,
+        iou_threshold=threshold,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Tracking on the floor plan
+# --------------------------------------------------------------------------- #
+
+#: A floor position within this distance of the truth is the same person. 1 m is the
+#: AI City Challenge multi-camera protocol: TrackEval's MotChallenge3DLocation with
+#: zero_distance 2.0 and a 0.5 similarity cut, which is exactly a 1 m radius.
+FLOOR_MATCH_DISTANCE_M = 1.0
+
+Point = tuple[float, float]
+
+
+@dataclass(slots=True)
+class FramePositions:
+    """One frame's tracked floor positions and ground-truth positions, in metres."""
+
+    frame_index: int
+    pred_points: list[Point] = field(default_factory=list)
+    pred_ids: list[int] = field(default_factory=list)
+    gt_points: list[Point] = field(default_factory=list)
+    gt_ids: list[int] = field(default_factory=list)
+
+
+def floor_similarity(
+    gt_points: Sequence[Point],
+    pred_points: Sequence[Point],
+    max_distance_m: float = FLOOR_MATCH_DISTANCE_M,
+) -> np.ndarray:
+    """`max(0, 1 - d / (2 * max_distance_m))`: 1 on the truth, exactly 0.5 at the radius.
+
+    The same formula TrackEval uses, so a match here is a match there.
+    """
+    if not len(gt_points) or not len(pred_points):
+        return np.zeros((len(gt_points), len(pred_points)), dtype=np.float64)
+    gt = np.asarray(gt_points, dtype=np.float64).reshape(-1, 2)
+    pred = np.asarray(pred_points, dtype=np.float64).reshape(-1, 2)
+    distance = np.linalg.norm(gt[:, None, :] - pred[None, :, :], axis=2)
+    return np.maximum(0.0, 1.0 - distance / (2.0 * max_distance_m))
+
+
+def evaluate_floor_tracking(
+    frames: Iterable[FramePositions], *, max_distance_m: float = FLOOR_MATCH_DISTANCE_M
+) -> TrackingResult:
+    """IDF1, ID switches and MOTA for identities tracked on the floor plan.
+
+    The bookkeeping is `evaluate_tracking`'s, line for line; only the match rule
+    differs — a position within `max_distance_m` of the truth instead of a box
+    overlap. In the result, `iou_threshold` holds that rule's similarity cut (0.5)
+    and `motp` the mean similarity of matched pairs (1.0 = on the truth).
+    """
+
+    def associate(
+        frame: FramePositions, previous: Mapping[int, int]
+    ) -> tuple[dict[int, int], list[float], int, int]:
+        similarity = floor_similarity(frame.gt_points, frame.pred_points, max_distance_m)
+        matches, overlaps, used_gt, used_pred = _associate(
+            similarity, frame.gt_ids, frame.pred_ids, 0.5, previous
+        )
+        return (
+            matches,
+            overlaps,
+            len(frame.pred_ids) - len(used_pred),
+            len(frame.gt_ids) - len(used_gt),
+        )
+
+    return _evaluate_tracks(frames, associate, 0.5)
