@@ -2329,6 +2329,31 @@ development scenes (0.798, 0.686), so there is no sign the setting was over-fitt
 0.17 short of the 0.90 target, and the gap is in the design, not the settings: whatever setting is
 used, identities are still split (about 1.8 per person) and one in five people-frames is missed.
 
+**Where the rest goes (development scenes only, after the held-out score).** Truth used only to
+diagnose, from saved tracklets:
+
+| | 071 | 072 |
+|---|---|---|
+| true person-frames with any tracklet point within 1 m | 0.901 | 0.868 |
+| tracklets at least 90% one person | 0.900 | 0.855 |
+| cross-camera groups at least 90% one person | 0.821 | 0.749 |
+
+On 072 the uncovered 13.2% splits into: not detected by any camera 5.8% (69% of those seen by at
+most one camera), detected but every placement over 1 m away 6.1%, placed well but dropped by the
+tracker 1.3%. Among all detections matched to a true box, today's foot/head choice puts 5.2% (071)
+and 11.4% (072) over 1 m, while the better of the two candidates would leave only 0.9% and 2.4% —
+so the *choice*, not the geometry, fails; box shape does not separate the cases.
+
+Two choice rules were tried. Along each tracklet's path (two-state Viterbi, a person cannot jump):
+4.5% -> 3.8% on 071, 10.4% -> 9.6% on 072 — dropped. By agreement across cameras (where bottom
+and head agree within 0.8 m the bottom is an anchor; a disagreeing detection takes the candidate
+nearest another camera's anchor within 1 m): 5.2% -> 2.5% and 11.4% -> 9.0%. End to end, with
+the held-out linking setting, it moves IDF1 only 0.794 -> 0.798 (071) and 0.725 -> 0.735 (072):
+linking already prefers certain placements when cameras are merged, which hides most per-camera
+errors. It is consistent on both scenes but small, and is not adopted yet. The large remaining
+losses are identity splits (54-56 identities for 34 people on 072) and people nobody detects —
+the next lever is the detector and the tracklets, not the linking settings.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
