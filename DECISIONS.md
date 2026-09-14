@@ -2204,7 +2204,14 @@ footage. `config/models.yaml` is **not** changed by this ADR: a detector change 
 published figure and the demo fingerprint, and the choice is made on the store's development
 scenes, the problem it is for.
 
-**Plan.** B: today's pipeline, unchanged, on 071-075 for a starting number. C: floor-first
+**First pass uses two scenes a side, fixed before any tracking result existed.** This connection
+tops out near 1.2 MiB/s in total (measured: EPFL and Hugging Face each gave under 0.15 MiB/s
+while the dataset download held the rest, so the limit is local, not the host), and each scene
+is about 3 GiB — all ten would take more than a day. The first pass therefore tunes on **071 and
+072** and scores **076 and 077** once. The remaining scenes stay unseen, so adding them later
+extends either side without breaking the rule that nothing is chosen on held-out data.
+
+**Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;
 target floor IDF1 ≥ 0.90, published whatever it is. E: WILDTRACK for a real overlapping-camera
