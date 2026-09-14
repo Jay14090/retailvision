@@ -36,6 +36,14 @@ All meaningful project changes. Newest first.
   a person lost too long, 411 an identity moving to someone else.
 - **Fixed:** cached detections were decompressed once per frame (`caviar._predictions`
   too); an 8,000-frame cache ran this machine out of memory.
+- `cv/tracklet_linking.py`: people from whole camera tracklets, linked across cameras with
+  a same-camera veto, then across time by appearance inside a space-time gate
+  (`link_over_time`); `smartspaces.camera_tracklets` and `tracklet_embeddings`.
+- **Stage diagnosis, scene 071:** tracklets 95.9% pure, cross-camera groups 91.8% pure
+  (IDF1 0.826 if joined perfectly across time) — but position-only joining across time
+  scores 0.217. Identity is lost joining people across gaps, nowhere else.
+- **Fixed:** appearance crops were numpy views that kept whole 1080p frames alive (an 11 GB
+  run); copied and batched now. Same fix in `wisenet.cross_camera_appearance`.
 - **Detector (not applied):** yolo11s at 640, chosen on WiseNET set 1, raises held-out set-2
   recall 0.536 -> 0.842 (F1 0.675 -> 0.823). `config/models.yaml` unchanged until CAVIAR and
   MOT17 are re-checked.

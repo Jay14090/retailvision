@@ -26,13 +26,14 @@ nobody are dropped as flicker.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from retailvision.cv.floor_stitching import StitchConfig, stitch_tracks
 
-__all__ = ["LinkConfig", "Tracklet", "link_tracklets"]
+__all__ = ["LinkConfig", "TimeLinkConfig", "Tracklet", "link_over_time", "link_tracklets"]
 
 Key = tuple[str, int]  # (camera, camera track id)
 
@@ -43,6 +44,32 @@ class Tracklet:
     frames: list[int]
     points: list[tuple[float, float]]
     uncertain: list[bool]
+    # pixel boxes (x1, y1, x2, y2) per frame, when kept, for cutting appearance crops
+    boxes: list[tuple[float, float, float, float]] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class TimeLinkConfig:
+    """Joining people across time by appearance, inside a space-time gate.
+
+    Measured on scene 071: cross-camera groups are 92% pure and, joined perfectly across
+    time, score IDF1 0.826 — but joined by position alone they score 0.217, because in a
+    busy store someone else is always within walking distance. So a join across a gap
+    needs the two to LOOK alike (`min_similarity`, cosine of mean OSNet vectors) as well as
+    being reachable: end-to-start distance within `margin_m + max_speed_m_s * gap`, gap
+    within `max_gap_s`. Among allowed pairs the cost is `1 - similarity` plus
+    `distance_weight` times the distance as a share of what was reachable. A group with no
+    appearance vector may only continue across `blind_gap_s`, by position.
+    """
+
+    fps: float
+    max_gap_s: float = 60.0
+    max_speed_m_s: float = 2.0
+    margin_m: float = 1.0
+    min_similarity: float = 0.6
+    distance_weight: float = 0.25
+    blind_gap_s: float = 1.0
+    rounds: int = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +79,7 @@ class LinkConfig:
     min_overlap: int = 3
     min_length: int = 3
     stitch: StitchConfig | None = None
+    time: TimeLinkConfig | None = None
 
 
 def _pair_statistics(tracklets: dict[Key, Tracklet], link_m: float):
@@ -124,10 +152,110 @@ class _Groups:
         return True
 
 
-def link_tracklets(
-    tracklets: dict[Key, Tracklet], config: LinkConfig
+def link_over_time(
+    tracks: dict[int, list[tuple[int, tuple[float, float]]]],
+    vectors: dict[int, np.ndarray],
+    config: TimeLinkConfig,
 ) -> dict[int, list[tuple[int, tuple[float, float]]]]:
-    """Tracklets -> {frame: [(person id, (x, y))]}, one identity per linked group."""
+    """Join identities across gaps by appearance within a space-time gate (`TimeLinkConfig`).
+
+    Each round pairs every identity's end with at most one later start by the Hungarian
+    algorithm; joined identities take the older id and the mean of their vectors, and the
+    next round can extend the chain. Identities overlapping in time are never joined.
+    """
+    vectors = {i: v / (np.linalg.norm(v) or 1.0) for i, v in vectors.items()}
+    weight: dict[int, int] = {i: 1 for i in vectors}
+    parent: dict[int, int] = {}
+
+    def find(i: int) -> int:
+        while parent.get(i, i) != i:
+            i = parent[i]
+        return i
+
+    for _ in range(max(1, config.rounds)):
+        spans: dict[int, list] = {}
+        for frame in sorted(tracks):
+            for identity, xy in tracks[frame]:
+                root = find(identity)
+                span = spans.setdefault(root, [frame, xy, frame, xy])
+                span[2], span[3] = frame, xy
+        ids = sorted(spans)
+        if len(ids) < 2:
+            break
+        start = np.array([spans[i][0] for i in ids], dtype=np.float64)
+        start_xy = np.array([spans[i][1] for i in ids], dtype=np.float64)
+        end = np.array([spans[i][2] for i in ids], dtype=np.float64)
+        end_xy = np.array([spans[i][3] for i in ids], dtype=np.float64)
+        gap = (start[None, :] - end[:, None]) / config.fps
+        distance = np.linalg.norm(end_xy[:, None, :] - start_xy[None, :, :], axis=2)
+        reachable = config.margin_m + config.max_speed_m_s * np.clip(gap, 0.0, None)
+        feasible = (gap > 0) & (gap <= config.max_gap_s) & (distance <= reachable)
+        np.fill_diagonal(feasible, False)
+
+        has_vector = np.array([i in vectors for i in ids])
+        if vectors:
+            blank = np.zeros_like(next(iter(vectors.values())))
+            matrix = np.stack([vectors.get(i, blank) for i in ids])
+            similarity = matrix @ matrix.T
+        else:
+            similarity = np.zeros((len(ids), len(ids)))
+        both = has_vector[:, None] & has_vector[None, :]
+        allowed = feasible & np.where(
+            both, similarity >= config.min_similarity, gap <= config.blind_gap_s
+        )
+        if not allowed.any():
+            break
+        cost = np.where(
+            both, 1.0 - similarity, 1.0 - config.min_similarity
+        ) + config.distance_weight * distance / np.maximum(reachable, 1e-9)
+        big = 1e9
+        cost = np.where(allowed, cost, big)
+        rows, cols = linear_sum_assignment(cost)
+        joined = 0
+        first_start = {i: spans[i][0] for i in ids}
+        for r, c in zip(rows.tolist(), cols.tolist(), strict=True):
+            if cost[r, c] >= big:
+                continue
+            # several joins in one round can chain (1->2 and 2->3): always join ROOTS
+            a, b = find(ids[r]), find(ids[c])
+            if a == b:
+                continue
+            keep, drop = sorted((a, b), key=lambda i: (first_start.get(i, float("inf")), i))
+            parent[drop] = keep
+            if drop in vectors and keep in vectors:
+                total = vectors[keep] * weight[keep] + vectors[drop] * weight[drop]
+                vectors[keep] = total / (np.linalg.norm(total) or 1.0)
+                weight[keep] += weight[drop]
+            elif drop in vectors:
+                vectors[keep], weight[keep] = vectors[drop], weight[drop]
+            vectors.pop(drop, None)
+            joined += 1
+        if not joined:
+            break
+
+    out: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for frame, entries in tracks.items():
+        grouped: dict[int, list[tuple[float, float]]] = defaultdict(list)
+        for identity, xy in entries:
+            grouped[find(identity)].append(xy)
+        out[frame] = [
+            (identity, tuple(np.mean(points, axis=0).tolist()) if len(points) > 1 else points[0])
+            for identity, points in grouped.items()
+        ]
+    return out
+
+
+def link_tracklets(
+    tracklets: dict[Key, Tracklet],
+    config: LinkConfig,
+    embeddings: dict[Key, np.ndarray] | None = None,
+) -> dict[int, list[tuple[int, tuple[float, float]]]]:
+    """Tracklets -> {frame: [(person id, (x, y))]}, one identity per linked group.
+
+    With `config.time` and per-tracklet `embeddings`, groups are joined across time by
+    `link_over_time` (appearance inside a space-time gate); otherwise by `config.stitch`
+    (position only), if given.
+    """
     together, close, clipped_sum = _pair_statistics(tracklets, config.link_m)
     candidates = [
         (clipped_sum[pair] / frames, pair)
@@ -162,4 +290,11 @@ def link_tracklets(
             certain = [p for p, u in placements if not u] or [p for p, _ in placements]
             entries.append((identity, tuple(np.mean(certain, axis=0).tolist())))
         tracks[frame] = entries
+    if config.time is not None and embeddings:
+        group_vectors: dict[int, np.ndarray] = {}
+        for root, keys in members.items():
+            vectors = [embeddings[k] for k in keys if k in embeddings]
+            if vectors:
+                group_vectors[identities[root]] = np.mean(vectors, axis=0)
+        return link_over_time(tracks, group_vectors, config.time)
     return stitch_tracks(tracks, config.stitch) if config.stitch is not None else tracks

@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from retailvision.cv.floor_stitching import StitchConfig
-from retailvision.cv.tracklet_linking import LinkConfig, Tracklet, link_tracklets
+from retailvision.cv.tracklet_linking import (
+    LinkConfig,
+    TimeLinkConfig,
+    Tracklet,
+    link_over_time,
+    link_tracklets,
+)
 
 
 def _walk(camera, track, frames, start, velocity=(0.1, 0.0), offset=(0.0, 0.0), uncertain=False):
@@ -88,6 +95,67 @@ def test_a_person_moving_from_one_camera_to_another_is_stitched_across_the_gap()
         LinkConfig(stitch=StitchConfig(fps=10.0)),
     )
     assert _ids(tracks) == {1}
+
+
+def _segment(identity, frames, x):
+    return {f: [(identity, (x, 0.0))] for f in frames}
+
+
+def _merge(*parts):
+    out = {}
+    for part in parts:
+        for frame, entries in part.items():
+            out.setdefault(frame, []).extend(entries)
+    return out
+
+
+RED, BLUE = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+
+
+def test_appearance_picks_the_right_continuation_where_position_would_not():
+    # A (red) leaves at x=0; B (blue) appears right there; A (red again) returns a bit later.
+    # Position-only stitching joins A to B. Appearance joins A to its own return.
+    tracks = _merge(
+        _segment(1, range(0, 10), 0.0),
+        _segment(2, range(12, 20), 0.2),
+        _segment(3, range(30, 40), 0.3),
+    )
+    vectors = {1: RED, 2: BLUE, 3: np.array([0.98, 0.2])}
+    out = link_over_time(tracks, vectors, TimeLinkConfig(fps=10.0))
+    assert {i for i, _ in out[35]} == {1}  # the returning red person keeps the red identity
+    assert {i for i, _ in out[15]} == {2}  # blue stays blue
+
+
+def test_a_dissimilar_continuation_is_never_joined_however_close():
+    tracks = _merge(_segment(1, range(0, 10), 0.0), _segment(2, range(11, 20), 0.0))
+    out = link_over_time(tracks, {1: RED, 2: BLUE}, TimeLinkConfig(fps=10.0))
+    assert _ids(out) == {1, 2}
+
+
+def test_an_unreachable_look_alike_is_never_joined():
+    tracks = _merge(_segment(1, range(0, 10), 0.0), _segment(2, range(15, 20), 30.0))
+    out = link_over_time(tracks, {1: RED, 2: RED}, TimeLinkConfig(fps=10.0))
+    assert _ids(out) == {1, 2}
+
+
+def test_a_chain_of_three_segments_becomes_one_identity():
+    tracks = _merge(
+        _segment(1, range(0, 10), 0.0),
+        _segment(2, range(20, 30), 1.0),
+        _segment(3, range(40, 50), 2.0),
+    )
+    out = link_over_time(tracks, {1: RED, 2: RED, 3: RED}, TimeLinkConfig(fps=10.0))
+    assert _ids(out) == {1}
+
+
+def test_without_a_vector_only_a_short_gap_is_bridged():
+    tracks = _merge(
+        _segment(1, range(0, 10), 0.0),
+        _segment(2, range(15, 20), 0.2),  # 0.6 s later: bridged by position
+        _segment(3, range(60, 70), 0.3),  # 4 s after that: not without appearance
+    )
+    out = link_over_time(tracks, {}, TimeLinkConfig(fps=10.0, blind_gap_s=1.0))
+    assert _ids(out) == {1, 3}
 
 
 def test_short_lonely_flicker_is_dropped():

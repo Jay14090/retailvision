@@ -2230,6 +2230,32 @@ matched anyone**. The first two are what a frame-by-frame tracker cannot see, so
 and stitches a track that ends to one that starts within walking distance. Both are optional and
 off until the development scenes choose them.
 
+**Second and third attempts, and where identity is really lost.** Merging duplicate tracks and
+stitching across gaps (`cv/floor_stitching.py`) raised IDF1 only to 0.270, and carrying each
+camera's own track ids into the floor tracker (`tracklet_bonus_m`) to 0.244 — below it. Linking
+whole per-camera tracklets instead of frames (`cv/tracklet_linking.py`) reached 0.19-0.23.
+Scoring the same 4,115 camera tracklets stage by stage, with the truth used only to label, found
+the loss in one place:
+
+| Stage (scene 071, yolo11n) | IDF1 | Identities |
+|---|---:|---:|
+| each tracklet its own identity | 0.130 | 4,115 |
+| each tracklet given its majority true person (ceiling) | 0.875 | 282 |
+| cross-camera groups given their majority true person | 0.826 | 279 |
+| cross-camera groups, no truth | 0.190 | 1,906 |
+| groups stitched across gaps by position (10 s) | 0.217 | 63 |
+
+Tracklets are 95.9% pure and cross-camera groups 91.8% pure, so **cross-camera linking is right;
+joining groups across time is what fails** — position alone joins whoever is nearby when someone
+leaves view. That step now uses appearance: each tracklet gets a mean OSNet vector from four of
+its own crops (`smartspaces.tracklet_embeddings`), and `tracklet_linking.link_over_time` joins a
+group's end to a later start only when they look alike and the start is reachable in the gap.
+
+**A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
+system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
+camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
+`wisenet.cross_camera_appearance` is fixed too; it had been small enough there not to show.
+
 **Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;

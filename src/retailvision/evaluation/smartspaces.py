@@ -413,7 +413,111 @@ def camera_tracklets(
                 tracklet.frames.append(frame)
                 tracklet.points.append((float(xy[0]), float(xy[1])))
                 tracklet.uncertain.append(bool(placed.uncertain[i]))
+                x1, y1, x2, y2 = (float(v) for v in track.bbox)
+                tracklet.boxes.append((x1, y1, x2, y2))
     return tracklets
+
+
+def tracklet_embeddings(
+    scene: Scene,
+    tracklets: dict[tuple[str, int], Tracklet],
+    cache: Path,
+    *,
+    crops_per_tracklet: int = 4,
+    min_height_px: float = 64.0,
+    force: bool = False,
+) -> dict[tuple[str, int], np.ndarray]:
+    """One L2-normalised appearance vector per tracklet, from a few of its own crops.
+
+    For each tracklet, up to `crops_per_tracklet` frames spread across its life are
+    chosen among boxes at least `min_height_px` tall, preferring placements not marked
+    uncertain. Each camera's video is decoded once, front to back, keeping only chosen
+    frames (the rest are grabbed, not decoded). Crops go through the shipped re-ID
+    embedder (`cv/reid.py`, ONNX OSNet on the CPU). Tracklets with no usable crop get
+    no vector. Cached to `cache` (npz), which is reused unless `force`.
+    """
+    import cv2
+
+    from retailvision.config import load_models_config
+    from retailvision.cv.reid import OnnxOsnetEmbedder
+
+    if cache.exists() and not force:
+        with np.load(cache) as data:
+            cameras, ids, vectors = data["cameras"], data["ids"], data["vectors"]
+        return {
+            (str(c), int(i)): v
+            for c, i, v in zip(cameras.tolist(), ids.tolist(), vectors, strict=True)
+        }
+
+    plan: dict[int, dict[int, list[tuple[tuple[str, int], tuple[float, float, float, float]]]]] = {}
+    for key, tracklet in tracklets.items():
+        usable = [
+            n for n, box in enumerate(tracklet.boxes) if box[3] - box[1] >= min_height_px
+        ]
+        preferred = [n for n in usable if not tracklet.uncertain[n]] or usable
+        if not preferred:
+            continue
+        picks = np.linspace(0, len(preferred) - 1, min(crops_per_tracklet, len(preferred)))
+        for n in sorted({preferred[round(p)] for p in picks}):
+            per_camera = plan.setdefault(int(key[0]), {})
+            per_camera.setdefault(tracklet.frames[n], []).append((key, tracklet.boxes[n]))
+
+    embedder = OnnxOsnetEmbedder(load_models_config().reid.resolved_onnx_weights())
+    sums: dict[tuple[str, int], np.ndarray] = {}
+    crops: list[np.ndarray] = []
+    owners: list[tuple[str, int]] = []
+
+    def flush() -> None:
+        if not crops:
+            return
+        for key, vector in zip(owners, embedder.embed(crops), strict=True):
+            sums[key] = sums.get(key, 0.0) + vector
+        crops.clear()
+        owners.clear()
+
+    try:
+        for camera, wanted in plan.items():
+            capture = cv2.VideoCapture(str(scene.video(camera)))
+            last = max(wanted)
+            try:
+                for index in range(last + 1):
+                    if index not in wanted:
+                        if not capture.grab():
+                            break
+                        continue
+                    ok, image = capture.read()
+                    if not ok:
+                        break
+                    height, width = image.shape[:2]
+                    for key, (x1, y1, x2, y2) in wanted[index]:
+                        crop = image[
+                            max(0, int(y1)) : min(height, int(y2)),
+                            max(0, int(x1)) : min(width, int(x2)),
+                        ]
+                        if crop.size:
+                            # A numpy slice is a view that keeps the whole 6 MB frame alive;
+                            # holding ~1,100 of them per camera reached 11 GB. Copy, and
+                            # embed in batches so memory stays flat.
+                            crops.append(crop.copy())
+                            owners.append(key)
+                            if len(crops) >= 64:
+                                flush()
+            finally:
+                capture.release()
+        flush()
+    finally:
+        embedder.unload()
+
+    result = {key: total / (np.linalg.norm(total) or 1.0) for key, total in sums.items()}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    keys = sorted(result)
+    np.savez_compressed(
+        cache,
+        cameras=np.array([k[0] for k in keys]),
+        ids=np.array([k[1] for k in keys], dtype=np.int64),
+        vectors=np.array([result[k] for k in keys], dtype=np.float32).reshape(len(keys), -1),
+    )
+    return result
 
 
 def per_camera_floor_tracks(

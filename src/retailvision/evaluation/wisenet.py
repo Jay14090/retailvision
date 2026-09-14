@@ -270,7 +270,8 @@ def cross_camera_appearance(videos: list[WiseVideo], threshold: float) -> dict[s
                         max(0, int(y1)) : min(h, int(y2)), max(0, int(x1)) : min(w, int(x2))
                     ]
                     if crop.size:
-                        crops.setdefault(person, []).append(crop)
+                        # copy: a slice is a view that keeps the whole decoded frame alive
+                        crops.setdefault(person, []).append(crop.copy())
             for person, images in crops.items():
                 vectors = embedder.embed(images)
                 mean = vectors.mean(axis=0)
