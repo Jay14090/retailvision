@@ -11,7 +11,7 @@ All meaningful project changes. Newest first.
   appearance association from ground-truth crops. `caviar.detect_video()` is now the one
   cached detection path both real-footage evaluations share.
 - **Measured on sets 1-2 (10 cameras, 1280x720):** precision 0.710, recall 0.501, AP@0.5
-  0.492, IDF1 0.411. Corridor and doorway cameras reach precision 0.82-0.96 and recall
+  0.492, IDF1 0.410. Corridor and doorway cameras reach precision 0.82-0.96 and recall
   0.87-0.98; the office cameras (video1_4, 1_5, 2_4) fall to recall 0.20-0.43 — watched:
   people seated behind monitors or cut by the frame edge.
 - **Cross-camera appearance:** Rank-1 0.833, mAP 0.768 over 18 queries — but different

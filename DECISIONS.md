@@ -2106,7 +2106,7 @@ extraction was killed twice when this machine ran low on memory (other applicati
 
 | | Precision | Recall | AP@0.5 | IDF1 |
 |---|---:|---:|---:|---:|
-| All 10 cameras | 0.710 | 0.501 | 0.492 | 0.411 |
+| All 10 cameras | 0.710 | 0.501 | 0.492 | 0.410 |
 | Corridor and doorway cameras (7) | 0.82-0.96 | 0.87-0.98 | 0.87-0.96 | 0.42-0.95 |
 | Office cameras (video1_4, 1_5, 2_4) | 0.53-0.91 | 0.20-0.43 | 0.19-0.41 | 0.20-0.41 |
 
