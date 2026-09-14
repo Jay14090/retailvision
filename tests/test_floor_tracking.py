@@ -74,6 +74,22 @@ class TestFloorTracker:
         frames[4] = [_det(3.0, 3.0)]
         assert all(o == {} for o in _run(frames))
 
+    def test_a_duplicate_placement_starts_a_track_by_default(self):
+        # one person, and from frame 5 a second placement of them 0.9 m away
+        frames = [[_det(0.0, 0.0)] + ([_det(0.9, 0.0)] if t >= 5 else []) for t in range(15)]
+        out = _run(frames)
+        assert len(set().union(*out)) == 2
+
+    def test_birth_clearance_suppresses_the_duplicate(self):
+        frames = [[_det(0.0, 0.0)] + ([_det(0.9, 0.0)] if t >= 5 else []) for t in range(15)]
+        out = _run(frames, birth_clearance_m=1.2)
+        assert len(set().union(*out)) == 1
+
+    def test_birth_clearance_still_lets_a_real_second_person_in(self):
+        frames = [[_det(0.0, 0.0)] + ([_det(3.0, 0.0)] if t >= 5 else []) for t in range(15)]
+        out = _run(frames, birth_clearance_m=1.2)
+        assert len(set().union(*out)) == 2
+
     def test_crossing_walkers_with_constant_velocity_do_not_swap(self):
         frames = [[_det(0.2 * t, 0.2 * t), _det(0.2 * t, 4.0 - 0.2 * t)] for t in range(21)]
         out = _run(frames)

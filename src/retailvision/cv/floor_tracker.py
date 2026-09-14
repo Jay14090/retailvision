@@ -38,6 +38,10 @@ class FloorTrackerConfig:
     # and how far a fused floor detection sits from the person's true position.
     acceleration_m_s2: float = 1.5
     measurement_m: float = 0.25
+    # An unmatched detection closer than this to a confirmed track does not start a new
+    # track: it is far more likely a second placement of that person than a new one.
+    # None keeps every unmatched confident detection as a birth (the original rule).
+    birth_clearance_m: float | None = None
 
 
 @dataclass(slots=True)
@@ -139,8 +143,14 @@ class FloorTracker:
             if track.confirmed:
                 reported.append((track.track_id, detection))
 
+        clearance = self.config.birth_clearance_m
+        confirmed_xy = np.array([t.xy for t in self._tracks if t.confirmed]).reshape(-1, 2)
         for j in free_strong:
             detection = strong[j]
+            if clearance is not None and len(confirmed_xy):
+                offsets = confirmed_xy - np.asarray(detection.xy)
+                if float(np.min(np.linalg.norm(offsets, axis=1))) < clearance:
+                    continue
             covariance = np.diag([self.config.measurement_m**2] * 2 + [1.0, 1.0])
             track = FloorTrack(
                 self._next_id,
