@@ -14,6 +14,8 @@ from retailvision.cv.tracklet_linking import (
     cluster_by_appearance,
     link_over_time,
     link_tracklets,
+    load_tracklets,
+    save_tracklets,
 )
 
 
@@ -187,10 +189,47 @@ def test_the_veto_is_inherited_by_a_merged_cluster():
     assert len(_ids(out)) == 2
 
 
+def test_path_placement_follows_the_identity_instead_of_averaging_two_places():
+    # identities 1 and 2 look alike and never co-occur far apart, so they merge; in frames
+    # 10-14 both are reported, at x=0 (continuing 1's path) and x=4 (a stray placement)
+    tracks = _merge(
+        _segment(1, range(0, 15), 0.0),
+        _segment(2, range(10, 15), 4.0),
+    )
+    vectors = {1: RED, 2: RED}
+    mean = cluster_by_appearance(tracks, vectors, ClusterConfig(conflict_m=10.0))
+    path = cluster_by_appearance(tracks, vectors, ClusterConfig(conflict_m=10.0, placement="path"))
+    assert mean[12] == [(1, pytest.approx((2.0, 0.0)))]  # halfway: matches neither place
+    assert path[12] == [(1, pytest.approx((0.0, 0.0)))]  # continues where it was
+
+
+def test_an_unknown_placement_rule_is_refused():
+    tracks = _merge(_segment(1, range(0, 5), 0.0), _segment(2, range(100, 105), 0.0))
+    with pytest.raises(ValueError, match="placement"):
+        cluster_by_appearance(tracks, {1: RED, 2: RED}, ClusterConfig(placement="median"))
+
+
 def test_dissimilar_identities_are_not_clustered():
     tracks = _merge(_segment(1, range(0, 10), 0.0), _segment(2, range(500, 510), 0.0))
     out = cluster_by_appearance(tracks, {1: RED, 2: BLUE}, ClusterConfig())
     assert _ids(out) == {1, 2}
+
+
+def test_tracklets_round_trip_through_disk(tmp_path):
+    original = _as_dict(
+        Tracklet(("635", 1), [0, 3, 6], [(0.0, 1.0), (0.5, 1.5), (1.0, 2.0)], [False, True, False],
+                 [(1.0, 2.0, 3.0, 4.0), (5.0, 6.0, 7.0, 8.0), (9.0, 10.0, 11.0, 12.0)]),
+        Tracklet(("650", 7), [9], [(4.0, 4.0)], [False], [(0.0, 0.0, 10.0, 20.0)]),
+    )
+    path = tmp_path / "tracklets.npz"
+    save_tracklets(path, original)
+    loaded = load_tracklets(path)
+    assert sorted(loaded) == sorted(original)
+    for key, tracklet in original.items():
+        assert loaded[key].frames == tracklet.frames
+        assert loaded[key].points == pytest.approx(tracklet.points)
+        assert loaded[key].uncertain == tracklet.uncertain
+        assert loaded[key].boxes == pytest.approx(tracklet.boxes)
 
 
 def test_short_lonely_flicker_is_dropped():

@@ -41,6 +41,8 @@ __all__ = [
     "cluster_by_appearance",
     "link_over_time",
     "link_tracklets",
+    "load_tracklets",
+    "save_tracklets",
 ]
 
 Key = tuple[str, int]  # (camera, camera track id)
@@ -89,6 +91,61 @@ class LinkConfig:
     stitch: StitchConfig | None = None
     time: TimeLinkConfig | None = None
     cluster: ClusterConfig | None = None
+
+
+def save_tracklets(path, tracklets: dict[Key, Tracklet]) -> None:
+    """Write tracklets to one compressed npz — flat arrays, no pickle.
+
+    Building tracklets runs the shipped per-camera tracker, which imports Ultralytics and
+    so PyTorch; on this machine that alone was enough for the system to stop the job. With
+    tracklets on disk, linking experiments need only numpy and scipy.
+    """
+    from pathlib import Path
+
+    keys = sorted(tracklets)
+    lengths = np.array([len(tracklets[k].frames) for k in keys], dtype=np.int64)
+    has_boxes = all(len(tracklets[k].boxes) == len(tracklets[k].frames) for k in keys)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(
+        path,
+        cameras=np.array([k[0] for k in keys]),
+        ids=np.array([k[1] for k in keys], dtype=np.int64),
+        lengths=lengths,
+        frames=np.concatenate([tracklets[k].frames for k in keys]).astype(np.int64)
+        if keys else np.empty(0, np.int64),
+        points=np.concatenate([np.asarray(tracklets[k].points, float).reshape(-1, 2) for k in keys])
+        if keys else np.empty((0, 2)),
+        uncertain=np.concatenate([np.asarray(tracklets[k].uncertain, bool) for k in keys])
+        if keys else np.empty(0, bool),
+        boxes=np.concatenate([np.asarray(tracklets[k].boxes, float).reshape(-1, 4) for k in keys])
+        if keys and has_boxes else np.empty((0, 4)),
+    )
+
+
+def load_tracklets(path) -> dict[Key, Tracklet]:
+    """Read what `save_tracklets` wrote."""
+    with np.load(path) as data:
+        cameras, ids, lengths = data["cameras"], data["ids"], data["lengths"]
+        frames, points, uncertain, boxes = (
+            data["frames"], data["points"], data["uncertain"], data["boxes"]
+        )
+    tracklets: dict[Key, Tracklet] = {}
+    start = 0
+    with_boxes = len(boxes) == len(frames)
+    columns = zip(cameras.tolist(), ids.tolist(), lengths.tolist(), strict=True)
+    for camera, identity, length in columns:
+        end = start + length
+        key = (str(camera), int(identity))
+        tracklets[key] = Tracklet(
+            key,
+            frames[start:end].tolist(),
+            [tuple(p) for p in points[start:end].tolist()],
+            uncertain[start:end].tolist(),
+            [tuple(b) for b in boxes[start:end].tolist()] if with_boxes else [],
+        )
+        start = end
+    return tracklets
 
 
 def _pair_statistics(tracklets: dict[Key, Tracklet], link_m: float):
@@ -274,6 +331,11 @@ class ClusterConfig:
     min_similarity: float = 0.75
     conflict_m: float = 2.0
     conflict_frames: int = 3
+    # How a merged identity is placed in a frame where its members disagree. "mean" averages
+    # them (the original rule). "path" keeps the placement nearest the identity's previous
+    # position: on scene 071 a 10 m veto merged nearby different people, and their mean
+    # sat between them, matching neither (floor recall fell from 0.85 to 0.62).
+    placement: str = "mean"
 
 
 def cluster_by_appearance(
@@ -349,16 +411,28 @@ def cluster_by_appearance(
         if first_seen.get(ids[k], 0) < first_seen.get(label[r], 0):
             label[r] = ids[k]
     rename = {ids[k]: label[root(k)] for k in range(n)}
+    if config.placement not in ("mean", "path"):
+        raise ValueError(f"placement must be 'mean' or 'path', not {config.placement!r}")
 
     out: dict[int, list[tuple[int, tuple[float, float]]]] = {}
-    for frame, entries in tracks.items():
+    last: dict[int, np.ndarray] = {}
+    for frame in sorted(tracks):
         grouped: dict[int, list[tuple[float, float]]] = defaultdict(list)
-        for identity, xy in entries:
+        for identity, xy in tracks[frame]:
             grouped[rename.get(identity, identity)].append(xy)
-        out[frame] = [
-            (identity, tuple(np.mean(points, axis=0).tolist()) if len(points) > 1 else points[0])
-            for identity, points in grouped.items()
-        ]
+        entries = []
+        for identity, points in grouped.items():
+            if len(points) == 1:
+                chosen = np.asarray(points[0], dtype=np.float64)
+            elif config.placement == "path" and identity in last:
+                candidates = np.asarray(points, dtype=np.float64)
+                gaps = np.linalg.norm(candidates - last[identity], axis=1)
+                chosen = candidates[int(np.argmin(gaps))]
+            else:
+                chosen = np.mean(np.asarray(points, dtype=np.float64), axis=0)
+            last[identity] = chosen
+            entries.append((identity, (float(chosen[0]), float(chosen[1]))))
+        out[frame] = entries
     return out
 
 

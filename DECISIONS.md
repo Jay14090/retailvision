@@ -2287,6 +2287,27 @@ trend, not a single lucky setting. A strict veto was splitting people whose floo
 disagree by a metre or two for a moment. These tracklets cannot exceed 0.826 however they are
 joined. Settings are still being chosen on scene 071 only; scene 072 checks them next.
 
+**Where the trend ends (round 9, scene 071).** Extending the veto past 5 m / 40 frames finds a
+plateau and then a cliff: 5 m / 160 frames scores **0.774** (50 identities), 7 m / 80 frames
+0.769, and 10 m falls to 0.63-0.65 with floor recall down from 0.85 to about 0.62. At 10 m two
+different people close enough together are merged, and the merged identity's position — the mean
+of its members' placements — sits between them and matches neither. **Chosen for scene 072
+before it was scored:** similarity 0.7, 7 m, 80 frames — high, with high neighbours, rather
+than the single best cell; the other shortlisted settings are reported beside it. A `placement`
+option ("path": keep the placement that continues the identity's path) addresses the averaging;
+it is off by default and is measured on scene 071 before it is used anywhere.
+
+**Path placement, measured (round 11, scene 071).** Keeping the placement that continues an
+identity's path instead of the mean raises every setting: 5 m / 40 frames 0.751 -> 0.760, 5 m /
+160 frames 0.774 -> 0.794, and **7 m / 80 frames 0.769 -> 0.798** (floor precision 0.940, recall
+0.830, MOTA 0.775, 50 identities for 31 people) — 0.028 below the 0.826 these tracklets allow.
+It softens the 10 m cliff (0.632 -> 0.680) without removing it: when nearby people are merged,
+one of them simultaneously goes unreported, so recall still falls. Tracklets are now saved to
+disk once per camera (`save_tracklets` / `load_tracklets`), which reproduces the rebuilt result
+exactly (0.751) and lets linking experiments run without importing PyTorch — on this machine the
+tracker import alone (1.22 GB) was enough for the system to stop jobs. **Chosen for scene 072
+before it is scored:** similarity 0.7, 7 m, 80 frames, `placement="path"`.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
