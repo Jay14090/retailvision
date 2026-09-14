@@ -2260,6 +2260,33 @@ and a stricter speed gate change it by under 0.04. That the score is flat whethe
 a lot (51 identities) or little (760) points at a case end-to-start joining cannot reach — one
 person split into groups that exist at the same time — rather than a threshold to tune.
 
+**Why end-to-start joining merged the wrong people, and what replaced it.** Labelling scene
+071's groups with the truth (for measurement only) showed each person split into a median of 60
+groups, with the same person's groups a median **215 s** apart — people stay in a store for
+minutes — and end-to-start joining at similarity 0.7 leaving **59 of 73 identities covering two or
+more people**: the next person to appear near a departure is rarely the one who left, and a wrong
+join's averaged vector draws in more. Groups overlapping in time were not the problem (817 of
+52,880 same-person pairs, a median of 6 shared frames).
+
+`tracklet_linking.cluster_by_appearance` clusters whole groups instead, most-similar first, and
+refuses any merge where a member of one was reported in the same frame far from a member of the
+other — one person cannot stand in two places — with the refusal inherited as clusters grow.
+On scene 071:
+
+| Clustering (similarity, apart by, for) | IDF1 | Floor P / R | Identities |
+|---|---:|---:|---:|
+| end-to-start appearance joining, best (round 6) | 0.386 | 0.864 / 0.883 | 760 |
+| 0.8, 2 m, 3 frames (round 7) | 0.627 | 0.873 / 0.883 | 182 |
+| 0.8, 2 m, 10 frames | 0.655 | 0.878 / 0.881 | 172 |
+| 0.7, 5 m, 40 frames (round 8 best) | **0.751** | 0.912 / 0.851 | 53 |
+| 0.8, 5 m, 40 frames | 0.747 | 0.910 / 0.854 | 150 |
+
+Across the 36 settings of round 8 the score rises steadily as the veto becomes more tolerant
+(farther apart, for more frames) and barely depends on the similarity threshold — a smooth
+trend, not a single lucky setting. A strict veto was splitting people whose floor placements
+disagree by a metre or two for a moment. These tracklets cannot exceed 0.826 however they are
+joined. Settings are still being chosen on scene 071 only; scene 072 checks them next.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
