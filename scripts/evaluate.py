@@ -4,6 +4,7 @@ Run:  python scripts/evaluate.py detection     # MOT17: precision, recall, AP, m
       python scripts/evaluate.py tracking      # MOT17: IDF1, ID switches, MOTA
       python scripts/evaluate.py reid          # Market-1501: Rank-1, mAP
       python scripts/evaluate.py pos           # synthetic POS association
+      python scripts/evaluate.py smartspaces   # synthetic store: floor tracking across cameras
       python scripts/evaluate.py report        # regenerate docs/evaluation.md
       python scripts/evaluate.py all
 
@@ -845,6 +846,30 @@ def command_caviar(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_smartspaces(_: argparse.Namespace) -> int:
+    """Floor tracking across 16 cameras on the SmartSpaces store, fixed setting (D-046)."""
+    from retailvision.evaluation.smartspaces import evaluate_floor_scenes
+
+    root = RAW / "smartspaces"
+    if not root.exists():
+        print(f"  SmartSpaces is not on disk at {root}")
+        print("  Fix: python scripts/download_smartspaces.py 71")
+        return 1
+    payload = evaluate_floor_scenes(root, PREDICTIONS / "smartspaces")
+    for scene in payload["scenes"]:
+        print(
+            f"  {scene['scene']} ({scene['role']}): IDF1 {scene['idf1']:.3f}  "
+            f"floor P {scene['floor_precision']:.3f}  R {scene['floor_recall']:.3f}  "
+            f"MOTA {scene['mota']:.3f}  identities {scene['identities']}/{scene['people']}"
+        )
+    for skipped in payload["skipped"]:
+        print(f"  {skipped['scene']}: NOT SCORED — {skipped['reason']}")
+    if not payload["scenes"]:
+        return 1
+    _write_result("smartspaces", payload)
+    return 0
+
+
 def _write_result(key: str, payload: dict) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"{key}.json"
@@ -883,6 +908,7 @@ def main(argv: list[str] | None = None) -> int:
         ("pos", command_pos, "synthetic POS association"),
         ("caviar", command_caviar, "CAVIAR shopping centre: detection and tracking"),
         ("wisenet", command_wisenet, "WiseNET indoor cameras: detection, tracking, appearance"),
+        ("smartspaces", command_smartspaces, "SmartSpaces store: floor tracking across cameras"),
         ("report", command_report, "regenerate docs/evaluation.md"),
         ("all", command_all, "everything, in order"),
     ):

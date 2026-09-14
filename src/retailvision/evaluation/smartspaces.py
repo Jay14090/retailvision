@@ -627,6 +627,130 @@ def score_floor_tracks(
     return evaluate_floor_tracking(frames).as_dict()
 
 
+#: Chosen on development scenes 071 and 072 before any held-out scene was scored (D-046).
+FLOOR_DETECTOR, FLOOR_IMGSZ, FLOOR_STRIDE, FLOOR_CONFIDENCE = "yolo11n", 640, 3, 0.25
+FLOOR_CLUSTER = {
+    "min_similarity": 0.7, "conflict_m": 5.0, "conflict_frames": 160, "placement": "path"
+}
+REPORTED_SCENES = (71, 72, 76, 77)
+
+
+def evaluate_floor_scenes(
+    data_root: Path, predictions: Path, scenes: tuple[int, ...] = REPORTED_SCENES
+) -> dict:
+    """Floor tracking across cameras, per scene, with the fixed setting. For `docs/evaluation.md`.
+
+    Replays tracklets and appearance vectors already saved under `predictions`
+    (building them needs the detector, tracker and re-ID model; see D-046), links
+    them with `FLOOR_CLUSTER`, and scores every person on the floor within 1 m. A
+    scene whose saved work is missing is listed as skipped with the reason, never
+    silently dropped.
+    """
+    from retailvision.cv.tracklet_linking import (
+        ClusterConfig,
+        LinkConfig,
+        link_tracklets,
+        load_tracklets,
+    )
+
+    tag = f"{FLOOR_DETECTOR}@{FLOOR_IMGSZ}-s{FLOOR_STRIDE}"
+    payload: dict = {
+        "dataset": DATASET,
+        "detector": f"{FLOOR_DETECTOR}.pt",
+        "imgsz": FLOOR_IMGSZ,
+        "stride": FLOOR_STRIDE,
+        "confidence": FLOOR_CONFIDENCE,
+        "cluster": dict(FLOOR_CLUSTER),
+        "match_m": 1.0,
+        "scenes": [],
+        "skipped": [],
+    }
+    for number in scenes:
+        scene = Scene(number, Path(data_root) / f"scene_{number:03d}")
+        parts = sorted(
+            (Path(predictions) / "tracklets" / f"{scene.name}-{tag}-conf{FLOOR_CONFIDENCE}").glob(
+                "camera-*.npz"
+            )
+        )
+        vectors = Path(predictions) / f"embeddings-{scene.name}-{tag}.npz"
+        if not scene.ground_truth.exists():
+            payload["skipped"].append({"scene": scene.name, "reason": "scene not downloaded"})
+            continue
+        if not parts or not vectors.exists():
+            payload["skipped"].append(
+                {"scene": scene.name, "reason": "no saved tracklets or appearance vectors"}
+            )
+            continue
+        cached = scene.root / "ground_truth.npy"
+        rows = np.load(cached) if cached.exists() else load_ground_truth(scene.ground_truth)
+        tracklets: dict = {}
+        for part in parts:
+            tracklets.update(load_tracklets(part))
+        embeddings = tracklet_embeddings(scene, tracklets, vectors)
+        tracks = link_tracklets(
+            tracklets, LinkConfig(cluster=ClusterConfig(**FLOOR_CLUSTER)), embeddings
+        )
+        r = score_floor_tracks(rows, tracks)
+        tp, fp, fn = r["true_positives"], r["false_positives"], r["false_negatives"]
+        payload["scenes"].append({
+            "scene": scene.name,
+            "role": "held-out" if number in HELD_OUT_SCENES else "development",
+            "cameras": len(parts),
+            "tracklets": len(tracklets),
+            "people": r["gt_identities"],
+            "identities": r["pred_identities"],
+            "idf1": r["idf1"],
+            "idp": r["idp"],
+            "idr": r["idr"],
+            "mota": r["mota"],
+            "floor_precision": tp / max(1, tp + fp),
+            "floor_recall": tp / max(1, tp + fn),
+        })
+    held_out = [s["idf1"] for s in payload["scenes"] if s["role"] == "held-out"]
+    payload["held_out_mean_idf1"] = float(np.mean(held_out)) if held_out else None
+    return payload
+
+
+def smartspaces_rows(result: dict) -> list[str]:
+    """The `docs/evaluation.md` section for floor tracking on the SmartSpaces store."""
+    c = result["cluster"]
+    lines = [
+        f"**Dataset:** {result['dataset']} · **detector:** `{result['detector']}` at "
+        f"{result['imgsz']}, every {result['stride']}rd frame, confidence {result['confidence']} · "
+        f"**linking:** appearance similarity {c['min_similarity']}, never merging identities seen "
+        f"over {c['conflict_m']} m apart for {c['conflict_frames']} frames, `{c['placement']}` "
+        f"placement · **match:** within {result['match_m']} m on the floor",
+        "",
+        "One identity per person for the whole store, 16 cameras. Every setting was chosen on the "
+        "development scenes; each held-out scene was scored once with it (D-046).",
+        "",
+        "| Scene | Role | People | Identities | IDF1 | IDP | IDR | Floor precision | Floor recall "
+        "| MOTA |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for s in result["scenes"]:
+        lines.append(
+            f"| {s['scene']} | {s['role']} | {s['people']} | {s['identities']} | {s['idf1']:.3f} | "
+            f"{s['idp']:.3f} | {s['idr']:.3f} | {s['floor_precision']:.3f} | "
+            f"{s['floor_recall']:.3f} | {s['mota']:.3f} |"
+        )
+    lines.append("")
+    if result.get("held_out_mean_idf1") is not None:
+        lines += [f"**Held-out IDF1, mean:** {result['held_out_mean_idf1']:.3f}", ""]
+    for skipped in result.get("skipped", []):
+        lines.append(f"- {skipped['scene']}: NOT SCORED — {skipped['reason']}")
+    if result.get("skipped"):
+        lines.append("")
+    lines += [
+        "Positions are mostly right; identities are not — about two per person, which is where "
+        "IDF1 is lost. It is a **synthetic** store: this says whether the method can keep everyone "
+        "on a floor plan, not how it does on real CCTV. It measures the floor pipeline "
+        "(`cv/tracklet_linking.py`), not the shipped cross-camera resolver.",
+        "",
+    ]
+    return lines
+
+
 def self_check(rows: np.ndarray) -> dict:
     """The truth scored as its own prediction must be perfect, or the scorer is wrong."""
     truth = floor_truth(rows)

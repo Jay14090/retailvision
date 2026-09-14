@@ -13,6 +13,16 @@ All meaningful project changes. Newest first.
 - **Held-out scene 076, scored once:** IDF1 **0.730**, floor precision 0.841 / recall 0.781,
   MOTA 0.630, 56 identities for 31 people (earlier 7 m / 80 frames choice: 0.738). Target 0.90
   not reached.
+- **Held-out scene 077, scored once:** IDF1 **0.702**, floor precision 0.887 / recall 0.833, MOTA
+  0.726, 60 identities for 29 people. **Held-out mean IDF1 0.716** over 076 and 077.
+- **Published:** `python scripts/evaluate.py smartspaces` replays the saved tracklets and
+  appearance vectors with the fixed setting and writes `outputs/evaluation/smartspaces.json`;
+  `docs/evaluation.md` gains a "Floor tracking across cameras (synthetic store)" section (every
+  figure reproduced exactly) and the README a row. Zone positional error is no longer labelled
+  permanent: SmartSpaces supplies floor metres, though the shipped zone mapping has not run on it.
+- Diagnosis on development scenes: the loss is identity (about two identities per person), not
+  floor position. Cross-camera agreement for foot/head placement (+0.004/+0.010 IDF1) and yolo11s
+  (more people found, IDF1 not higher) were measured and not adopted.
 
 - **Dataset:** NVIDIA PhysicalAI-SmartSpaces retail scenes 071-080 (CC-BY-4.0, synthetic).
   `scripts/download_smartspaces.py` fetches a scene with every file checked against its

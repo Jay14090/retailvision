@@ -2329,6 +2329,22 @@ development scenes (0.798, 0.686), so there is no sign the setting was over-fitt
 0.17 short of the 0.90 target, and the gap is in the design, not the settings: whatever setting is
 used, identities are still split (about 1.8 per person) and one in five people-frames is missed.
 
+**Held-out scene 077, scored once.** 29 people, 4,369 tracklets, same detector and setting:
+**IDF1 0.702** (IDP 0.726, IDR 0.680; floor precision 0.887, recall 0.833; MOTA 0.726; 60
+identities for 29 people). The earlier 7 m / 80 frames choice gives 0.687. **Held-out result,
+both scenes: IDF1 0.730 and 0.702, mean 0.716; MOTA 0.630 and 0.726.** Floor positions are mostly
+right (precision 0.84-0.89, recall 0.78-0.83); identities are not — about two per person. The
+0.90 target is not met, and this is the number the design has earned.
+
+| Floor tracking, 1 m match | 071 (dev) | 072 (dev) | 076 (held-out) | 077 (held-out) |
+|---|---|---|---|---|
+| IDF1 | 0.794 | 0.725 | 0.730 | 0.702 |
+| floor precision / recall | 0.937 / 0.845 | 0.847 / 0.790 | 0.841 / 0.781 | 0.887 / 0.833 |
+| MOTA | 0.787 | 0.644 | 0.630 | 0.726 |
+| identities / people | 50 / 31 | 56 / 34 | 56 / 31 | 60 / 29 |
+
+(Scenes 073-075 and 078-080 have not been downloaded; the network here is ~1.2 MiB/s.)
+
 **Where the rest goes (development scenes only, after the held-out score).** Truth used only to
 diagnose, from saved tracklets:
 

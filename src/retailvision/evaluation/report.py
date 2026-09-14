@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from retailvision.evaluation.caviar import caviar_rows
+from retailvision.evaluation.smartspaces import smartspaces_rows
 from retailvision.evaluation.wisenet import wisenet_rows
 
 __all__ = [
@@ -103,8 +104,10 @@ COMPONENTS: tuple[Component, ...] = (
             "Needs footage annotated with the SAME person across two cameras. "
             "Market-1501 measures the embedding, not the association logic that "
             "consumes it, and MOT17 is single-camera. MMPTrack has this ground truth "
-            "and its signed agreement was sent on 2026-09-14; access awaits the "
-            "organisers' reply. The rehearsal fixture "
+            "but its access request has had no reply. SmartSpaces does carry one id per "
+            "person across 16 cameras, and the floor pipeline's identities are scored on it "
+            "below (floor tracking across cameras); the shipped resolver itself has not "
+            "been run there. The rehearsal fixture "
             "has cross-camera truth but is a fixture, never a dataset (D-010): its "
             "five walkers pass through empty space on a schedule, which is the easy "
             "case, so a number from it would describe the fixture and nothing else."
@@ -114,11 +117,13 @@ COMPONENTS: tuple[Component, ...] = (
         name="Zone mapping — positional error",
         metric="metres between predicted and true floor position",
         result_key=None,
-        permanent=True,
         reason=(
-            "No public benchmark supplies surveyed floor coordinates in metres for "
-            "the space it filmed, so there is nothing to compare a mapped position "
-            "against. What IS measured, in docs/benchmarks/homography.md, is the "
+            "No real-footage benchmark here supplies floor coordinates in metres. The "
+            "synthetic SmartSpaces store does, and floor positions from the floor pipeline "
+            "are scored there within 1 m (floor tracking across cameras, below); the "
+            "shipped homography and zone mapping have not been run on it, which needs its "
+            "calibration converted to this project's format. What IS measured, in "
+            "docs/benchmarks/homography.md, is the "
             "calibration residual and the foot-point error on the fixture — a lower "
             "bound with a systematic direction (D-012), not an accuracy figure."
         ),
@@ -223,6 +228,17 @@ COMPONENTS: tuple[Component, ...] = (
             "D-045). Its ids link people across cameras within a set, so it measures the "
             "appearance association the resolver consumes — not the full resolver, which also "
             "needs a floor calibration WiseNET does not provide in this project's form."
+        ),
+    ),
+    Component(
+        name="Floor tracking across cameras (synthetic store)",
+        metric="IDF1 / floor precision and recall within 1 m / MOTA per scene (SmartSpaces)",
+        result_key="smartspaces",
+        reason=(
+            "Needs SmartSpaces scenes on disk (`python scripts/download_smartspaces.py 71`), "
+            "their saved tracklets and appearance vectors (D-046), then "
+            "`python scripts/evaluate.py smartspaces`. A synthetic store with one id per "
+            "person across 16 cameras and floor positions in metres."
         ),
     ),
     Component(
@@ -566,6 +582,7 @@ _RENDERERS = {
     "pos": _pos_rows,
     "caviar": caviar_rows,
     "wisenet": wisenet_rows,
+    "smartspaces": smartspaces_rows,
 }
 
 
