@@ -2211,6 +2211,25 @@ is about 3 GiB — all ten would take more than a day. The first pass therefore 
 072** and scores **076 and 077** once. The remaining scenes stay unseen, so adding them later
 extends either side without breaking the rule that nothing is chosen on held-out data.
 
+**First floor-tracking run, scene 071 (development), all 15 cameras, yolo11n, every 3rd frame.**
+Placement and view fusion work; identity does not. With the tracker's first settings, floor
+detections are precision **0.924**, recall **0.895**, MOTA **0.815** — but **1,363 identities for
+31 people** and IDF1 **0.203**. Per-frame levers do not move that: confidence 0.10 / 0.50, fusion
+radius 0.5 / 1.2 m, matching gate 1.5 m and 4 s of coasting all leave IDF1 between 0.191 and
+0.212. The head-aware placement is worth keeping: placing every box by its bottom edge instead
+drops floor precision to 0.827, recall to 0.858 and MOTA to 0.671, with 1,929 identities.
+
+**Why identity fails, measured rather than guessed.** Replaying all 1,876 switches (a true person's
+matched identity changing): **695 happened while the old identity was still reported in that
+frame** — a second track living on the same person, the two trading the match; **527 came after a
+gap, the old identity never returning** — a person no camera saw for long enough that the track
+expired; **411 moved the old identity onto a different person**; and **564 identities never
+matched anyone**. The first two are what a frame-by-frame tracker cannot see, so two changes follow:
+`FloorTrackerConfig.birth_clearance_m` (no new track next to a confirmed one) and
+`cv/floor_stitching.py`, an offline pass over whole tracks that merges tracks travelling together
+and stitches a track that ends to one that starts within walking distance. Both are optional and
+off until the development scenes choose them.
+
 **Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;

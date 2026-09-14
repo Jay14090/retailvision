@@ -21,6 +21,21 @@ All meaningful project changes. Newest first.
   it cuts >1 m foot errors from 13.37% to 2.96% (p95 3.49 m -> 0.65 m); boxes cut by the top of
   the frame stay 13.8% over 1 m and are marked `uncertain`; over all boxes 4.73%. Constants
   from scene 071, to be checked on 072-075. Not yet used by the pipeline.
+- `spatial/fusion.py` (one floor detection per person per frame across cameras),
+  `cv/floor_tracker.py` (Kalman tracking in metres, optional `birth_clearance_m`),
+  `cv/floor_stitching.py` (offline merge of duplicate tracks and stitching across gaps),
+  `smartspaces.track_on_floor` / `per_camera_floor_tracks` (today's design bracketed by
+  no linking and perfect linking), and an end-to-end test on two synthetic cameras.
+- `evaluation/wildtrack.py` + `scripts/download_wildtrack.py`: WILDTRACK read straight
+  from its archive, whose 32-bit offsets wrap past 4 GiB; calibrations found to be in
+  centimetres.
+- **First run, scene 071, yolo11n:** floor precision 0.924, recall 0.895, MOTA 0.815, but
+  1,363 identities for 31 people (IDF1 0.203). Confidence, fusion radius, gate and coasting
+  all leave IDF1 at 0.19-0.21. Bottom-edge-only placement is worse everywhere (precision
+  0.827, MOTA 0.671). Replaying the 1,876 switches: 695 were two tracks on one person, 527
+  a person lost too long, 411 an identity moving to someone else.
+- **Fixed:** cached detections were decompressed once per frame (`caviar._predictions`
+  too); an 8,000-frame cache ran this machine out of memory.
 - **Detector (not applied):** yolo11s at 640, chosen on WiseNET set 1, raises held-out set-2
   recall 0.536 -> 0.842 (F1 0.675 -> 0.823). `config/models.yaml` unchanged until CAVIAR and
   MOT17 are re-checked.
