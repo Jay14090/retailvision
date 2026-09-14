@@ -34,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
+from retailvision.cv.floor_stitching import StitchConfig, stitch_tracks
 from retailvision.cv.floor_tracker import FloorTracker, FloorTrackerConfig
 from retailvision.evaluation.tracking_metrics import (
     FramePositions,
@@ -280,6 +281,7 @@ def track_on_floor(
     confidence: float,
     radius_m: float,
     tracker: FloorTrackerConfig,
+    stitching: StitchConfig | None = None,
 ) -> dict[int, list[tuple[int, tuple[float, float]]]]:
     """Cached detections of every camera -> floor tracks: {frame: [(track id, (x, y))]}.
 
@@ -315,7 +317,8 @@ def track_on_floor(
             ]
         fused = fuse_views(observations, radius_m=radius_m)
         tracks[frame] = [(tid, d.xy) for tid, d in floor_tracker.update(fused, frame)]
-    return tracks
+    # optional offline second pass: merge duplicate tracks, stitch across gaps
+    return stitch_tracks(tracks, stitching) if stitching is not None else tracks
 
 
 def per_camera_floor_tracks(
