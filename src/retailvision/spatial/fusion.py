@@ -37,6 +37,9 @@ class Observation:
     xy: tuple[float, float]
     confidence: float
     uncertain: bool = False
+    # (camera, that camera's own track id) when the camera was tracked; lets the floor
+    # tracker prefer continuing the same camera tracks (`FloorTrackerConfig.tracklet_bonus_m`)
+    track_key: tuple[str, int] | None = None
 
 
 @dataclass(slots=True)

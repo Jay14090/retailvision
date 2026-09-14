@@ -274,6 +274,47 @@ def projective_camera(scene: Scene, camera: int) -> ProjectiveCamera:
     return ProjectiveCamera(str(camera), projection, IMAGE_SIZE)
 
 
+def _camera_trackers(scene: Scene, caches: dict[int, Path], frames: list[int], fps: float) -> dict:
+    """One shipped per-camera tracker per camera, running at the processed frame rate."""
+    from retailvision.config import load_models_config
+    from retailvision.cv.tracker import build_tracker
+    from retailvision.schemas import CameraConfig
+
+    stride = int(np.median(np.diff(frames))) if len(frames) > 1 else 1
+    settings = load_models_config().tracker
+    return {
+        camera: build_tracker(
+            CameraConfig(str(camera), str(scene.video(camera)), fps / stride, *IMAGE_SIZE),
+            settings,
+        )
+        for camera in caches
+    }
+
+
+def _camera_track_keys(
+    camera_tracker, camera: int, boxes: np.ndarray, scores: np.ndarray, step: int
+) -> list[tuple[str, int] | None]:
+    """Advance one camera's tracker and give each box the camera track that covers it."""
+    from scipy.optimize import linear_sum_assignment
+
+    from retailvision.evaluation.tracking_metrics import iou_matrix
+    from retailvision.schemas import Detection
+
+    detections = [
+        Detection(bbox=tuple(b), confidence=float(s))
+        for b, s in zip(boxes.tolist(), scores.tolist(), strict=True)
+    ]
+    camera_tracks = camera_tracker.update(detections, step)
+    keys: list[tuple[str, int] | None] = [None] * len(boxes)
+    if camera_tracks and len(boxes):
+        overlap = iou_matrix([t.bbox for t in camera_tracks], [tuple(b) for b in boxes.tolist()])
+        rows, cols = linear_sum_assignment(-overlap)
+        for r, c in zip(rows.tolist(), cols.tolist(), strict=True):
+            if overlap[r, c] >= 0.5:
+                keys[c] = (str(camera), int(camera_tracks[r].local_track_id))
+    return keys
+
+
 def track_on_floor(
     scene: Scene,
     caches: dict[int, Path],
@@ -282,6 +323,7 @@ def track_on_floor(
     radius_m: float,
     tracker: FloorTrackerConfig,
     stitching: StitchConfig | None = None,
+    camera_tracking: bool = False,
 ) -> dict[int, list[tuple[int, tuple[float, float]]]]:
     """Cached detections of every camera -> floor tracks: {frame: [(track id, (x, y))]}.
 
@@ -295,15 +337,22 @@ def track_on_floor(
     cameras = {camera: projective_camera(scene, camera) for camera in caches}
     frames = sorted({frame for per_camera in detections.values() for frame in per_camera})
     floor_tracker = FloorTracker(tracker)
+    camera_trackers = (
+        _camera_trackers(scene, caches, frames, tracker.fps) if camera_tracking else None
+    )
     tracks: dict[int, list[tuple[int, tuple[float, float]]]] = {}
-    for frame in frames:
+    for step, frame in enumerate(frames):
         observations: list[Observation] = []
         for camera, per_camera in detections.items():
             boxes, scores = per_camera.get(frame, (np.empty((0, 4)), np.empty(0)))
             keep = scores >= confidence
-            if not keep.any():
-                continue
             boxes, scores = boxes[keep], scores[keep]
+            keys: list[tuple[str, int] | None] = [None] * len(boxes)
+            if camera_trackers is not None:
+                # every camera's tracker advances every frame, seen or not, so it ages tracks
+                keys = _camera_track_keys(camera_trackers[camera], camera, boxes, scores, step)
+            if not len(boxes):
+                continue
             placed = estimate_feet(cameras[camera], boxes)
             observations += [
                 Observation(
@@ -312,6 +361,7 @@ def track_on_floor(
                     (float(placed.xy[i, 0]), float(placed.xy[i, 1])),
                     float(scores[i]),
                     bool(placed.uncertain[i]),
+                    keys[i],
                 )
                 for i in range(len(boxes))
             ]

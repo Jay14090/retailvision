@@ -90,6 +90,38 @@ class TestFloorTracker:
         out = _run(frames, birth_clearance_m=1.2)
         assert len(set().union(*out)) == 2
 
+    def test_a_track_lost_and_found_far_away_keeps_its_id_through_its_camera_tracklet(self):
+        # frames 0-9 at x=0; frames 10-12 unseen; from 13 the fused placement lands 1.8 m
+        # away (beyond the 1 m gate) but it is still camera "a"'s track 4
+        def det(x, key):
+            return FloorDetection((x, 0.0), 0.9, [Observation("a", 0, (x, 0.0), 0.9, False, key)])
+
+        frames = [[det(0.0, ("a", 4))] for _ in range(10)] + [[] for _ in range(3)]
+        frames += [[det(1.8, ("a", 4))] for _ in range(10)]
+        without = _run(frames)
+        with_tracklets = _run(frames, tracklet_bonus_m=1.0)
+        assert len(set().union(*without)) == 2
+        assert len(set().union(*with_tracklets)) == 1
+
+    def test_tracklet_continuity_breaks_a_tie_that_distance_alone_gets_wrong(self):
+        # Two people 0.4 m apart; at frames 10-11 their placements come out swapped.
+        # Distance picks the swap; their camera tracklets do not change, so with the
+        # bonus each identity stays on its own camera track.
+        def det(x, y, key):
+            return FloorDetection((x, y), 0.9, [Observation(key[0], 0, (x, y), 0.9, False, key)])
+
+        frames = []
+        for t in range(20):
+            swapped = t in (10, 11)
+            a_y, b_y = (0.4, 0.0) if swapped else (0.0, 0.4)
+            frames.append([det(0.0, a_y, ("a", 1)), det(0.0, b_y, ("b", 2))])
+        tracker = FloorTracker(FloorTrackerConfig(fps=10.0, tracklet_bonus_m=1.0))
+        by_key = {("a", 1): set(), ("b", 2): set()}
+        for t, dets in enumerate(frames):
+            for tid, detection in tracker.update(dets, t):
+                by_key[detection.observations[0].track_key].add(tid)
+        assert all(len(ids) == 1 for ids in by_key.values())
+
     def test_crossing_walkers_with_constant_velocity_do_not_swap(self):
         frames = [[_det(0.2 * t, 0.2 * t), _det(0.2 * t, 4.0 - 0.2 * t)] for t in range(21)]
         out = _run(frames)

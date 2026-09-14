@@ -98,6 +98,21 @@ def test_two_walkers_on_two_cameras_become_two_identities(tmp_path):
     assert result["idf1"] == pytest.approx(1.0, abs=0.05)
 
 
+def test_camera_tracklets_carried_into_floor_tracking_keep_two_identities(tmp_path):
+    scene, caches, rows = _build(tmp_path, list(range(0, 91, 3)))
+    tracks = ss.track_on_floor(
+        scene,
+        caches,
+        confidence=0.25,
+        radius_m=0.8,
+        tracker=FloorTrackerConfig(fps=30.0, tracklet_bonus_m=1.0),
+        camera_tracking=True,
+    )
+    result = ss.score_floor_tracks(rows, tracks)
+    assert result["pred_identities"] == 2
+    assert result["id_switches"] == 0
+
+
 def test_without_fusion_each_camera_would_double_the_people(tmp_path):
     scene, caches, rows = _build(tmp_path, list(range(0, 91, 3)))
     tracks = ss.per_camera_floor_tracks(scene, caches, rows, confidence=0.25, fps=10.0, link="none")

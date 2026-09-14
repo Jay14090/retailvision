@@ -13,6 +13,19 @@ ones only to what is left — ByteTrack's two-pass idea, on the floor. A new tra
 must be matched `min_hits` times before it is reported, so a single stray detection
 never becomes a person; a reported track survives `max_age_s` unmatched, so a person
 who every camera loses for a moment keeps their identity.
+
+**Camera tracklets as evidence of continuity** (`tracklet_bonus_m`, off by default).
+On scene 071 the floor tracker alone kept 1,363 identities for 31 people, while the
+per-camera tracks it was built from, given perfect linking, scored IDF1 0.824: inside
+one camera a person's box moves little between frames, so the camera's own tracker
+keeps them far better than floor positions that jump when a shelf changes which
+cameras see them. When observations carry their `(camera, camera track)` key, each
+key remembers the floor track it last fed. Matching then costs `distance` plus
+`tracklet_bonus_m` times the share of a detection's keys that belong to some other
+track, so a detection continuing the same camera tracks is preferred at equal
+distance; and a confident detection no track claimed, whose keys belong to a confirmed
+track that went unmatched, returns to that track if within `reacquire_m` — instead of
+starting a new identity.
 """
 
 from __future__ import annotations
@@ -42,6 +55,9 @@ class FloorTrackerConfig:
     # track: it is far more likely a second placement of that person than a new one.
     # None keeps every unmatched confident detection as a birth (the original rule).
     birth_clearance_m: float | None = None
+    # Camera tracklet continuity (see the module docstring). None ignores tracklet keys.
+    tracklet_bonus_m: float | None = None
+    reacquire_m: float = 3.0
 
 
 @dataclass(slots=True)
@@ -67,6 +83,7 @@ class FloorTracker:
         self._tracks: list[FloorTrack] = []
         self._next_id = 1
         self._measure = np.array([[1.0, 0, 0, 0], [0, 1.0, 0, 0]])
+        self._owner: dict[tuple[str, int], int] = {}  # camera tracklet -> floor track id
 
     # -- Kalman ------------------------------------------------------------ #
 
@@ -95,6 +112,28 @@ class FloorTracker:
         track.state = track.state + gain @ innovation
         track.covariance = (np.eye(4) - gain @ h) @ track.covariance
 
+    # -- camera tracklets ------------------------------------------------- #
+
+    @staticmethod
+    def _keys(detection: FloorDetection) -> list[tuple[str, int]]:
+        return [o.track_key for o in detection.observations if o.track_key is not None]
+
+    def _foreign_share(self, track_id: int, detection: FloorDetection) -> float:
+        """Share of a detection's tracklet keys last feeding a DIFFERENT floor track."""
+        keys = self._keys(detection)
+        if not keys:
+            return 0.0
+        foreign = sum(1 for k in keys if k in self._owner and self._owner[k] != track_id)
+        return foreign / len(keys)
+
+    def _claimed_by(self, detection: FloorDetection) -> dict[int, int]:
+        votes: dict[int, int] = {}
+        for key in self._keys(detection):
+            owner = self._owner.get(key)
+            if owner is not None:
+                votes[owner] = votes.get(owner, 0) + 1
+        return votes
+
     # -- association ----------------------------------------------------- #
 
     def _assign(
@@ -105,7 +144,14 @@ class FloorTracker:
         predicted = np.array([t.xy for t in tracks])
         observed = np.array([d.xy for d in detections])
         distance = np.linalg.norm(predicted[:, None, :] - observed[None, :, :], axis=2)
-        cost = np.where(distance <= self.config.gate_m, distance, 1e6)
+        cost = distance.copy()
+        bonus = self.config.tracklet_bonus_m
+        if bonus is not None:
+            for i, track in enumerate(tracks):
+                for j, detection in enumerate(detections):
+                    if distance[i, j] <= self.config.gate_m:
+                        cost[i, j] += bonus * self._foreign_share(track.track_id, detection)
+        cost = np.where(distance <= self.config.gate_m, cost, 1e6)
         rows, cols = linear_sum_assignment(cost)
         pairs = [(r, c) for r, c in zip(rows, cols, strict=True) if cost[r, c] < 1e6]
         matched_t = {r for r, _ in pairs}
@@ -130,8 +176,29 @@ class FloorTracker:
         pairs, free_tracks, free_strong = self._assign(confirmed_first, strong)
         matched = [(confirmed_first[r], strong[c]) for r, c in pairs]
         leftover = [confirmed_first[i] for i in free_tracks]
-        pairs2, _, _ = self._assign(leftover, weak)
+        pairs2, free_after_weak, _ = self._assign(leftover, weak)
         matched += [(leftover[r], weak[c]) for r, c in pairs2]
+        unmatched_tracks = {leftover[i].track_id: leftover[i] for i in free_after_weak}
+
+        if self.config.tracklet_bonus_m is not None:
+            still_free = []
+            for j in free_strong:
+                detection = strong[j]
+                votes = self._claimed_by(detection)
+                candidates = [
+                    (count, unmatched_tracks[tid])
+                    for tid, count in votes.items()
+                    if tid in unmatched_tracks and unmatched_tracks[tid].confirmed
+                ]
+                if candidates:
+                    _, track = max(candidates, key=lambda item: (item[0], -item[1].track_id))
+                    gap = float(np.hypot(*np.subtract(track.xy, detection.xy)))
+                    if gap <= self.config.reacquire_m:
+                        matched.append((track, detection))
+                        del unmatched_tracks[track.track_id]
+                        continue
+                still_free.append(j)
+            free_strong = still_free
 
         reported = []
         for track, detection in matched:
@@ -142,6 +209,8 @@ class FloorTracker:
                 track.confirmed = True
             if track.confirmed:
                 reported.append((track.track_id, detection))
+            for key in self._keys(detection):
+                self._owner[key] = track.track_id
 
         clearance = self.config.birth_clearance_m
         confirmed_xy = np.array([t.xy for t in self._tracks if t.confirmed]).reshape(-1, 2)
@@ -162,6 +231,8 @@ class FloorTracker:
             self._next_id += 1
             track.confirmed = self.config.min_hits <= 1
             self._tracks.append(track)
+            for key in self._keys(detection):
+                self._owner[key] = track.track_id
             if track.confirmed:
                 reported.append((track.track_id, detection))
 
