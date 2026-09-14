@@ -2251,6 +2251,15 @@ leaves view. That step now uses appearance: each tracklet gets a mean OSNet vect
 its own crops (`smartspaces.tracklet_embeddings`), and `tracklet_linking.link_over_time` joins a
 group's end to a later start only when they look alike and the start is reachable in the gap.
 
+**Appearance is the first lever that moves identity.** On scene 071, same-person group pairs the
+space-time gate allows average 0.766 cosine similarity against 0.550 for different people (AUC
+0.896; pairwise precision 0.76 at recall 0.46 for a 0.8 threshold). Joining across time with it
+lifts IDF1 from 0.217 (position only) to **0.346-0.386** across thresholds 0.6-0.9 (0.380 at 0.7
+with 92 identities; 0.386 at 0.9 with 760). Gap 20 s scores 0.298, 120 s 0.366; the distance term
+and a stricter speed gate change it by under 0.04. That the score is flat whether the linker joins
+a lot (51 identities) or little (760) points at a case end-to-start joining cannot reach — one
+person split into groups that exist at the same time — rather than a threshold to tune.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
