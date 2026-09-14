@@ -34,10 +34,13 @@ from pathlib import Path
 
 import numpy as np
 
+from retailvision.cv.floor_tracker import FloorTracker, FloorTrackerConfig
 from retailvision.evaluation.tracking_metrics import (
     FramePositions,
     evaluate_floor_tracking,
 )
+from retailvision.spatial.foot import ProjectiveCamera, estimate_feet
+from retailvision.spatial.fusion import Observation, fuse_views
 
 __all__ = [
     "CORRUPT_CAMERAS",
@@ -62,6 +65,7 @@ CORRUPT_CAMERAS = frozenset({649})
 DATASET = "NVIDIA PhysicalAI-SmartSpaces MTMC_Tracking_2024, retail scenes (CC-BY-4.0, synthetic)"
 COLUMNS = ("camera", "person", "frame", "x", "y", "w", "h", "x_world", "y_world")
 CAMERA, PERSON, FRAME, X, Y, W, H, XW, YW = range(9)
+IMAGE_SIZE = (1920, 1080)
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,6 +263,76 @@ def load_detections(path: Path) -> dict[int, tuple[np.ndarray, np.ndarray]]:
         )
         for i, frame in enumerate(data["frames"])
     }
+
+
+def projective_camera(scene: Scene, camera: int) -> ProjectiveCamera:
+    path = scene.root / f"camera_{camera:04d}" / "calibration.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    projection = np.asarray(data["camera projection matrix"], dtype=np.float64)
+    return ProjectiveCamera(str(camera), projection, IMAGE_SIZE)
+
+
+def track_on_floor(
+    scene: Scene,
+    caches: dict[int, Path],
+    *,
+    confidence: float,
+    radius_m: float,
+    tracker: FloorTrackerConfig,
+) -> dict[int, list[tuple[int, tuple[float, float]]]]:
+    """Cached detections of every camera -> floor tracks: {frame: [(track id, (x, y))]}.
+
+    Each camera's boxes above `confidence` are placed on the floor by
+    `spatial.foot.estimate_feet`, the frame's placements are fused across cameras by
+    `spatial.fusion.fuse_views`, and the fused detections are tracked in metres by
+    `cv.floor_tracker.FloorTracker`. Frame numbers are the video's, so the tracker's
+    `fps` is the video's frame rate whatever stride the caches were detected at.
+    """
+    detections = {camera: load_detections(path) for camera, path in caches.items()}
+    cameras = {camera: projective_camera(scene, camera) for camera in caches}
+    frames = sorted({frame for per_camera in detections.values() for frame in per_camera})
+    floor_tracker = FloorTracker(tracker)
+    tracks: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for frame in frames:
+        observations: list[Observation] = []
+        for camera, per_camera in detections.items():
+            boxes, scores = per_camera.get(frame, (np.empty((0, 4)), np.empty(0)))
+            keep = scores >= confidence
+            if not keep.any():
+                continue
+            boxes, scores = boxes[keep], scores[keep]
+            placed = estimate_feet(cameras[camera], boxes)
+            observations += [
+                Observation(
+                    str(camera),
+                    i,
+                    (float(placed.xy[i, 0]), float(placed.xy[i, 1])),
+                    float(scores[i]),
+                    bool(placed.uncertain[i]),
+                )
+                for i in range(len(boxes))
+            ]
+        fused = fuse_views(observations, radius_m=radius_m)
+        tracks[frame] = [(tid, d.xy) for tid, d in floor_tracker.update(fused, frame)]
+    return tracks
+
+
+def score_floor_tracks(
+    rows: np.ndarray, tracks: dict[int, list[tuple[int, tuple[float, float]]]]
+) -> dict:
+    """Floor IDF1 over the frames that were processed, against every person in them."""
+    truth = floor_truth(rows)
+    frames = [
+        FramePositions(
+            frame_index=frame,
+            gt_ids=[p for p, _ in truth.get(frame, [])],
+            gt_points=[xy for _, xy in truth.get(frame, [])],
+            pred_ids=[t for t, _ in predicted],
+            pred_points=[xy for _, xy in predicted],
+        )
+        for frame, predicted in sorted(tracks.items())
+    ]
+    return evaluate_floor_tracking(frames).as_dict()
 
 
 def self_check(rows: np.ndarray) -> dict:

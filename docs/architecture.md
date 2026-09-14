@@ -81,12 +81,14 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | ingestion | `retailvision/ingestion/synchronizer.py` | aligning cameras on one clock (offsets, fps and duration checks) |
 | cv | `retailvision/cv/detector.py` | YOLO person detection behind a protocol; batching, warm-up, unload |
 | cv | `retailvision/cv/tracker.py` | per-camera tracking: `bytetrack` or the in-house `iou` backend (D-024) |
+| cv | `retailvision/cv/floor_tracker.py` | Kalman tracking of fused floor detections in metres: one track per person for the whole store (D-046) |
 | cv | `retailvision/cv/reid.py` | appearance embeddings: `onnx-osnet` (shipped), `timm`, `ultralytics` |
 | cv | `retailvision/cv/pose.py` | pose on employee crops |
 | cv | `retailvision/cv/activity.py` | pose + motion features to described states, never to effort |
 | cv | `retailvision/cv/demographics.py` | the seam only; ships disabled, answers UNKNOWN (D-017) |
 | spatial | `retailvision/spatial/homography.py` | pixels to floor metres per camera |
 | spatial | `retailvision/spatial/foot.py` | where a person stands from a box and a 3x4 projection: by the head when shelves hide the feet (D-046) |
+| spatial | `retailvision/spatial/fusion.py` | one floor detection per person per frame from every camera that sees them (D-046) |
 | spatial | `retailvision/spatial/zones.py` | floor points to named zones, with distance to the nearest edge |
 | identity | `retailvision/identity/global_identity.py` | weighted cross-camera matching with vetoes; AMBIGUOUS starts a new identity |
 | identity | `retailvision/identity/employee.py` | employee registry, heuristic, manual assignment, `unclassifiable` (D-015) |

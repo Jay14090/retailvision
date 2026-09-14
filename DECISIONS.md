@@ -2196,9 +2196,13 @@ Both constants (1.772 m, 0.8) came from scene 071, a development scene; they are
 set 2, which played no part in the choice: yolo11s at 640 raises set-2 recall from 0.536 to 0.842
 (precision 0.913 to 0.804, F1 0.675 to 0.823) at the shipped confidence 0.10, for 152 MiB peak
 VRAM. yolo11n at 960 and 1280 gained less on set 1 (F1 0.627, 0.625, against 0.687 for yolo11s at
-640); yolo11s at 960 gained 0.019 more F1 and breaks the configured 640 cap. `config/models.yaml`
-is **not** changed by this ADR: a detector change re-derives every published figure and the demo
-fingerprint, and it is checked on CAVIAR and MOT17 first.
+640); yolo11s at 960 gained 0.019 more F1 and breaks the configured 640 cap. **On CAVIAR it
+gains nothing:** all 8 views at 0.10, precision 0.599 -> 0.591, recall 0.781 -> 0.793, F1 0.678
+-> 0.677, and WalkByShop1front's precision falls 0.303 -> 0.137 as it finds more of the shop
+window's mannequins (D-041). The gain is on occluded indoor people at 720p, not on 384x288
+footage. `config/models.yaml` is **not** changed by this ADR: a detector change re-derives every
+published figure and the demo fingerprint, and the choice is made on the store's development
+scenes, the problem it is for.
 
 **Plan.** B: today's pipeline, unchanged, on 071-075 for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
