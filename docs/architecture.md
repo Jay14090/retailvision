@@ -83,6 +83,7 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | cv | `retailvision/cv/tracker.py` | per-camera tracking: `bytetrack` or the in-house `iou` backend (D-024) |
 | cv | `retailvision/cv/floor_tracker.py` | Kalman tracking of fused floor detections in metres: one track per person for the whole store (D-046) |
 | cv | `retailvision/cv/floor_stitching.py` | offline second pass over floor tracks: merge duplicates of one person, stitch a person lost and found again (D-046) |
+| cv | `retailvision/cv/tracklet_linking.py` | people on the floor from whole per-camera tracklets linked by where they walk, with a same-camera veto (D-046) |
 | cv | `retailvision/cv/reid.py` | appearance embeddings: `onnx-osnet` (shipped), `timm`, `ultralytics` |
 | cv | `retailvision/cv/pose.py` | pose on employee crops |
 | cv | `retailvision/cv/activity.py` | pose + motion features to described states, never to effort |

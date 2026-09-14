@@ -36,6 +36,7 @@ import numpy as np
 
 from retailvision.cv.floor_stitching import StitchConfig, stitch_tracks
 from retailvision.cv.floor_tracker import FloorTracker, FloorTrackerConfig
+from retailvision.cv.tracklet_linking import Tracklet
 from retailvision.evaluation.tracking_metrics import (
     FramePositions,
     evaluate_floor_tracking,
@@ -369,6 +370,50 @@ def track_on_floor(
         tracks[frame] = [(tid, d.xy) for tid, d in floor_tracker.update(fused, frame)]
     # optional offline second pass: merge duplicate tracks, stitch across gaps
     return stitch_tracks(tracks, stitching) if stitching is not None else tracks
+
+
+def camera_tracklets(
+    scene: Scene, caches: dict[int, Path], *, confidence: float, fps: float
+) -> dict[tuple[str, int], Tracklet]:
+    """Each camera's own tracks as floor tracklets, placed head-aware (`spatial.foot`).
+
+    The shipped per-camera tracker (`cv/tracker.py`) runs over each camera's cached
+    detections at the processed frame rate; every track's box is placed on the floor
+    in every frame it is reported. Nothing is linked here — see `cv.tracklet_linking`.
+    """
+    from retailvision.config import load_models_config
+    from retailvision.cv.tracker import build_tracker
+    from retailvision.schemas import CameraConfig, Detection
+
+    settings = load_models_config().tracker
+    tracklets: dict[tuple[str, int], Tracklet] = {}
+    for camera, path in caches.items():
+        per_frame = sorted(load_detections(path).items())
+        frames = [frame for frame, _ in per_frame]
+        stride = int(np.median(np.diff(frames))) if len(frames) > 1 else 1
+        config = CameraConfig(str(camera), str(scene.video(camera)), fps / stride, *IMAGE_SIZE)
+        tracker = build_tracker(config, settings)
+        model = projective_camera(scene, camera)
+        for step, (frame, (boxes, scores)) in enumerate(per_frame):
+            keep = scores >= confidence
+            detections = [
+                Detection(bbox=tuple(b), confidence=float(s))
+                for b, s in zip(boxes[keep].tolist(), scores[keep].tolist(), strict=True)
+            ]
+            tracks = tracker.update(detections, step)
+            if not tracks:
+                continue
+            placed = estimate_feet(model, np.array([t.bbox for t in tracks], dtype=np.float64))
+            for i, track in enumerate(tracks):
+                xy = placed.xy[i]
+                if not np.isfinite(xy).all():
+                    continue
+                key = (str(camera), int(track.local_track_id))
+                tracklet = tracklets.setdefault(key, Tracklet(key, [], [], []))
+                tracklet.frames.append(frame)
+                tracklet.points.append((float(xy[0]), float(xy[1])))
+                tracklet.uncertain.append(bool(placed.uncertain[i]))
+    return tracklets
 
 
 def per_camera_floor_tracks(
