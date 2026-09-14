@@ -79,6 +79,20 @@ class TestDetectionCache:
         assert path.name == "smartspaces-scene_071-0635-yolo11s@640-s3.npz"
 
 
+class TestBaselineBrackets:
+    def test_only_the_two_brackets_exist(self, tmp_path):
+        scene = _scene(tmp_path, [_line(1, 7, 0, 0.0, 0.0)])
+        rows = ss.load_ground_truth(scene.ground_truth)
+        with pytest.raises(ValueError, match="oracle"):
+            ss.per_camera_floor_tracks(scene, {}, rows, confidence=0.1, fps=10.0, link="appearance")
+
+    def test_no_cameras_means_no_tracks(self, tmp_path):
+        scene = _scene(tmp_path, [_line(1, 7, 0, 0.0, 0.0)])
+        rows = ss.load_ground_truth(scene.ground_truth)
+        tracks = ss.per_camera_floor_tracks(scene, {}, rows, confidence=0.1, fps=10.0, link="none")
+        assert tracks == {}
+
+
 class TestFloor:
     def test_one_position_per_person_per_frame_across_cameras(self, tmp_path):
         scene = _scene(

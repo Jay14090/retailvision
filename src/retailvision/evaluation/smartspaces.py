@@ -318,6 +318,95 @@ def track_on_floor(
     return tracks
 
 
+def per_camera_floor_tracks(
+    scene: Scene,
+    caches: dict[int, Path],
+    rows: np.ndarray,
+    *,
+    confidence: float,
+    fps: float,
+    link: str,
+) -> dict[int, list[tuple[int, tuple[float, float]]]]:
+    """Today's design as floor tracks: a tracker per camera, bottom-edge feet, no view fusion.
+
+    The shipped pipeline tracks inside each camera (`cv/tracker.py`, the configured
+    backend) and then links cameras by appearance. That linking cannot be scored
+    here without this dataset's crops going through the whole resolver, so it is
+    bracketed instead of approximated:
+
+    - `link="none"` — every camera's track is its own identity. The floor then
+      holds one track per camera that sees a person: the **lower bound**.
+    - `link="oracle"` — each camera track takes the true person it overlaps most
+      (IoU >= 0.5, majority of its frames), as if appearance linking were perfect,
+      and a person seen by several cameras is placed at the mean of their positions:
+      the **upper bound** of any linking this design can do.
+
+    Whatever the real resolver achieves lies between the two.
+    """
+    from collections import Counter
+
+    from retailvision.config import load_models_config
+    from retailvision.cv.tracker import build_tracker
+    from retailvision.evaluation.tracking_metrics import iou_matrix
+    from retailvision.schemas import CameraConfig, Detection
+
+    if link not in ("none", "oracle"):
+        raise ValueError(f"link must be 'none' or 'oracle', not {link!r}")
+    truth_boxes: dict[tuple[int, int], tuple[list[int], list[tuple]]] = {}
+    for camera, person, frame, x, y, w, h in rows[:, :7].tolist():
+        ids, boxes = truth_boxes.setdefault((int(camera), int(frame)), ([], []))
+        ids.append(int(person))
+        boxes.append((x, y, x + w, y + h))
+
+    per_frame: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for camera, path in caches.items():
+        model = projective_camera(scene, camera)
+        config = CameraConfig(str(camera), str(scene.video(camera)), fps, *IMAGE_SIZE)
+        tracker = build_tracker(config, load_models_config().tracker)
+        placed: list[tuple[int, int, tuple[float, float]]] = []  # frame, local id, xy
+        votes: dict[int, Counter] = {}
+        for step, (frame, (boxes, scores)) in enumerate(sorted(load_detections(path).items())):
+            keep = scores >= confidence
+            detections = [
+                Detection(bbox=tuple(b), confidence=float(s))
+                for b, s in zip(boxes[keep].tolist(), scores[keep].tolist(), strict=True)
+            ]
+            tracks = tracker.update(detections, step)
+            if not tracks:
+                continue
+            track_boxes = np.array([t.bbox for t in tracks], dtype=np.float64)
+            centre = (track_boxes[:, 0] + track_boxes[:, 2]) / 2
+            feet = model.floor_at_height(np.column_stack([centre, track_boxes[:, 3]]), 0.0)
+            for track, xy in zip(tracks, feet, strict=True):
+                if np.isfinite(xy).all():
+                    placed.append((frame, track.local_track_id, (float(xy[0]), float(xy[1]))))
+            if link == "oracle":
+                ids, gt = truth_boxes.get((camera, frame), ([], []))
+                if gt:
+                    overlap = iou_matrix([t.bbox for t in tracks], gt)
+                    for i, track in enumerate(tracks):
+                        j = int(np.argmax(overlap[i]))
+                        if overlap[i, j] >= 0.5:
+                            votes.setdefault(track.local_track_id, Counter())[ids[j]] += 1
+        for frame, local, xy in placed:
+            if link == "oracle" and local in votes:
+                identity = votes[local].most_common(1)[0][0]
+            else:
+                identity = 1_000_000 + camera * 10_000 + local  # never a true id
+            per_frame.setdefault(frame, []).append((identity, xy))
+
+    merged: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for frame, entries in per_frame.items():
+        by_id: dict[int, list[tuple[float, float]]] = {}
+        for identity, xy in entries:
+            by_id.setdefault(identity, []).append(xy)
+        merged[frame] = [
+            (identity, tuple(np.mean(points, axis=0).tolist()))
+            for identity, points in by_id.items()
+        ]
+    return merged
+
+
 def score_floor_tracks(
     rows: np.ndarray, tracks: dict[int, list[tuple[int, tuple[float, float]]]]
 ) -> dict:
