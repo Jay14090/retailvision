@@ -17,6 +17,14 @@ identical once" is a claim about one afternoon; a hash printed on every run is a
 claim anybody can re-check. Only `runs.started_at` is excluded — it records when,
 not what.
 
+**Fingerprints compare only under the same configuration (D-043).** A digest of
+every `config/*.yaml` is recorded beside the fingerprint. Changing a zone polygon
+legitimately changes what is stored, and the demo used to report that as "DIFFERS
+... should not do that" and exit 1 — a false alarm about a deliberate edit. Now a
+changed configuration starts a new baseline and says so, while a different
+fingerprint under an identical configuration still fails, which is the case the
+check exists for.
+
 The footage is a fixture, never a dataset (D-010). The demo proves the system
 runs end to end and repeats itself; it proves nothing about accuracy.
 """
@@ -40,6 +48,7 @@ __all__ = [
     "DEMO_RUN_ID",
     "DemoPreflight",
     "DemoResult",
+    "configuration_digest",
     "dashboard_running",
     "demo_inputs",
     "launch_dashboard",
@@ -90,6 +99,24 @@ def run_fingerprint(database, run_id: str) -> str:
         for row in sorted(rows):
             digest.update(row.encode())
             digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def configuration_digest(config_dir: Path | None = None) -> str:
+    """SHA-256 over every YAML file in the configuration folder, name and bytes.
+
+    What the demo was told, as opposed to what it stored. Two fingerprints are only
+    comparable when this matches.
+    """
+    from retailvision.config import project_root
+
+    folder = Path(config_dir) if config_dir else project_root() / "config"
+    digest = hashlib.sha256()
+    for path in sorted(folder.glob("*.yaml")):
+        digest.update(path.name.encode())
+        digest.update(bytes(1))
+        digest.update(path.read_bytes())
+        digest.update(bytes(1))
     return digest.hexdigest()
 
 
@@ -181,6 +208,9 @@ class DemoResult:
     store: Any = None
     #: Phase 31: the final demonstration's story, built from the store (`analytics.story`).
     story: Any = None
+    #: True when a previous demo at this limit exists but ran under a different
+    #: configuration (or before configurations were recorded): not compared, a new baseline.
+    config_changed: bool = False
 
     @property
     def reproduced(self) -> bool | None:
@@ -226,12 +256,17 @@ def run_demo(*, limit: int = 0, progress=None, output_dir: Path | None = None) -
     directory.mkdir(parents=True, exist_ok=True)
     record = directory / "fingerprint.json"
 
+    config_digest = configuration_digest()
     previous = None
+    config_changed = False
     if record.exists():
         try:
             stored = json.loads(record.read_text(encoding="utf-8"))
             if stored.get("limit") == limit and stored.get("seed") == DEMO_POS_SEED:
-                previous = stored.get("fingerprint")
+                if stored.get("config_digest") == config_digest:
+                    previous = stored.get("fingerprint")
+                else:
+                    config_changed = True
         except (OSError, ValueError):
             log.warning("previous demo fingerprint unreadable - not compared")
 
@@ -260,6 +295,7 @@ def run_demo(*, limit: int = 0, progress=None, output_dir: Path | None = None) -
                 "fingerprint": fingerprint,
                 "limit": limit,
                 "seed": DEMO_POS_SEED,
+                "config_digest": config_digest,
                 "frames": outcome.frames,
                 "counts": outcome.counts,
                 "excluded_columns": sorted(VOLATILE_COLUMNS),
@@ -279,6 +315,7 @@ def run_demo(*, limit: int = 0, progress=None, output_dir: Path | None = None) -
         employee=employee,
         store=store,
         story=story,
+        config_changed=config_changed,
     )
 
 

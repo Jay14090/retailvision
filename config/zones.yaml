@@ -15,10 +15,24 @@
 # self-intersecting "bow-tie", which shapely will answer containment questions
 # about inconsistently rather than refusing. `load_zone_map()` rejects those.
 #
-# WHAT IS NOT COVERED IS NOT A MISTAKE. The aisles between these zones belong to
-# no zone, and somebody standing in one is reported as OUTSIDE — an answer, not
-# a missing value. Dropping those people would delete the aisle traffic a store
-# actually cares about and quietly understate every dwell total.
+# THE DEPARTMENTS TILE THE FLOOR (D-043). They were first drawn as tight boxes
+# around each shelving unit, with the aisles between them belonging to no zone.
+# D-013 then measured those boxes as smaller than the position error, and named
+# the lever — fewer, larger zones — without pulling it. D-043 pulled it after
+# measuring, against the rehearsal fixture's ground truth, how often the zone a
+# person was really in matched the zone their estimated position fell in:
+# 0.733 for the tight boxes, 0.802 for departments that meet at the aisle
+# centres, and every split tried within +/-0.6 m of those lines beat the old
+# layout (docs/benchmarks/zone-layouts.md, scripts/compare_zone_layouts.py).
+#
+# The cost is stated, not hidden: aisle traffic is no longer its own answer. A
+# person in an aisle is now counted in the nearer department. OUTSIDE still
+# exists and still means what it did — a position that lands in no zone, which
+# after D-043 is almost always an estimate that fell off the floor plan.
+#
+# The lines sit at aisle centres by rule — y = 3.0 halfway between the shelf rows
+# (y 2.0 and 4.0), x = 5.6 halfway between the shelf columns (x 4.2 and 7.0) —
+# NOT at the best-scoring split, which would be fitting the layout to a fixture.
 
 floor:
   width_m: 12.0
@@ -63,23 +77,34 @@ zones:
 
   - zone_id: Electronics
     name: Electronics
-    description: The aisle around the electronics shelving unit.
-    points: [[0.5, 1.0], [4.8, 1.0], [4.8, 3.4], [0.5, 3.4]]
+    description: >-
+      Front-left department: the electronics shelving and the floor around it, out
+      to the aisle centres (D-043). Only 2 m deep, so still no interior further
+      than the position error from an edge.
+    points: [[0.0, 1.0], [5.6, 1.0], [5.6, 3.0], [0.0, 3.0]]
 
   - zone_id: Clothing
     name: Clothing
-    description: The aisle around the clothing shelving unit.
-    points: [[6.5, 1.0], [10.8, 1.0], [10.8, 3.4], [6.5, 3.4]]
+    description: >-
+      Front-right department: the clothing shelving and the floor around it, out to
+      the aisle centres (D-043). Only 2 m deep, like Electronics.
+    points: [[5.6, 1.0], [12.0, 1.0], [12.0, 3.0], [5.6, 3.0]]
 
   - zone_id: Grocery
     name: Grocery
-    description: The aisle around the grocery shelving unit.
-    points: [[0.5, 3.8], [4.8, 3.8], [4.8, 6.2], [0.5, 6.2]]
+    description: >-
+      Back-left department: the grocery shelving and the floor around it, from the
+      aisle centre to the back wall (D-043). Checkout and EmployeeArea sit on top of
+      its back edge at higher priority.
+    points: [[0.0, 3.0], [5.6, 3.0], [5.6, 8.0], [0.0, 8.0]]
 
   - zone_id: Accessories
     name: Accessories
-    description: The aisle around the accessories shelving unit.
-    points: [[6.5, 3.8], [10.8, 3.8], [10.8, 6.2], [6.5, 6.2]]
+    description: >-
+      Back-right department: the accessories shelving and the floor around it, from
+      the aisle centre to the back wall (D-043). Checkout and EmployeeArea sit on
+      top of its back edge at higher priority.
+    points: [[5.6, 3.0], [12.0, 3.0], [12.0, 8.0], [5.6, 8.0]]
 
   - zone_id: Checkout
     name: Checkout

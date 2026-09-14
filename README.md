@@ -78,7 +78,7 @@ GPU holds one model at a time. Full description, module by module:
 | Market-1501 | re-ID evaluation | research only, no redistribution | acquired from a mirror; provenance limit recorded |
 | Synthetic POS feed (`pos/simulator.py`) | association ground truth | generated here | committed CSV + truth file |
 | CAVIAR (shopping centre, two views) | detection and tracking on real shopping-centre footage | CC BY-SA; terms accepted by the project owner, 13 Sept 2026 | acquired — 4 sequences, both views |
-| MMPTrack (retail, cross-camera ids) | cross-camera identity evaluation | research only, signed T&C | **waiting on the signed agreement** |
+| MMPTrack (retail, cross-camera ids) | cross-camera identity evaluation | research only, signed T&C | **agreement signed and sent 14 Sept 2026 — awaiting access** |
 | DukeMTMC-reID | — | rejected: consent failings | not used |
 | MSMT17 | — | not taken: the OSNet checkpoint was trained on it | not used |
 
@@ -164,7 +164,8 @@ dashboard at <http://localhost:8501> (launched, or reported as already running).
 
 It stores run `demo`, replacing the previous one, and prints a **fingerprint** of
 every stored row. Run it twice: the second run says whether it reproduced the first
-(on the development machine it did, `0233e075c7df0659`). It also prints peak VRAM
+(on the development machine it did: `71830aa85df12938` twice, under the D-043 zone
+layout — the demo compares fingerprints only when every `config/*.yaml` is unchanged). It also prints peak VRAM
 against the budget. No AWS, no demographics. The footage is synthetic — the demo
 shows the system working and repeating itself, not how accurate it is.
 
@@ -258,9 +259,11 @@ tests). See [`docs/testing.md`](docs/testing.md).
 - Demographic estimation is off, measured rather than unfinished: the implied face
   height in this footage is about 26 px against the ~224 px a classifier needs (D-017).
 - A floor position is an estimate that assumes the bottom of a box is where the feet
-  are; occlusion always pushes people further away. Zones are claims: only ~6% of
-  assignments sit more than a metre from a zone edge, and three of seven zones are
-  narrower than the measured error (D-012, D-013).
+  are; occlusion always pushes people further away. Zones are claims: D-043 enlarged
+  the departments to tile the floor, which raised zone agreement on the rehearsal
+  fixture from 0.733 to 0.802, yet about 85% of zone assignments still sit within a
+  metre of an edge, and Entrance, Checkout and EmployeeArea remain narrower than the
+  measured error (D-012, D-013, D-043).
 - Performance figures describe one laptop that throttles as it heats; the same
   configuration has measured 42 and 32 fps back to back (D-028).
 
@@ -297,8 +300,10 @@ carries `deferred: true` and the setup path is written up in
   be mostly mannequins and dressed clothing racks in a shop window: 59% of all CAVIAR false
   positives sit at places that never move (D-041). A static-object mask or background
   model would be a new component needing its own evaluation; none ships.
-- **Fewer, larger zones** — the zones as drawn are smaller than the measured position
-  error (D-013); this is a config edit.
+- **A better foot estimate.** D-043's larger zones fixed what zone size could fix. The
+  worst remaining errors — Entrance and EmployeeArea — come from positions that land
+  off the floor plan entirely, which needs pose keypoints or rejecting frame-clipped
+  boxes, not bigger polygons.
 - **More store-level analytics** — traffic by time of day and peak hours. Today
   `analytics/store.py` answers one question: which zones hold people without an
   observed purchase.

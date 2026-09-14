@@ -69,7 +69,10 @@ Do not run detection, pose and re-ID concurrently on this GPU.
 
 `python -m retailvision demo` compares a hash of every stored row with the previous
 demo at the same `--limit`, and exits 1 when they differ. On the development machine
-two full runs matched (`0233e075c7df0659`). A mismatch means something changed —
+two full runs matched (`71830aa85df12938`, under the D-043 zone layout). Since D-043 the
+fingerprints are compared only when every `config/*.yaml` is unchanged — an edited zone
+file is reported as a new baseline, not a failure. A mismatch under the same
+configuration means something changed —
 check, in order: `git status` (code or `config/`), whether the rehearsal footage was
 regenerated with a different `--seed`/`--seconds`/`--people`, and whether the GPU,
 driver or PyTorch build changed. FP16 CUDA kernels are not guaranteed bit-identical

@@ -55,11 +55,7 @@ def select_run():
     st.sidebar.markdown("## RetailVision")
     st.sidebar.caption("Multi-camera retail analytics — student research prototype")
 
-    try:
-        database = data.connect()
-    except Exception as exc:  # a missing or unreadable store must not crash the app
-        st.sidebar.error(f"Could not open the event store: {exc}")
-        return None, None
+    database = ui.open_store()  # explains and stops if the store cannot be opened
 
     runs = data.list_runs(database)
     if not runs:
@@ -154,7 +150,7 @@ def main() -> None:
                     {"stage": stage, "people": count}
                     for stage, count in customer.funnel.items()
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -169,7 +165,7 @@ def main() -> None:
                         customer.zone_dwell.items(), key=lambda kv: -kv[1]
                     )
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
         else:
@@ -178,11 +174,13 @@ def main() -> None:
     st.markdown("---")
     ui.not_evaluated(
         "Detection, tracking and re-identification accuracy",
-        "Not measured on this footage, nor on real retail footage. Each component was "
-        "measured on a public benchmark instead (MOT17, Market-1501; "
-        "docs/evaluation.md), and those numbers describe the components, not this "
-        "store. Cross-camera identity on retail "
-        "footage waits on the MMPTrack agreement. POS association has ground truth by "
+        "Not measured on this synthetic footage, which has no annotations. Detection "
+        "and tracking were measured on public benchmarks instead — MOT17 streets, and "
+        "real shopping-centre footage from CAVIAR (D-040, D-041) — and re-ID on "
+        "Market-1501 (docs/evaluation.md). Those numbers describe the components, not "
+        "this store. Cross-camera identity on retail "
+        "footage waits on MMPTrack access (agreement sent 2026-09-14). POS association "
+        "has ground truth by "
         "construction; see the POS &amp; Sales page.",
     )
 

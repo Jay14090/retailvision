@@ -74,6 +74,10 @@ class Benchmark:
     licence: str
     provenance: str
     approx_bytes: int
+    # Published by the host alongside the file. When present it is checked after
+    # the download — a stronger statement than size, because a corrupted segment
+    # of the right length passes a size check and fails this.
+    expected_md5: str | None = None
 
 
 BENCHMARKS: tuple[Benchmark, ...] = (
@@ -167,6 +171,48 @@ def _caviar_assets() -> tuple[Benchmark, ...]:
 BENCHMARKS = BENCHMARKS + _caviar_assets()
 
 # --------------------------------------------------------------------------- #
+# WiseNET — indoor, multi-camera, hand-annotated people (post-roadmap, D-042)
+# --------------------------------------------------------------------------- #
+#
+# Chosen as the project's second real-footage dataset after comparing four
+# (docs/dataset.md section 9): indoor building spaces filmed by six cameras,
+# manual boxes every fifth frame with person ids kept within a video set, which
+# spans several cameras — so it can score detection, per-camera tracking AND
+# cross-camera association on indoor footage. LICENCE: the archive's own
+# LICENSE.txt governs and says CC BY-NC-SA 4.0 with an attribution protocol (cite
+# Marroquin et al. 2018; notify the creators before publishing derived data). The
+# 4TU record's "CC0" and the Data in Brief article's "CC BY" are both less
+# restrictive than the file shipped with the data, and were not relied on (D-042).
+#
+# One 10.7 GiB archive. The host supports Range requests and publishes an MD5,
+# so this downloads through the same resumable segmented path as everything
+# else and is checked against that MD5 on completion.
+WISENET = Benchmark(
+    name="wisenet",
+    url=(
+        "https://data.4tu.nl/file/5f790109-8369-4207-a3ee-35174c144483/"
+        "26102ef7-61ab-4419-be02-58eb0f68f4c0"
+    ),
+    target=RAW / "wisenet" / "data.zip",
+    purpose=(
+        "WiseNET indoor multi-camera video with manual people boxes and ids — "
+        "detection, per-camera tracking and cross-camera association"
+    ),
+    licence=(
+        "CC BY-NC-SA 4.0 per the archive's LICENSE.txt (governs; the 4TU record says CC0) "
+        "— cite Marroquin et al. 2018, notify creators before publishing derived data"
+    ),
+    provenance=(
+        "data.4tu.nl, the dataset's archival host "
+        "(DOI 10.4121/uuid:c1fb5962-e939-4c51-bfd5-eac6f2935d44)"
+    ),
+    approx_bytes=10_713_417_760,
+    expected_md5="57c3035ce10b5d2c9bc7e41572318659",
+)
+
+BENCHMARKS = (*BENCHMARKS, WISENET)
+
+# --------------------------------------------------------------------------- #
 # MOT17 frames, from a mirror, because the benchmark's own host throttled us
 # --------------------------------------------------------------------------- #
 #
@@ -229,6 +275,14 @@ def _human(size: float) -> str:
             return f"{size:,.1f} {unit}"
         size /= 1024
     return f"{size:,.1f} GiB"
+
+
+def md5_of(path: Path) -> str:
+    digest = hashlib.md5(usedforsecurity=False)
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def sha256_of(path: Path) -> str:
@@ -341,6 +395,17 @@ def download(benchmark: Benchmark, *, attempts: int = 12) -> dict[str, object]:
     if expected and have != expected:
         return _record(benchmark, "short", have, expected=expected)
     print(f"  {benchmark.name}: complete ({_human(have)}) — hashing")
+    if benchmark.expected_md5:
+        found = md5_of(benchmark.target)
+        if found != benchmark.expected_md5:
+            # Right length, wrong bytes: a corrupted segment. Keep the file for
+            # inspection but never record it as a download.
+            print(
+                f"  {benchmark.name}: MD5 MISMATCH — expected "
+                f"{benchmark.expected_md5}, got {found}"
+            )
+            return _record(benchmark, "corrupt", have, expected=expected)
+        print(f"  {benchmark.name}: MD5 matches the host's published value")
     return _record(benchmark, "downloaded", have, digest=sha256_of(benchmark.target))
 
 
@@ -681,7 +746,9 @@ def main(argv: list[str] | None = None) -> int:
         # mot17-det is the 1.82 GiB archive whose host throttled this client to
         # roughly 70 KB/s. It stays a named asset for anyone whose network likes
         # it better; --all takes the mirrored frames instead.
-        wanted = [b for b in BENCHMARKS if b.name != "mot17-det"]
+        # WiseNET is 10.7 GiB of indoor video for its own evaluation; fetch it by
+        # name (`wisenet`) rather than as a side effect of --all.
+        wanted = [b for b in BENCHMARKS if b.name not in ("mot17-det", "wisenet")]
     elif frames_wanted:
         wanted = []
     else:

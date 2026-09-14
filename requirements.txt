@@ -45,6 +45,10 @@ python-dotenv>=1.0,<2
 # --- Dashboard ---
 streamlit>=1.40,<2
 plotly>=5.24,<7
+imageio-ffmpeg>=0.5,<1 # bundled ffmpeg: previews are written as MPEG-4 Part 2,
+                       # which browsers cannot play; the dashboard converts a
+                       # copy to H.264 (utils/video.py). Bundled so a fresh clone
+                       # needs no system ffmpeg.
 
 # --- AWS ---
 boto3>=1.35,<2

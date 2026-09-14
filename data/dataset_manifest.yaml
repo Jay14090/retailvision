@@ -310,7 +310,7 @@ acquired:
 # What is still NOT acquired, and why
 not_acquired:
   - id: mmptrack_retail
-    blocked_on: "a signed T&C emailed to iccv2021mmp@outlook.com, and a human reply"
+    blocked_on: "the organisers' reply — signed T&C emailed to iccv2021mmp@outlook.com by Jay on 2026-09-14"
     consequence: >-
       Cross-camera identity association stays NOT EVALUATED. Market-1501 measures
       the embedding; MMPTrack is the only candidate carrying ground truth for the

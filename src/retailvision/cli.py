@@ -1022,7 +1022,13 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         f"{result.budget_mib} MiB budget"
     )
     print(f"  Fingerprint {result.fingerprint[:16]}")
-    if result.reproduced is None:
+    if result.reproduced is None and result.config_changed:
+        print(
+            "    (the configuration changed since the previous demo at this limit, so it "
+            "was not compared — this run is the new baseline; run it again to check it "
+            "reproduces)"
+        )
+    elif result.reproduced is None:
         print("    (first demo at this limit — run it again to check it reproduces)")
     elif result.reproduced:
         print("    identical to the previous demo: every stored row reproduced")

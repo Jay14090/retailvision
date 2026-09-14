@@ -30,7 +30,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -92,13 +92,13 @@ if zone_map is not None:
         margin={"l": 20, "r": 20, "t": 20, "b": 20},
         yaxis={"scaleanchor": "x", "autorange": "reversed"},
     )
-    st.plotly_chart(figure, use_container_width=True)
+    st.plotly_chart(figure, width="stretch")
 
 st.dataframe(
     [
         {"zone": zone, "dwell_seconds": round(seconds, 1)}
         for zone, seconds in sorted(customer.zone_dwell.items(), key=lambda kv: -kv[1])
     ],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )

@@ -30,7 +30,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -88,7 +88,7 @@ st.dataframe(
         }
         for summary in employee.employees
     ],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )
 st.caption(
@@ -108,6 +108,6 @@ if employee.staffing_pressure:
             {"at_s": round(when, 1), "customers": customers, "staff": staff}
             for when, customers, staff in employee.staffing_pressure
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )

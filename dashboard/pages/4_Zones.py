@@ -1,8 +1,10 @@
 """Zones page. Phase 18.
 
-Shows the configured zones alongside the measurement that decides how
-much they can be trusted: D-013 found that only about 6% of assignments
-on this floor plan sit further than the position error from an edge."""
+Shows the configured zones alongside how far they can be trusted. The share of
+each zone that lies further than the position error from its edge is computed here
+from config/zones.yaml, so it follows the polygons instead of quoting a figure
+measured on an older layout (the page once said "about 6%", true only of the zones
+D-043 replaced)."""
 
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -52,11 +54,27 @@ except Exception as exc:
     st.error(f"Could not load config/zones.yaml: {exc}")
     st.stop()
 
+_margin = zone_map.boundary_margin_m
+_zoned_area = sum(zone.polygon.area for zone in zone_map.zones)
+_interior_area = sum(
+    zone.polygon.buffer(-_margin).area
+    for zone in zone_map.zones
+    if not zone.polygon.buffer(-_margin).is_empty
+)
+_no_interior = [zone.zone_id for zone in zone_map.zones if zone.polygon.buffer(-_margin).is_empty]
 ui.caveat(
-    f"Assignments within <b>{zone_map.boundary_margin_m} m</b> of an edge are "
-    "inside the measured position error and are flagged rather than trusted. On "
-    "this floor plan that is most of them: only about 6% of assignments clear "
-    "the margin (D-013). The lever is fewer, larger zones — a config edit.",
+    f"Assignments within <b>{_margin} m</b> of an edge are inside the measured position "
+    "error and are flagged rather than trusted. On this floor plan "
+    f"<b>{_interior_area / _zoned_area:.0%}</b> of the zoned floor lies further than that "
+    "from an edge"
+    + (
+        f", and <b>{', '.join(_no_interior)}</b> have no such interior at all — they cannot "
+        "classify anybody reliably"
+        if _no_interior
+        else ""
+    )
+    + ". D-043 enlarged the departments to tile the floor after measuring zone agreement "
+    "against the rehearsal fixture's ground truth (docs/benchmarks/zone-layouts.md).",
     hard=True,
 )
 
@@ -73,7 +91,7 @@ for zone in zone_map.zones:
             "priority": zone.priority,
         }
     )
-st.dataframe(rows, use_container_width=True, hide_index=True)
+st.dataframe(rows, width="stretch", hide_index=True)
 st.caption(
     "'Trustworthy interior' is the share of a zone further from its edge than "
     "the position error. A zone at 0% cannot classify anybody reliably."
@@ -103,7 +121,7 @@ if store.zones:
             }
             for zone in store.zones
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 ui.caveat("<br>".join(f"• {caveat}" for caveat in store.caveats))
@@ -126,6 +144,6 @@ if visits:
             }
             for v in visits
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )

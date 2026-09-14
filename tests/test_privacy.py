@@ -88,10 +88,14 @@ class _FakeStreamlit:
     def __init__(self):
         self.written: list[str] = []
         self.expanders: list[str] = []
+        self.links: list[tuple[str, str]] = []
         self.sidebar = self
 
     def markdown(self, text, **_):
         self.written.append(text)
+
+    def page_link(self, path, *, label, **_):
+        self.links.append((path, label))
 
     def expander(self, label, **_):
         self.expanders.append(label)
@@ -102,6 +106,15 @@ class _FakeStreamlit:
 
     def __exit__(self, *_):
         return False
+
+
+def test_apply_theme_draws_the_labelled_navigation(monkeypatch):
+    """Riding on apply_theme, like the notice, so no page can ship without it."""
+    fake = _FakeStreamlit()
+    monkeypatch.setattr(ui, "st", fake)
+    ui.apply_theme()
+    assert fake.links[0] == ("app.py", "Overview")
+    assert len(fake.links) == len(ui.NAVIGATION)
 
 
 def test_apply_theme_puts_the_notice_in_the_sidebar(monkeypatch):

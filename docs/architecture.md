@@ -118,6 +118,7 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | utils | `retailvision/utils/failures.py` | the failure-mode registry that generates `docs/failure-handling.md` |
 | utils | `retailvision/utils/visualise.py` | drawing boxes, tracks, zones and the floor plan onto previews |
 | utils | `retailvision/utils/console.py` | UTF-8 console output on Windows |
+| utils | `retailvision/utils/video.py` | browser-playable H.264 copies of `mp4v` previews, for the dashboard |
 
 ## 5. The event store
 

@@ -1,0 +1,44 @@
+# Streamlit configuration for the RetailVision dashboard.
+#
+# The theme lives here, not only in CSS. `dashboard/components/ui.py` paints the
+# page background dark, but without a declared base theme Streamlit renders its
+# own widgets — dropdowns, inputs, tables, buttons, metric figures, sidebar links
+# — in the LIGHT theme on top of that dark page. The result was white-on-white
+# buttons, labels in dark grey on near-black, and a white header strip: a
+# dashboard whose controls could not be read. Declaring the base theme fixes
+# every native widget at once, where CSS overrides would have to chase each one.
+#
+# Colours match the palette in ui.py. The accent is a neutral blue on purpose:
+# that file reserves amber for uncertainty and red for a false claim, and
+# Streamlit's default red accent put that meaning on every checkbox and button.
+
+[theme]
+base = "dark"
+primaryColor = "#5b9bd5"
+backgroundColor = "#101215"
+secondaryBackgroundColor = "#191d22"
+textColor = "#e6e8ea"
+
+[theme.sidebar]
+backgroundColor = "#16191d"
+secondaryBackgroundColor = "#1f2328"
+textColor = "#e6e8ea"
+
+[server]
+# Local only. Streamlit otherwise listens on every interface and prints a Network
+# and an External URL — putting footage-derived analytics with no login on the
+# local network. docs/privacy.md states there is no access control; that is only
+# an acceptable statement for a server nobody else can reach.
+address = "localhost"
+
+[client]
+# Navigation is drawn by dashboard/components/ui.py with proper labels; the
+# automatic one names pages after their files ("app", "POS and Sales").
+showSidebarNavigation = false
+# No "Deploy" button: this is a local prototype that must not be published
+# (docs/privacy.md), and a one-click deploy control invites exactly that.
+toolbarMode = "minimal"
+
+[browser]
+# A local research prototype: nothing is sent anywhere, usage statistics included.
+gatherUsageStats = false

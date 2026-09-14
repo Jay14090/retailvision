@@ -37,7 +37,11 @@ is picked by hand (`DECISIONS.md` D-039):
 
 ## What the run on the development machine told
 
-Fingerprint `3c16f0361af93a66`, reproduced; peak VRAM 142 MiB of a 3500 MiB budget.
+Fingerprint `71830aa85df12938`, reproduced by a second full run; peak VRAM 142 MiB of a
+3500 MiB budget. Recorded under the zone layout D-043 introduced. Before D-043 the same
+footage gave `3c16f0361af93a66`: a different layout stores different zone rows, so the
+fingerprint moved with it — and since D-043 the demo recognises a changed configuration
+and starts a new baseline instead of reporting it as an unexplained difference.
 
 ### The customer — G001
 
@@ -45,20 +49,23 @@ Fingerprint `3c16f0361af93a66`, reproduced; peak VRAM 142 MiB of a 3500 MiB budg
 |---|---|
 | Camera 1 sees the visitor | cam01 track #1, 0.0 to 3.5 s — a new identity |
 | Global ID created | G001 |
-| Browses | Electronics, 15.3 s |
+| Browses | Electronics, 15.0 s |
 | Camera 2 sees the same person | cam02 track #14 at 13.3 s — appearance similarity 0.94, match confidence 0.93; track #16 at 16.0 s — 0.98, 0.94 |
-| Moves on | Grocery 0.9 s, then Checkout 1.7 s |
+| Moves on | Grocery 3.3 s → Checkout 1.7 s → Accessories 2.4 s → Clothing 4.0 s |
 | POS transaction | T0002 at 26.5 s — rice ×2, Grocery, ₹360.00 |
 | Linked to G001 | MATCHED, score 0.61, confidence 0.21 — correct by the synthetic feed's ground truth |
 
 What the system itself says is unreliable about this journey: it began in Electronics
 rather than at the entrance, so it is probably a fragment of a longer visit; and all
-three zone visits were mostly within a metre of a zone boundary, inside the measured
+five zone visits were mostly within a metre of a zone boundary, inside the measured
 position error.
 
 **Where this differs from the brief's example:** the brief's visitor passes through
-Accessories. G001 did not, and the story reports the path that was recorded rather than
-one that matches the example.
+Accessories on the way to the till. Under D-043's larger zones G001's recorded path does
+reach Accessories — but for 2.4 s *after* the checkout, not before it — and the story
+reports the order that was recorded rather than the one in the example. (Under the
+previous, smaller zones the same walk recorded only Electronics, Grocery and Checkout:
+the aisle floor it crossed belonged to no zone then.)
 
 ### The employee — EMP001
 
@@ -80,10 +87,10 @@ shift, and not a statement about how much work anybody did.
 
 | Zone | Dwell | Customers | Matched purchases in category | |
 |---|---:|---:|---:|---|
-| Electronics | 47.4 s | 5 | 0 | **flag for manager review** |
-| Clothing | 33.8 s | 7 | 0 | **flag for manager review** |
-| Grocery | 15.8 s | 6 | 1 | below the 24.8 s median |
-| Accessories | 10.1 s | 4 | 1 | below the 24.8 s median |
+| Clothing | 118.2 s | 12 | 0 | **flag for manager review** |
+| Accessories | 69.3 s | 12 | 1 | 1 visitor(s) linked to a matched Accessories purchase |
+| Electronics | 45.3 s | 5 | 0 | below the 57.3 s median |
+| Grocery | 41.4 s | 10 | 1 | below the 57.3 s median |
 
 A flag is a question for someone who knows the store — why do people spend time here
 without an observed purchase? — not an answer. It is an association, not a cause; it is

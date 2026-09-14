@@ -70,6 +70,51 @@ class TestFingerprint:
             assert run_fingerprint(database, "r") == first
 
 
+class TestConfigurationDigest:
+    """Fingerprints compare only under the same configuration (D-043).
+
+    Without this, editing a zone polygon made the demo report a legitimate change
+    as an unexplained difference and exit 1.
+    """
+
+    def _config(self, tmp_path):
+        folder = tmp_path / "config"
+        folder.mkdir()
+        (folder / "zones.yaml").write_text("zones: []\n", encoding="utf-8")
+        (folder / "models.yaml").write_text("detector: {}\n", encoding="utf-8")
+        return folder
+
+    def test_is_stable_when_nothing_changes(self, tmp_path):
+        from retailvision.pipeline.demo import configuration_digest
+
+        folder = self._config(tmp_path)
+        assert configuration_digest(folder) == configuration_digest(folder)
+
+    def test_changes_when_a_configuration_file_changes(self, tmp_path):
+        from retailvision.pipeline.demo import configuration_digest
+
+        folder = self._config(tmp_path)
+        before = configuration_digest(folder)
+        (folder / "zones.yaml").write_text("zones: [moved]\n", encoding="utf-8")
+        assert configuration_digest(folder) != before
+
+    def test_changes_when_a_configuration_file_is_added(self, tmp_path):
+        from retailvision.pipeline.demo import configuration_digest
+
+        folder = self._config(tmp_path)
+        before = configuration_digest(folder)
+        (folder / "extra.yaml").write_text("a: 1\n", encoding="utf-8")
+        assert configuration_digest(folder) != before
+
+    def test_ignores_files_that_are_not_configuration(self, tmp_path):
+        from retailvision.pipeline.demo import configuration_digest
+
+        folder = self._config(tmp_path)
+        before = configuration_digest(folder)
+        (folder / "notes.txt").write_text("scratch\n", encoding="utf-8")
+        assert configuration_digest(folder) == before
+
+
 class TestInputsAndCommand:
     def test_demo_inputs_are_the_committed_config_and_a_fixed_seed(self, tmp_path):
         inputs = demo_inputs(pos_dir=tmp_path)

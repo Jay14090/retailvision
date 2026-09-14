@@ -30,7 +30,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -53,7 +53,7 @@ columns[2].metric("Re-ID backend", run.reid_backend)
 st.markdown("#### What this run stored")
 st.dataframe(
     [{"table": table, "rows": count} for table, count in run.counts.items()],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )
 
@@ -71,7 +71,8 @@ ui.not_evaluated(
     "Detection, tracking and re-identification accuracy",
     "Not on this footage, which has no annotations. Measured instead on "
     "MOT17 and Market-1501 (docs/evaluation.md) — numbers about the components, not "
-    "this store. Cross-camera identity on retail footage waits on MMPTrack access.",
+    "this store. Cross-camera identity on retail footage waits on MMPTrack access "
+    "(agreement sent 2026-09-14).",
 )
 ui.not_evaluated(
     "Positional accuracy against a real floor",

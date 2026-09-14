@@ -30,7 +30,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -95,7 +95,7 @@ if visits:
             }
             for v in visits
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.caption(
@@ -119,8 +119,12 @@ st.dataframe(
         for row in loaded["identities"]
         if row["global_id"] == journey["global_id"]
     ],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
+)
+st.caption(
+    "An appearance similarity of None means a first sighting, with nothing to compare "
+    "against — not a comparison that found nothing alike."
 )
 
 st.markdown("#### Purchases linked to this person")
@@ -142,7 +146,7 @@ if linked:
             }
             for t in linked
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
     st.caption(

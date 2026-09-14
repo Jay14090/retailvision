@@ -4,6 +4,63 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Dashboard — found broken by running it, fixed, and the failures made tests (post-roadmap, D-044)
+
+Every page was run headless (Streamlit AppTest) under five conditions and looked at in a
+real browser. What that found, and what changed:
+
+- **Unreadable controls on every page.** No Streamlit theme was declared, so native
+  widgets rendered in the light theme over the dark CSS page: white-on-white buttons
+  (Floor Plan's Back / Step / Whole run), labels and metric figures in dark grey on
+  near-black, light dropdowns and tables, a white header strip. `.streamlit/config.toml`
+  now declares the dark base theme in the existing palette, with a neutral blue accent —
+  Streamlit's default red had put "false claim" colour on every checkbox. Verified by
+  computed styles in the browser, not only by eye.
+- **The Camera Monitor video never played.** Previews are written as MPEG-4 Part 2
+  (`mp4v`), which Chrome/Edge/Firefox do not decode; the player sat black at 0:00 and
+  the only trace was in the browser console. `utils/video.py` makes a cached H.264
+  (yuv420p, faststart) copy with a bundled ffmpeg (`imageio-ffmpeg`, new dependency),
+  never touching the original; without ffmpeg the page says why and offers the file.
+  Verified playing in the browser (20 s, advanced to 2.5 s, no media error).
+- **A corrupt or locked store drew a raw traceback on 10 of 11 pages.** Nine pages
+  opened the store through a copied `_run()` helper with no guard. `ui.open_store()` is
+  now the one way in: it names the file, says what SQLite refused, and gives the three
+  fixes, then stops the page.
+- **The server listened on every interface**, printing Network and External URLs, while
+  `docs/privacy.md` says there is no access control. It now binds to `localhost` only.
+- **Navigation named the home page "app"** and dropped the ampersands. Automatic navigation
+  is off; `ui.NAVIGATION` draws labelled links from `apply_theme`, which every page
+  already calls. The Deploy button is hidden.
+- **Stale or contradictory text:** the Overview said nothing had been measured on real
+  retail footage (CAVIAR was, D-040); tables printed "None" under a caption promising a
+  blank; 24 `use_container_width` calls used an argument Streamlit is removing.
+- **Tests:** `tests/test_dashboard_resilience.py` (every page × empty / corrupt / locked
+  store, zone pages × broken zone file, Run Analysis refusing a malformed assignment with
+  the button disabled — never clicked), `tests/test_video.py` (real encoding, cache,
+  missing ffmpeg), navigation and config checks in `tests/test_dashboard.py`.
+
+### Zones — the lever D-013 named, pulled after measuring it (post-roadmap, D-043)
+
+- **The four departments now tile the floor**, meeting at the aisle centres (y 3.0 m
+  between the shelf rows, x 5.6 m between the shelf columns); Entrance, Checkout and
+  EmployeeArea unchanged. Chosen by that geometric rule, not by the best score.
+- **Measured against the rehearsal fixture's ground truth** by the new
+  `scripts/compare_zone_layouts.py` (449 of 503 stored positions matched to a true person,
+  median 0.06 m): the zone a person was in and the zone assigned agree **0.733 → 0.802**;
+  positions assigned to no zone **48.5% → 8.7%**; per department Accessories 47% → 87%,
+  Grocery 66% → 85%, Clothing 78% → 94%. Every split within ±0.6 m of the chosen lines
+  beat the old layout (0.771–0.833). Report: `docs/benchmarks/zone-layouts.md`.
+- **Costs, stated:** aisle traffic is no longer its own answer; Electronics and Clothing
+  are 2 m deep and still have no interior beyond the error; the worst errors (Entrance,
+  EmployeeArea) are positions that fall off the plan, which no polygon fixes.
+- **Demo:** fingerprint `71830aa85df12938`, reproduced twice. The store now flags
+  Clothing only; G001's recorded path gains Accessories and Clothing after the checkout.
+  `pipeline/demo.py` records a digest of `config/*.yaml` with each fingerprint and
+  compares only under the same configuration — a deliberate zone edit is a new
+  baseline, not "DIFFERS … should not do that" with exit 1.
+- **No more stale "about 6%":** the Zones page computes trustworthy interior live from the
+  polygons; `customer.py`, `journeys.py` and the README cite D-043's measurement.
+
 ### CAVIAR — the front-view precision gap explained (post-roadmap, D-041)
 
 - The front views' false positives are mostly **things that never move**: the mannequins

@@ -45,7 +45,7 @@ def _run():
     session: Streamlit reruns pages independently, and a stale run id in
     session state is a page showing one run's numbers under another's heading.
     """
-    database = data.connect()
+    database = ui.open_store()
     run = data.latest_run(database)
     return database, run
 
@@ -124,11 +124,11 @@ if span > 0:
     st.session_state.setdefault("fp_width", float(min(span, max(span / 5, min_width))))
 
     step_columns = st.columns([1, 1, 1, 6])
-    if step_columns[0].button("◀ Back", use_container_width=True):
+    if step_columns[0].button("◀ Back", width="stretch"):
         st.session_state["fp_start"] -= st.session_state["fp_width"]
-    if step_columns[1].button("Step ▶", use_container_width=True):
+    if step_columns[1].button("Step ▶", width="stretch"):
         st.session_state["fp_start"] += st.session_state["fp_width"]
-    if step_columns[2].button("Whole run", use_container_width=True):
+    if step_columns[2].button("Whole run", width="stretch"):
         st.session_state["fp_start"], st.session_state["fp_width"] = float(first), span
     # Clamped here rather than in each branch: a slider handed a value outside
     # its own range raises, and stepping off the end of the run is the ordinary
@@ -290,7 +290,7 @@ figure.update_layout(
         "title": "metres",
     },
 )
-st.plotly_chart(figure, use_container_width=True)
+st.plotly_chart(figure, width="stretch")
 
 ui.caveat(
     f"Positions are good to about <b>{zone_map.boundary_margin_m:g} m</b>, not to "
@@ -323,7 +323,7 @@ with left:
     st.markdown("###### Densest cells")
     rows = grid.as_rows()[:10]
     if rows:
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+        st.dataframe(rows, width="stretch", hide_index=True)
         st.caption(
             f"Counts of samples in {grid.cell_m:g} m cells, centre coordinates in "
             "floor metres."
@@ -345,7 +345,7 @@ with right:
         for global_id, path in sorted(paths.items())
     ]
     if people:
-        st.dataframe(people, use_container_width=True, hide_index=True)
+        st.dataframe(people, width="stretch", hide_index=True)
         st.caption(
             "'Role' is Phase 09's answer, which is a claim rather than a fact — "
             "the employee heuristic cannot see the people it targets (D-015)."

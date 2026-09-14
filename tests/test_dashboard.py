@@ -56,6 +56,38 @@ class TestPagesExist:
             assert expected in names, expected
 
 
+class TestNavigation:
+    """The sidebar is drawn from `ui.NAVIGATION`, not by Streamlit from file names.
+
+    Streamlit's automatic navigation labelled the home page "app". The replacement
+    is a hand-written table, and a hand-written table can drift from the files it
+    points at — so both directions are checked.
+    """
+
+    def test_every_entry_points_at_a_page_that_exists(self) -> None:
+        for path, label in ui.NAVIGATION:
+            assert (DASHBOARD / path).exists(), f"{label} -> {path} is missing"
+
+    def test_every_page_on_disk_is_in_the_navigation(self) -> None:
+        listed = {path for path, _ in ui.NAVIGATION}
+        on_disk = {"app.py", *(f"pages/{p.name}" for p in DASHBOARD.glob("pages/*.py"))}
+        assert listed == on_disk
+
+    def test_the_home_page_is_called_overview(self) -> None:
+        assert ui.NAVIGATION[0] == ("app.py", "Overview")
+
+    def test_automatic_navigation_is_switched_off(self) -> None:
+        import tomllib
+
+        config = tomllib.loads(
+            (project_root() / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+        )
+        assert config["client"]["showSidebarNavigation"] is False
+        assert config["theme"]["base"] == "dark"
+        # Local only: docs/privacy.md says there is no access control.
+        assert config["server"]["address"] == "localhost"
+
+
 class TestConnection:
     def test_connect_returns_a_usable_connection(self, tmp_path, monkeypatch) -> None:
         """The bug an HTTP 200 could not see.

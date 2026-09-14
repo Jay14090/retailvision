@@ -10,7 +10,7 @@
 > `.planning/STATE.md` is correct and this file needs updating.
 > (Known problem #6 below; these two drifted apart once already on 2026-09-06.)
 
-**Last updated:** 2026-09-14 (post-roadmap: CAVIAR front-view gap explained, D-041)
+**Last updated:** 2026-09-14 (post-roadmap: dashboard hardened D-044, zones tile the floor D-043, WiseNET chosen D-042; CAVIAR front-view gap explained D-041)
 
 ---
 
@@ -69,7 +69,16 @@
 
 ## Current Objective
 
-Phase 23 — Failure handling: every named failure mode degrades gracefully rather
+**Post-roadmap, 2026-09-14 — the owner's four asks.** (1) MMPTrack: the signed
+agreement was sent; access waits on the organisers. (2) Zones, at this session's
+discretion: pulled D-013's lever after measuring it against ground truth (D-043).
+(3) AWS, at this session's discretion: **stays deferred** — it needs the owner's
+account and billing, nothing local depends on it, and D-036 already records why.
+(4) A foolproof UI (D-044, done: every page run under failure and fixed) and **another
+dataset run through the model, watched by eye and compared** — WiseNET (D-042), in
+progress: ground truth read from the archive itself before any code, set 1 extracted.
+
+Superseded objective, kept for context — Phase 23 was failure handling: every named failure mode degrades gracefully rather
 than taking down a run that has already processed thousands of frames. Video
 missing, video corrupt, differing FPS, differing resolution, GPU unavailable,
 model missing, re-ID mismatch, invalid homography points, invalid polygon,

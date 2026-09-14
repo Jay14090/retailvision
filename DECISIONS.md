@@ -1886,3 +1886,190 @@ it cannot tell a mannequin from a person standing still, which is why both kinds
 looked at. A real deployment facing a shop window would meet the same mannequins; this
 decision describes the problem and measures it, and ships no mitigation (a static-object
 mask or a background model would be a new component with its own evaluation).
+
+## D-042 — The second real-footage dataset is WiseNET, chosen for annotations that can score cross-camera identity
+
+**Date:** 2026-09-14 · **Status:** Accepted · (post-roadmap)
+
+**Context.** The project owner asked for another dataset to run the system on, watch
+by eye, and compare. CAVIAR (D-040) measures detection and per-view tracking on real
+footage, but its identities are numbered per view, so cross-camera association — the
+one component every real deployment depends on — is still NOT EVALUATED. MMPTrack is
+the retail dataset with that ground truth; its signed agreement was sent on
+2026-09-14 and access waits on a reply. A second dataset is worth most if it can close
+the gap MMPTrack was meant to close, on indoor footage, without an agreement to wait on.
+
+**Candidates compared — each read at its source, not from a summary.**
+
+| Dataset | Setting | Ground truth, as published | Licence | Verdict |
+|---|---|---|---|---|
+| CITIC-MTMC (GTEC-UDC) | indoor: hall, passageways, showroom; 5 cameras | **ground-plane positions only**: every box field in all three `capture*_gt.mot.txt` files is -1; 2 people, positions interpolated between floor waypoints | CC BY-NC-SA 4.0 | cannot score a detection or tracking box; kept in mind for positional error (it has floor truth in metres, which nothing else here has) |
+| EPFL multi-camera (Laboratory, Terrace, Passageway) | indoor Laboratory, 4 cameras | occupancy on a ground grid, every 25th frame, for three sequences; no per-camera boxes | research use | cannot score boxes |
+| WILDTRACK | **outdoor** campus square, 7 cameras | per-camera boxes + ids across cameras, but only 400 annotated frames at 2 fps | not stated on the page | 6.34 GiB for 400 outdoor frames |
+| **WiseNET** | **indoor** building spaces, 6 cameras, 11 sets / 62 videos, 73 min | **manual boxes every fifth frame**, `xywh`, with a person `id` kept within a video set — a set spans several cameras | **CC BY-NC-SA 4.0** — see *Licence* below | **chosen** |
+
+**Decision.** WiseNET, fetched from its archival host (4TU.ResearchData, DOI
+10.4121/uuid:c1fb5962-e939-4c51-bfd5-eac6f2935d44) through the project's existing
+resumable, segmented downloader as the named asset `wisenet` — one 10,713,417,760-byte
+archive, checked on completion against the host's published MD5
+`57c3035ce10b5d2c9bc7e41572318659` (the downloader gained that check for this: a
+corrupted segment of the right length passes a size check and fails an MD5), and
+excluded from `--all` so a routine fetch does not pull 10.7 GiB. The Marroquin et al.
+(2019) article is cited wherever its numbers appear.
+
+**Licence — the file shipped with the data governs, and it is the strictest of three.**
+The 4TU.ResearchData landing page says CC0 and the Data in Brief article says CC BY, but
+the archive's own `LICENSE.txt`, read from the archive itself before the download
+finished, says **CC BY-NC-SA 4.0** with an attribution protocol: cite Marroquin et al.
+(2018, *Semantic Web* 9), include the licence with any derivative, and **notify the
+creators before publishing data derived from WiseNET**. The project works under that:
+non-commercial research use (as with MOT17), share-alike for anything derived, no WiseNET
+frame or derived dataset published, and numbers cited to the paper. The earlier draft of
+this entry repeated the landing page's CC0; it was corrected here, not silently.
+
+**What is claimed before the data is on disk: nothing about results.** What WiseNET
+can measure is written here from its documentation and will be re-read from the files
+themselves before any code depends on it — as D-040 did for CAVIAR, where the ground
+truth contradicted the obvious reading twice. In particular, whether ids really link
+the same person across cameras within a set is a claim to verify, not to assume.
+
+**Not claimed.** WiseNET is a university building, not a shop: detection, tracking and
+association figures from it describe people in corridors and rooms, and say nothing
+about retail behaviour, dwell or conversion.
+
+## D-043 — The departments tile the floor: D-013's lever, pulled after measuring it
+
+**Date:** 2026-09-14 · **Status:** Accepted · (post-roadmap; acts on D-013)
+
+**Context.** D-013 measured the zones as first drawn — tight boxes around each shelving
+unit — as smaller than the position error, and named the lever: fewer, larger zones, a
+config edit. It never pulled it, and the project owner left the call to this session.
+The same session found 268 of the demo run's 503 stored positions (53%) in no zone at
+all. A config edit that changes every stored zone row, the demo's fingerprint and its
+story is not a tweak, so it was measured first.
+
+**Method — against ground truth, not against the stored run's own labels.** The rehearsal
+fixture knows where every walker was at every instant (a closed-form function of scene
+time, `scripts/make_rehearsal_clip.py`). `scripts/compare_zone_layouts.py` matches each
+stored floor sample to the nearest true person at the same scene time — the time
+convention confirmed twice: from the generator's code (`scene_time = frame/fps + offset`)
+and empirically (median match distance 0.06 m, as D-012's foot-point error predicts) —
+leaves out samples with nobody within 2 m (54 of 503), and asks, for a layout, whether
+the zone of the true position equals the zone of the estimated position.
+
+**Measured** (synthetic fixture, D-010 — a design check, not an accuracy figure):
+
+| | Previous (D-013) | Tiling at aisle centres |
+|---|---:|---:|
+| Agreement, true zone vs assigned zone | 0.733 | **0.802** |
+| Positions assigned to no zone | 48.5% | **8.7%** |
+| In-zone assignments beyond 1 m of an edge | 10.4% | 15.1% |
+| Accessories / Grocery / Clothing / Electronics agreement | 47% / 66% / 78% / 95% | 87% / 85% / 94% / 100% |
+
+**Sensitivity — measured so the choice cannot be a coincidence of where the lines fell.**
+Nine tilings with the row split at 2.5 / 3.0 / 3.5 m and the aisle split at 5.0 / 5.6 /
+6.2 m all beat the previous layout: agreement 0.771–0.833.
+
+**Decision.** The four departments tile the floor, meeting at the aisle centres — y 3.0 m
+halfway between the shelf rows, x 5.6 m halfway between the shelf columns — with
+Entrance, Checkout and EmployeeArea unchanged and the till zones still winning by
+priority. **The best-scoring split (y 3.5 m, 0.833) was deliberately not taken:** choosing
+the line the fixture scores highest would be fitting the store to a fixture, and the
+rule-based line already clears the old layout by a margin the sweep shows is not luck.
+The four department zones stay because purchase categories are matched to them by name
+(Phase 14, `analytics/store.py`); merging departments would raise agreement trivially
+and delete what the zones are for.
+
+**Costs, stated rather than hidden.**
+- **Aisle traffic is no longer its own answer.** The previous config's header argued the
+  opposite ("what is not covered is not a mistake"); that argument is replaced in
+  `config/zones.yaml` with this one, not left beside it. OUTSIDE still exists and now
+  almost always means an estimate that fell off the floor plan.
+- **Electronics and Clothing are 2 m deep**, so still no interior beyond the 1 m error.
+- **The worst disagreements are untouched by any polygon:** Entrance 13 of 33 and
+  EmployeeArea 4 of 18 — true positions whose estimates land off the plan (occlusion and
+  frame clipping push the foot point out, D-012/D-015). The remaining lever is a better
+  foot estimate, recorded in the README's future work.
+
+**Consequences, verified.**
+- The demo re-run under the new layout: fingerprint `71830aa85df12938`, reproduced by a
+  second full run. The store now flags **Clothing only** (118.2 s across 12 visitors, no
+  matched Clothing purchase); G001's recorded path gains Accessories and Clothing after the
+  checkout — floor it crossed that belonged to no zone before.
+- **The demo's reproducibility check now knows about configuration.** It used to compare
+  the new fingerprint with the previous one regardless, print "DIFFERS … should not do
+  that", and exit 1 — a false alarm about a deliberate edit. `pipeline/demo.py` records a
+  SHA-256 over every `config/*.yaml` with each fingerprint and compares only under the
+  same configuration; a changed configuration is reported as a new baseline. A different
+  fingerprint under an unchanged configuration still fails, which is the case the check
+  exists for. Tested in `tests/test_demo.py::TestConfigurationDigest`.
+- **"About 6%" is gone from the code and the dashboard.** That figure described one run on
+  the old layout and had been copied into four places. The Zones page now computes the
+  trustworthy share live from the polygons; the analytics caveats and README cite this
+  decision's measurement instead.
+
+**Not claimed.** Nothing here says anything about a real floor: the agreement figures
+come from synthetic walkers on a drawn store, and a real store's zones would be drawn
+from its own floor plan and measured on its own footage.
+
+## D-044 — The dashboard is verified by running every page under failure, not by reading it
+
+**Date:** 2026-09-14 · **Status:** Accepted · (post-roadmap)
+
+**Context.** The project owner asked for a foolproof UI. The dashboard's tests checked
+that pages parse and that honesty rules survive into the UI layer; nothing ran a page,
+and the only browser checks had been single happy-path looks. So every page was run
+headless under Streamlit's AppTest against five conditions, and every page was
+screenshotted in a real browser. Both found real defects that no existing test could see.
+
+**What running it found.**
+1. **Unreadable controls on every page.** No Streamlit theme was declared, so native
+   widgets rendered in the LIGHT theme on top of the dark CSS background: Floor Plan's
+   Back / Step / Whole run buttons white on white, widget labels and `st.metric` figures
+   dark grey on near-black, light dropdowns and tables, a white header strip, sidebar
+   links nearly invisible. Streamlit's default red accent also put this dashboard's
+   "false claim" colour on every checkbox and button.
+2. **The Camera Monitor video never played.** Previews are written with OpenCV's `mp4v`
+   (MPEG-4 Part 2), which Chromium and Firefox do not decode in MP4; the player sat
+   black at 0:00 and the only trace was a console error.
+3. **A corrupt or locked event store drew a raw traceback on 10 of 11 pages.** Nine pages
+   opened the store through a copied `_run()` helper with no guard; only the Overview
+   caught the error.
+4. **The server listened on every network interface** and printed Network and External
+   URLs, while `docs/privacy.md` states there is no access control.
+5. **Navigation labelled the home page "app".** Smaller: stale text claiming nothing had
+   been measured on real retail footage (CAVIAR had, D-040), "None" printed under a caption
+   promising a blank, and 24 uses of an argument Streamlit is removing
+   (`use_container_width`).
+
+**Decision.** Fix each at its root, once, and make the failure a test.
+- **Theme in `.streamlit/config.toml`**, not more CSS: a declared dark base theme in the
+  existing palette fixes every native widget at once; the accent is neutral blue so that
+  colour keeps meaning (amber uncertainty, red false claim). Verified by computed styles
+  in the browser, not only by eye.
+- **`utils/video.py`** makes a cached, browser-playable H.264 copy (yuv420p, faststart)
+  beside each preview with a bundled ffmpeg (`imageio-ffmpeg`), re-encoding only when the
+  source is newer and never touching the original; with no encoder the page states why
+  and offers the file. Verified playing in the browser (20 s preview, advanced to 2.5 s,
+  no media error). The pipeline keeps writing `mp4v` — portable through `opencv-python` —
+  so no stored artefact or fingerprint changes.
+- **`ui.open_store()`** is now the only way a page opens the store: it names the file,
+  says what SQLite refused, gives the three fixes (wait for the lock, move a corrupt file
+  aside and rebuild with the demo, check permissions) and stops the page.
+- **`server.address = "localhost"`**, so the privacy document's "no access control" is a
+  statement about a server nobody else can reach.
+- **Navigation drawn by `ui.NAVIGATION` inside `apply_theme`** — which every page already
+  calls, so no page can ship without it — with the automatic, filename-labelled menu and
+  the Deploy button switched off.
+
+**Tests.** `tests/test_dashboard_resilience.py` runs every page against a fresh empty
+store, a corrupt store and a locked store; the three zone pages against a broken zone
+file; and Run Analysis against a malformed staff assignment, asserting the refusal and a
+disabled button — the test never clicks, because a valid click starts a real GPU run.
+`tests/test_video.py` encodes for real rather than mocking ffmpeg, since a conversion
+that "succeeds" into a file a browser still cannot decode would pass a mock.
+`tests/test_dashboard.py` checks the navigation table against the files on disk in both
+directions and pins the theme, the local bind and the disabled auto-navigation.
+
+**Not fixed, and why.** Streamlit logs 404s for `/<page>/_stcore/health` on a deep-linked
+page load; that is Streamlit's own client, not this code, and the pages render correctly.

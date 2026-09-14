@@ -17,6 +17,7 @@ those are absent, because none of them is committed. Fetch them with
 | Unit | one file per module, `tests/test_<module>.py` | plain objects, in-memory SQLite, generated clips of a few frames |
 | Integration | `tests/test_pipeline_integration.py::TestVideoToDatabase` | the real pipeline, 50 frames per rehearsal camera, a temporary database |
 | End to end | `tests/test_pipeline_integration.py::TestDemoPathEndToEnd` | the same run with the till feed attached, read back through the dashboard's data layer |
+| Dashboard under failure | `tests/test_dashboard_resilience.py` | every page run headless (Streamlit AppTest) against a fresh empty store, a corrupt store and a locked store, the zone pages against a broken zone file, and Run Analysis against a malformed assignment — a sentence on screen every time, never a traceback, and never a launched run |
 
 The integration and end-to-end runs use the synthetic rehearsal footage. **It is a
 fixture, never a dataset (D-010)**: those tests check that every stage produced

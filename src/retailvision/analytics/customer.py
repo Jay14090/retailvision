@@ -8,9 +8,10 @@ not there when it ran, with a query they can read.
 THE CAVEAT THAT CANNOT BE DROPPED
 =================================
 
-A funnel is built on zone transitions, and D-013 measured that only about 6% of
-zone assignments on the current floor plan sit further than the position error
-from a boundary. So a conversion rate here inherits every one of those errors,
+A funnel is built on zone transitions, and zone assignment carries the position
+error D-012/D-013 measured: even after D-043 enlarged the departments to tile the
+floor, about 85% of in-zone assignments on the rehearsal fixture sit within a metre
+of a boundary. So a conversion rate here inherits every one of those errors,
 and a percentage quoted without that is the most misleading number this project
 could produce.
 
@@ -47,8 +48,8 @@ MIN_FOR_A_RATE = analytics_config().min_samples_for_a_rate
 
 BOUNDARY_CAVEAT = (
     "built on zone transitions, which inherit the position error D-013 measured: "
-    "on the current floor plan only ~6% of zone assignments sit further than a "
-    "metre from a boundary, so treat this as indicative rather than as a count"
+    "even with D-043's larger zones, about 85% of zone assignments on the fixture "
+    "sit within a metre of a boundary, so treat this as indicative rather than as a count"
 )
 
 

@@ -34,7 +34,7 @@ for candidate in (str(ROOT / "src"), str(ROOT)):
     if candidate not in sys.path:
         sys.path.insert(0, candidate)
 
-from dashboard.components import data, ui  # noqa: E402
+from dashboard.components import ui  # noqa: E402
 
 st.set_page_config(page_title="Run Analysis — RetailVision", layout="wide")
 ui.apply_theme()
@@ -143,7 +143,7 @@ if problems:
 
 # -- launch ------------------------------------------------------------------ #
 
-database = data.connect()
+database = ui.open_store()
 running = [row for row in database.processing_runs(5) if row["status"] == "running"]
 
 start, refresh = st.columns([1, 5])
@@ -151,7 +151,7 @@ launch = start.button(
     "Run Analysis",
     type="primary",
     disabled=bool(problems) or bool(running),
-    use_container_width=True,
+    width="stretch",
 )
 if running:
     refresh.caption(
@@ -240,7 +240,7 @@ st.dataframe(
         }
         for row in rows
     ],
-    use_container_width=True,
+    width="stretch",
     hide_index=True,
 )
 

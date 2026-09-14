@@ -64,9 +64,10 @@ class ZoneVisit:
 
     `near_boundary_share` is the fraction of this visit's samples that sat
     within the configured margin of a zone edge. A visit that is mostly
-    near-boundary may have been in the neighbouring zone instead — D-013
-    measured that only about 6% of assignments clear the margin on the current
-    floor plan, so this is the common case rather than an edge case.
+    near-boundary may have been in the neighbouring zone instead — even under
+    D-043's enlarged zones about 85% of in-zone assignments on the rehearsal
+    fixture sit within a metre of an edge, so this is the common case rather than
+    an edge case.
     """
 
     zone_id: str

@@ -21,11 +21,13 @@ if TYPE_CHECKING:
     from retailvision.analytics.customer import Metric
 
 __all__ = [
+    "NAVIGATION",
     "PRIVACY_POINTS",
     "apply_theme",
     "caveat",
     "metric_tile",
     "not_evaluated",
+    "open_store",
     "page_header",
     "privacy_notice",
 ]
@@ -78,6 +80,45 @@ PRIVACY_POINTS = (
 )
 
 
+#: The sidebar, in order: (script path relative to dashboard/app.py, label).
+#: Streamlit's automatic navigation names each entry after its file, so the home
+#: page appeared as "app" and "POS_and_Sales" lost its ampersand. It is switched
+#: off in .streamlit/config.toml and drawn here instead, where every page already
+#: calls `apply_theme` — so a page cannot ship without the navigation either.
+NAVIGATION = (
+    ("app.py", "Overview"),
+    ("pages/1_Customer_Analytics.py", "Customer Analytics"),
+    ("pages/2_Store_Heatmap.py", "Store Heatmap"),
+    ("pages/3_Customer_Journeys.py", "Customer Journeys"),
+    ("pages/4_Zones.py", "Zones"),
+    ("pages/5_POS_and_Sales.py", "POS & Sales"),
+    ("pages/6_Employees.py", "Employees"),
+    ("pages/7_Camera_Monitor.py", "Camera Monitor"),
+    ("pages/8_System_and_Processing.py", "System & Processing"),
+    ("pages/9_Floor_Plan.py", "Floor Plan"),
+    ("pages/10_Run_Analysis.py", "Run Analysis"),
+)
+
+
+def sidebar_navigation() -> None:
+    """Links to every page, with the labels a person would use.
+
+    `st.page_link` resolves paths against the main script. Under Streamlit's
+    headless AppTest a single page runs as its own main script and the links
+    cannot resolve; the page itself must still render there, so a failed link is
+    skipped rather than raised. In the served dashboard every link resolves, and
+    tests/test_dashboard.py checks the table against the files on disk.
+    """
+    from streamlit.errors import StreamlitAPIException
+
+    for path, label in NAVIGATION:
+        try:
+            st.sidebar.page_link(path, label=label)
+        except (StreamlitAPIException, KeyError, ValueError):
+            return
+    st.sidebar.markdown("---")
+
+
 def privacy_notice() -> None:
     """The privacy posture, in the sidebar of every page. Phase 30.
 
@@ -101,6 +142,7 @@ def apply_theme() -> None:
     without the notice by forgetting a second call.
     """
     st.markdown(_CSS, unsafe_allow_html=True)
+    sidebar_navigation()
     privacy_notice()
 
 
@@ -122,6 +164,41 @@ def caveat(text: str, *, hard: bool = False) -> None:
 
 def not_evaluated(what: str, why: str) -> None:
     caveat(f"<b>{what}: NOT EVALUATED.</b> {why}", hard=True)
+
+
+def open_store():
+    """Open the event store, or explain why it cannot be opened and stop the page.
+
+    Every page needs the store, and nine of them used to open it with a bare
+    `data.connect()`. A corrupt or foreign file at the database path then drew a
+    raw "file is not a database" traceback on ten of the eleven pages. A locked or
+    unreadable store fails the same way. This is the one place that failure is
+    turned into what a person can act on: which file, what went wrong, and the
+    three things that fix it.
+    """
+    import sqlite3
+
+    from dashboard.components import data
+
+    try:
+        return data.connect()
+    except (sqlite3.DatabaseError, OSError) as exc:
+        try:
+            where = str(data.database_path())
+        except Exception:  # the path itself comes from configuration
+            where = "the configured database path"
+        page_header("The event store cannot be opened", where)
+        caveat(
+            f"<b>SQLite refused the store:</b> {exc}.<br><br>"
+            "Nothing on this page can be shown without it, so nothing is guessed. "
+            "<b>Locked:</b> wait for the running analysis to finish, then reload. "
+            "<b>Corrupt or not a RetailVision database:</b> move the file aside "
+            "(or restore a copy) and run <code>python -m retailvision demo</code> to "
+            "rebuild a store from the rehearsal footage. <b>Unreadable:</b> check the "
+            "file's permissions and that its folder exists.",
+            hard=True,
+        )
+        st.stop()
 
 
 def metric_tile(metric: Metric, *, show_caveats: bool = True) -> None:

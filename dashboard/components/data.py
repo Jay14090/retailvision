@@ -201,5 +201,11 @@ def iter_preview_videos() -> Iterator[tuple[str, Path]]:
     output = load_app_config().paths.output_dir
     if not output.exists():
         return
+    from retailvision.utils.video import PLAYABLE_SUFFIX
+
     for path in sorted(output.glob("tracking_preview_*.mp4")):
+        # The browser-playable copies written beside each preview are not a second
+        # camera; listing them would show every camera twice.
+        if path.name.endswith(PLAYABLE_SUFFIX):
+            continue
         yield (path.stem.replace("tracking_preview_", ""), path)

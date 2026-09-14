@@ -236,7 +236,10 @@ Market-1501 number would invite exactly the comparison that should not be made.
   only roles annotated are walker and browser. The MPEG containers misreport their
   frame counts, so frames are counted by decoding; each decoded count matched its
   ground truth. Results: `python scripts/evaluate.py caviar`, in `docs/evaluation.md`.
-- **MMPTrack T&C — NOT done.** Still a human step.
+- **MMPTrack T&C — SENT, 14 September 2026.** Jay filled in, signed and emailed the
+  user agreement to `iccv2021mmp@outlook.com`. Access now waits on the organisers'
+  reply, which is outside the project's control; nothing is claimed about it until
+  the data is on disk.
 - **Sizes against the disk budget — done.** 1.98 GiB of archives plus roughly
   the same again once extracted, against 68 GiB free on `D:`.
 - **Size and SHA recorded — done**, under `acquired:` in the manifest.
