@@ -2354,6 +2354,16 @@ errors. It is consistent on both scenes but small, and is not adopted yet. The l
 losses are identity splits (54-56 identities for 34 people on 072) and people nobody detects —
 the next lever is the detector and the tracklets, not the linking settings.
 
+**A larger detector (development scene 071).** yolo11s instead of yolo11n, same stride, tracker
+and held-out linking setting: coverage 0.901 -> 0.929 and floor recall 0.845 -> 0.869, but IDF1
+0.794 -> 0.781 (IDP 0.839 -> 0.801; 57 identities instead of 50 for 31 people). The extra
+detections are real people, yet they arrive as more fragments that the linking, whose setting was
+chosen on yolo11n tracklets, does not join. **Scene 072 agrees:** coverage 0.868 -> 0.897, floor
+recall 0.790 -> 0.815, MOTA 0.644 -> 0.675, but IDF1 unchanged at 0.725 with 79 identities instead
+of 56 for 34 people. A larger detector finds people; it does not keep them one identity. yolo11n
+stays for the held-out scenes (as pre-registered), and the next work is identity — stronger
+appearance features and joining fragments — before the detector is revisited.
+
 **A memory bug found on the way.** The first embedding run grew to 11 GB and was stopped by the
 system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame alive, ~1,100 per
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
