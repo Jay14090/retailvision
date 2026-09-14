@@ -797,6 +797,32 @@ def command_extract(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_wisenet(args: argparse.Namespace) -> int:
+    """Detection, per-camera tracking and cross-camera appearance on WiseNET (D-045)."""
+    from retailvision.evaluation.wisenet import evaluate_wisenet
+
+    root = RAW / "wisenet" / "extracted" / "wisenet_dataset"
+    if not root.exists():
+        print(f"  WiseNET is not on disk at {root}")
+        print("  Fix: python scripts/download_benchmarks.py wisenet, then extract data.zip there")
+        return 1
+    payload = evaluate_wisenet(root, PREDICTIONS, force=args.force)
+    for video in payload["videos"]:
+        d, t = video["detection"], video["tracking"]
+        print(
+            f"  {video['video']}: P {d['precision']:.3f}  R {d['recall']:.3f}  "
+            f"AP {d['average_precision']:.3f}  IDF1 {t['idf1']:.3f}  IDSW {t['id_switches']}"
+        )
+    pooled = (payload.get("cross_camera_appearance") or {}).get("pooled") or {}
+    if pooled:
+        print(f"  cross-camera appearance: Rank-1 {pooled['rank1']}  mAP {pooled['map']}  "
+              f"({pooled['queries']} queries)")
+    for skipped in payload["skipped"]:
+        print(f"  {skipped['video']}: NOT SCORED — {skipped['reason']}")
+    _write_result("wisenet", payload)
+    return 0
+
+
 def command_caviar(args: argparse.Namespace) -> int:
     """Detection and per-view tracking on real shopping-centre footage (CAVIAR)."""
     from retailvision.evaluation.caviar import evaluate_caviar
@@ -856,6 +882,7 @@ def main(argv: list[str] | None = None) -> int:
         ("reid", command_reid, "Market-1501 Rank-1 and mAP"),
         ("pos", command_pos, "synthetic POS association"),
         ("caviar", command_caviar, "CAVIAR shopping centre: detection and tracking"),
+        ("wisenet", command_wisenet, "WiseNET indoor cameras: detection, tracking, appearance"),
         ("report", command_report, "regenerate docs/evaluation.md"),
         ("all", command_all, "everything, in order"),
     ):

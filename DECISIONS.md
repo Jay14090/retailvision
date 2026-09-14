@@ -2073,3 +2073,63 @@ directions and pins the theme, the local bind and the disabled auto-navigation.
 
 **Not fixed, and why.** Streamlit logs 404s for `/<page>/_stcore/health` on a deep-linked
 page load; that is Streamlit's own client, not this code, and the pages render correctly.
+
+## D-045 — WiseNET measured, and watched: the office cameras and the matching threshold are the findings
+
+**Date:** 2026-09-14 · **Status:** Accepted · (post-roadmap; follows D-042)
+
+**Context.** The project owner asked for another dataset run through the model, watched
+manually, and compared. D-042 chose WiseNET. This records what running and watching it found.
+
+**Ground truth, read before code and checked by eye.** Per-video JSON boxes (`xywh`) with an
+`id` that links a person across the cameras of a set — verified in the files (set 1's person 5
+in all five videos) and by eye (the same grey T-shirt on two cameras). Frames with nobody are
+not listed; the unlisted stretches watched on three cameras were empty. **The annotation
+starts 5-10 frames after a person is visible and stops 5-10 frames before they have gone**
+(a leg through a door, a head at the frame edge), on every camera watched.
+
+**Decision.** `evaluation/wisenet.py` scores detection and per-camera tracking with the
+pipeline's own detector and tracker at each video's real fps and resolution, counts charged
+false positives within `EDGE_FRAMES` = 15 of an annotated entry or exit **without removing
+them**, and measures cross-camera appearance association by embedding ground-truth crops
+(8 per camera per person, ≥ 48 px) and ranking tracklets on other cameras. It does not score
+the full resolver: WiseNET's calibration gives camera and door locations, not a floor mapping
+in this project's form. Detection shares `caviar.detect_video()`, one cached path for both.
+
+**Scope, stated.** Sets 1-2, 10 cameras. Set members were pulled from the archive by HTTP
+range requests, each checked by its zip CRC-32; the full 10.7 GiB download was stopped at
+2.4 GiB to free bandwidth, so the archive MD5 was not checked. Sets 3-4 were not scored: their
+extraction was killed twice when this machine ran low on memory (other applications held
+22 of 28 GiB committed). Sets 5-11 (HD) were not fetched.
+
+**Measured.**
+
+| | Precision | Recall | AP@0.5 | IDF1 |
+|---|---:|---:|---:|---:|
+| All 10 cameras | 0.710 | 0.501 | 0.492 | 0.411 |
+| Corridor and doorway cameras (7) | 0.82-0.96 | 0.87-0.98 | 0.87-0.96 | 0.42-0.95 |
+| Office cameras (video1_4, 1_5, 2_4) | 0.53-0.91 | 0.20-0.43 | 0.19-0.41 | 0.20-0.41 |
+
+**What watching the disagreements showed** (`scratchpad` contact sheets, model boxes over
+annotation boxes on the worst frames): the office recall is **people seated behind monitors
+or cut by the frame edge** — video1_4's person 1 shows only the back of their head above a
+monitor, video2_4's person 2 sits behind a screen at the right edge for the whole video — while
+people walking in the open on those same cameras are found at 0.69-0.87. In darkness the
+model's box and the annotation's box sit on the same person offset enough to fall below IoU
+0.5 and be charged as a miss and a false positive. Real false positives exist (a wall-mounted
+red object at 0.10-0.14) and real misses exist (a 40 px person at the far end of a corridor).
+366 of 4,578 charged false positives (8%) fall within 15 frames of an annotated entry or exit;
+on video1_1 it is 13 of 15, and the frames show real people.
+
+**Cross-camera appearance — the finding that matters for the product.** Rank-1 0.833, mAP
+0.768 over 18 queries (set 1: 0.769 / 0.808; set 2: 1.0 / 1.0). But different people average
+**0.581** similarity against **0.780** for the same person, and the resolver's configured
+`reid.match_threshold` is **0.55**: at that threshold appearance accepts every true pairing and
+most false ones (precision 0.277, recall 1.0). On real indoor footage, appearance alone does not
+separate people at the shipped threshold; the resolver's time, transition and spatial vetoes
+(D-014) carry that. The threshold is **not** re-tuned here: 18 queries over 10 people is too few
+to move a shipped value, and tuning it on the only multi-camera real footage would leave nothing
+to check it against. MMPTrack, when it arrives, is where it gets tested.
+
+**Not claimed.** A university building, not a shop; five and five people per set; no retail
+behaviour, dwell or conversion is measured by any of this.

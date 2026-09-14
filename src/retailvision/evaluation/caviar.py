@@ -218,7 +218,16 @@ def _decode(video: Path) -> Iterator[np.ndarray]:
 
 def _detect(view: CaviarView, cache: Path, *, force: bool, batch: int = 8) -> Path:
     """Detect every decoded frame once, at a low floor, and cache the boxes."""
-    path = cache / f"caviar-{view.name}.npz"
+    return detect_video(view.video, cache / f"caviar-{view.name}.npz", force=force, batch=batch)
+
+
+def detect_video(video: Path, path: Path, *, force: bool = False, batch: int = 8) -> Path:
+    """Detect every decoded frame of one video at `CACHE_FLOOR` and cache the boxes.
+
+    Shared by every real-footage evaluation (CAVIAR, WiseNET) so they score the same
+    detector, the same way, from the same cache format.
+    """
+    cache = path.parent
     if path.exists() and not force:
         return path
 
@@ -240,7 +249,7 @@ def _detect(view: CaviarView, cache: Path, *, force: bool, batch: int = 8) -> Pa
                 scores.extend(d.confidence for d in detections)
             pending.clear()
 
-        for image in _decode(view.video):
+        for image in _decode(video):
             pending.append(image)
             if len(pending) >= batch:
                 flush()

@@ -108,6 +108,7 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | evaluation | `retailvision/evaluation/tracking_metrics.py` | detection and tracking metrics |
 | evaluation | `retailvision/evaluation/reid_metrics.py` | Rank-k and mAP |
 | evaluation | `retailvision/evaluation/caviar.py` | CVML ground truth, detection and per-view tracking on CAVIAR shopping-centre footage |
+| evaluation | `retailvision/evaluation/wisenet.py` | WiseNET indoor multi-camera: detection, per-camera tracking, annotation-lag breakdown, cross-camera appearance association |
 | evaluation | `retailvision/evaluation/analytics_metrics.py` | POS association scoring |
 | evaluation | `retailvision/evaluation/synthetic.py` | synthetic shopper populations for the POS measurement (D-022) |
 | evaluation | `retailvision/evaluation/report.py` | generates `docs/evaluation.md` |

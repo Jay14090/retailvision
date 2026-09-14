@@ -4,6 +4,27 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### WiseNET — a second real dataset, run through the model and watched by eye (post-roadmap, D-045)
+
+- `evaluation/wisenet.py` + `python scripts/evaluate.py wisenet`: detection, per-camera
+  tracking (real fps and resolution), an annotation-lag breakdown, and cross-camera
+  appearance association from ground-truth crops. `caviar.detect_video()` is now the one
+  cached detection path both real-footage evaluations share.
+- **Measured on sets 1-2 (10 cameras, 1280x720):** precision 0.710, recall 0.501, AP@0.5
+  0.492, IDF1 0.411. Corridor and doorway cameras reach precision 0.82-0.96 and recall
+  0.87-0.98; the office cameras (video1_4, 1_5, 2_4) fall to recall 0.20-0.43 — watched:
+  people seated behind monitors or cut by the frame edge.
+- **Cross-camera appearance:** Rank-1 0.833, mAP 0.768 over 18 queries — but different
+  people average 0.581 similarity, above the resolver's 0.55 threshold, so appearance alone
+  accepts most wrong pairings (precision 0.277 at recall 1.0). The resolver's time and
+  space checks are what separate people; this is the first real-footage evidence of it.
+- **Watched frame by frame against the annotation:** unlisted frames really are empty; the
+  annotation starts and ends 5-10 frames inside a person's visible appearance, so some
+  charged false positives are real people (366 of 4,578 within 15 frames of an annotated
+  entry or exit — counted, not removed); in darkness the model and annotation box the same
+  person apart (IoU < 0.5, charged twice).
+- Sets 3-4 not scored: extraction was killed twice when this machine ran out of memory.
+
 ### Dashboard — found broken by running it, fixed, and the failures made tests (post-roadmap, D-044)
 
 Every page was run headless (Streamlit AppTest) under five conditions and looked at in a

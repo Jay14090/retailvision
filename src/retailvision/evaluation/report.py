@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from retailvision.evaluation.caviar import caviar_rows
+from retailvision.evaluation.wisenet import wisenet_rows
 
 __all__ = [
     "COMPONENTS",
@@ -210,6 +211,18 @@ COMPONENTS: tuple[Component, ...] = (
             "`python scripts/evaluate.py caviar`. Terms accepted 2026-09-13 (CC BY-SA). "
             "It measures detection and per-view tracking only — its identities are "
             "numbered per view, so it cannot measure cross-camera association."
+        ),
+    ),
+    Component(
+        name="Detection, tracking and cross-camera appearance on indoor multi-camera footage",
+        metric="precision / recall / AP / IDF1 per camera; cross-camera Rank-1 / mAP (WiseNET)",
+        result_key="wisenet",
+        reason=(
+            "Needs WiseNET on disk: `python scripts/download_benchmarks.py wisenet`, extracted "
+            "to data/raw/wisenet/extracted, then `python scripts/evaluate.py wisenet` (D-042, "
+            "D-045). Its ids link people across cameras within a set, so it measures the "
+            "appearance association the resolver consumes — not the full resolver, which also "
+            "needs a floor calibration WiseNET does not provide in this project's form."
         ),
     ),
     Component(
@@ -552,6 +565,7 @@ _RENDERERS = {
     "reid": _reid_rows,
     "pos": _pos_rows,
     "caviar": caviar_rows,
+    "wisenet": wisenet_rows,
 }
 
 
