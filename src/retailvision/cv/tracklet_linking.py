@@ -33,7 +33,15 @@ from scipy.optimize import linear_sum_assignment
 
 from retailvision.cv.floor_stitching import StitchConfig, stitch_tracks
 
-__all__ = ["LinkConfig", "TimeLinkConfig", "Tracklet", "link_over_time", "link_tracklets"]
+__all__ = [
+    "ClusterConfig",
+    "LinkConfig",
+    "TimeLinkConfig",
+    "Tracklet",
+    "cluster_by_appearance",
+    "link_over_time",
+    "link_tracklets",
+]
 
 Key = tuple[str, int]  # (camera, camera track id)
 
@@ -80,6 +88,7 @@ class LinkConfig:
     min_length: int = 3
     stitch: StitchConfig | None = None
     time: TimeLinkConfig | None = None
+    cluster: ClusterConfig | None = None
 
 
 def _pair_statistics(tracklets: dict[Key, Tracklet], link_m: float):
@@ -245,6 +254,114 @@ def link_over_time(
     return out
 
 
+@dataclass(frozen=True, slots=True)
+class ClusterConfig:
+    """Clustering whole identities by appearance, never merging two seen apart at once.
+
+    Measured on scene 071, joining across time end-to-start by appearance merged different
+    people: 59 of 73 identities covered two or more people. People stay in the store for
+    minutes (same-person gaps median 215 s), so the continuation of a departure is rarely
+    the next person to appear, and a wrong join's averaged vector attracts more.
+
+    Here every identity is a node. Two identities **conflict** when they are reported in
+    the same frame at least `conflict_frames` times more than `conflict_m` apart — one
+    person cannot stand in two places. Clusters merge most-similar first (cosine of their
+    weighted mean vectors) while similarity is at least `min_similarity` and no member of
+    one conflicts with a member of the other; conflicts are inherited by the merged
+    cluster, so the veto grows as clusters do. Identities without a vector stay alone.
+    """
+
+    min_similarity: float = 0.75
+    conflict_m: float = 2.0
+    conflict_frames: int = 3
+
+
+def cluster_by_appearance(
+    tracks: dict[int, list[tuple[int, tuple[float, float]]]],
+    vectors: dict[int, np.ndarray],
+    config: ClusterConfig,
+) -> dict[int, list[tuple[int, tuple[float, float]]]]:
+    """Merge identities by appearance under the co-occurrence veto (`ClusterConfig`)."""
+    ids = sorted(i for i in vectors if np.linalg.norm(vectors[i]) > 0)
+    if len(ids) < 2:
+        return tracks
+    index = {identity: n for n, identity in enumerate(ids)}
+    n = len(ids)
+
+    far = np.zeros((n, n), dtype=np.int32)
+    for entries in tracks.values():
+        present = [(index[i], xy) for i, xy in entries if i in index]
+        if len(present) < 2:
+            continue
+        rows = np.array([r for r, _ in present])
+        points = np.array([xy for _, xy in present], dtype=np.float64)
+        distance = np.linalg.norm(points[:, None, :] - points[None, :, :], axis=2)
+        apart = distance > config.conflict_m
+        far[np.ix_(rows, rows)] += apart.astype(np.int32)
+    conflict = far >= config.conflict_frames
+
+    matrix = np.stack([vectors[i] / np.linalg.norm(vectors[i]) for i in ids]).astype(np.float64)
+    reported: dict[int, int] = defaultdict(int)
+    for entries in tracks.values():
+        for identity, _ in entries:
+            reported[identity] += 1
+    # a cluster's vector is the frame-weighted mean of its members'
+    weight = np.maximum(np.array([reported[i] for i in ids], dtype=np.float64), 1.0)
+    similarity = matrix @ matrix.T
+    alive = np.ones(n, dtype=bool)
+    parent = list(range(n))
+    blocked = conflict | np.eye(n, dtype=bool)
+
+    while True:
+        candidate = np.where(
+            blocked | ~alive[:, None] | ~alive[None, :], -np.inf, similarity
+        )
+        flat = int(np.argmax(candidate))
+        a, b = divmod(flat, n)
+        if candidate[a, b] < config.min_similarity:
+            break
+        # merge b into a
+        total = matrix[a] * weight[a] + matrix[b] * weight[b]
+        matrix[a] = total / (np.linalg.norm(total) or 1.0)
+        weight[a] += weight[b]
+        alive[b] = False
+        parent[b] = a
+        blocked[a] |= blocked[b]
+        blocked[:, a] |= blocked[:, b]
+        blocked[a, a] = True
+        similarity[a] = matrix @ matrix[a]
+        similarity[:, a] = similarity[a]
+
+    def root(k: int) -> int:
+        while parent[k] != k:
+            k = parent[k]
+        return k
+
+    # the cluster keeps its earliest-appearing identity
+    first_seen: dict[int, int] = {}
+    for frame in sorted(tracks):
+        for identity, _ in tracks[frame]:
+            first_seen.setdefault(identity, frame)
+    label: dict[int, int] = {}
+    for k in range(n):
+        label.setdefault(root(k), ids[k])
+        r = root(k)
+        if first_seen.get(ids[k], 0) < first_seen.get(label[r], 0):
+            label[r] = ids[k]
+    rename = {ids[k]: label[root(k)] for k in range(n)}
+
+    out: dict[int, list[tuple[int, tuple[float, float]]]] = {}
+    for frame, entries in tracks.items():
+        grouped: dict[int, list[tuple[float, float]]] = defaultdict(list)
+        for identity, xy in entries:
+            grouped[rename.get(identity, identity)].append(xy)
+        out[frame] = [
+            (identity, tuple(np.mean(points, axis=0).tolist()) if len(points) > 1 else points[0])
+            for identity, points in grouped.items()
+        ]
+    return out
+
+
 def link_tracklets(
     tracklets: dict[Key, Tracklet],
     config: LinkConfig,
@@ -290,11 +407,13 @@ def link_tracklets(
             certain = [p for p, u in placements if not u] or [p for p, _ in placements]
             entries.append((identity, tuple(np.mean(certain, axis=0).tolist())))
         tracks[frame] = entries
-    if config.time is not None and embeddings:
+    if (config.time is not None or config.cluster is not None) and embeddings:
         group_vectors: dict[int, np.ndarray] = {}
         for root, keys in members.items():
             vectors = [embeddings[k] for k in keys if k in embeddings]
             if vectors:
                 group_vectors[identities[root]] = np.mean(vectors, axis=0)
+        if config.cluster is not None:
+            return cluster_by_appearance(tracks, group_vectors, config.cluster)
         return link_over_time(tracks, group_vectors, config.time)
     return stitch_tracks(tracks, config.stitch) if config.stitch is not None else tracks

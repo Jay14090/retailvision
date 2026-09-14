@@ -7,9 +7,11 @@ import pytest
 
 from retailvision.cv.floor_stitching import StitchConfig
 from retailvision.cv.tracklet_linking import (
+    ClusterConfig,
     LinkConfig,
     TimeLinkConfig,
     Tracklet,
+    cluster_by_appearance,
     link_over_time,
     link_tracklets,
 )
@@ -156,6 +158,39 @@ def test_without_a_vector_only_a_short_gap_is_bridged():
     )
     out = link_over_time(tracks, {}, TimeLinkConfig(fps=10.0, blind_gap_s=1.0))
     assert _ids(out) == {1, 3}
+
+
+def test_clustering_joins_a_returning_person_minutes_later():
+    tracks = _merge(
+        _segment(1, range(0, 10), 0.0),
+        _segment(2, range(2000, 2010), 5.0),  # 200 s later, elsewhere, same look
+    )
+    out = cluster_by_appearance(tracks, {1: RED, 2: np.array([0.95, 0.3])}, ClusterConfig())
+    assert _ids(out) == {1}
+
+
+def test_two_people_seen_apart_at_the_same_time_never_merge_however_alike():
+    tracks = _merge(_segment(1, range(0, 20), 0.0), _segment(2, range(0, 20), 6.0))
+    out = cluster_by_appearance(tracks, {1: RED, 2: RED}, ClusterConfig())
+    assert _ids(out) == {1, 2}
+
+
+def test_the_veto_is_inherited_by_a_merged_cluster():
+    # 1 and 2 coexist apart (conflict). 3 looks like both and comes later.
+    # 3 may join ONE of them; once it has, the other can no longer come in through it.
+    tracks = _merge(
+        _segment(1, range(0, 20), 0.0),
+        _segment(2, range(0, 20), 6.0),
+        _segment(3, range(100, 120), 3.0),
+    )
+    out = cluster_by_appearance(tracks, {1: RED, 2: RED, 3: RED}, ClusterConfig())
+    assert len(_ids(out)) == 2
+
+
+def test_dissimilar_identities_are_not_clustered():
+    tracks = _merge(_segment(1, range(0, 10), 0.0), _segment(2, range(500, 510), 0.0))
+    out = cluster_by_appearance(tracks, {1: RED, 2: BLUE}, ClusterConfig())
+    assert _ids(out) == {1, 2}
 
 
 def test_short_lonely_flicker_is_dropped():
