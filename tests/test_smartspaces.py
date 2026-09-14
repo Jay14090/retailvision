@@ -57,6 +57,28 @@ class TestReading:
         assert set(ss.DEVELOPMENT_SCENES) | set(ss.HELD_OUT_SCENES) == set(ss.RETAIL_SCENES)
 
 
+class TestDetectionCache:
+    def test_load_detections_slices_each_frame(self, tmp_path):
+        path = tmp_path / "cache.npz"
+        np.savez_compressed(
+            path,
+            frames=np.array([0, 3, 6], dtype=np.int32),
+            counts=np.array([2, 0, 1], dtype=np.int32),
+            boxes=np.arange(12, dtype=np.float32).reshape(3, 4),
+            scores=np.array([0.9, 0.5, 0.7], dtype=np.float32),
+        )
+        loaded = ss.load_detections(path)
+        assert sorted(loaded) == [0, 3, 6]
+        assert loaded[0][0].shape == (2, 4) and loaded[3][0].shape == (0, 4)
+        assert loaded[6][0][0].tolist() == [8.0, 9.0, 10.0, 11.0]
+        assert loaded[6][1].tolist() == pytest.approx([0.7])
+
+    def test_cache_path_names_detector_and_stride(self, tmp_path):
+        scene = ss.Scene(71, tmp_path)
+        path = ss.detection_cache_path(tmp_path, scene, 635, "models/yolo11s.pt", 640, 3)
+        assert path.name == "smartspaces-scene_071-0635-yolo11s@640-s3.npz"
+
+
 class TestFloor:
     def test_one_position_per_person_per_frame_across_cameras(self, tmp_path):
         scene = _scene(

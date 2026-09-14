@@ -267,11 +267,13 @@ def detect_video(video: Path, path: Path, *, force: bool = False, batch: int = 8
 
 
 def _predictions(path: Path) -> list[tuple[np.ndarray, np.ndarray]]:
-    data = np.load(path)
-    offsets = np.concatenate(([0], np.cumsum(data["counts"])))
+    # Read each array once: every `data[key]` on an NpzFile decompresses it again.
+    with np.load(path) as data:
+        counts, boxes, scores = data["counts"], data["boxes"], data["scores"]
+    offsets = np.concatenate(([0], np.cumsum(counts)))
     return [
-        (data["boxes"][offsets[i] : offsets[i + 1]], data["scores"][offsets[i] : offsets[i + 1]])
-        for i in range(len(data["counts"]))
+        (boxes[offsets[i] : offsets[i + 1]], scores[offsets[i] : offsets[i + 1]])
+        for i in range(len(counts))
     ]
 
 

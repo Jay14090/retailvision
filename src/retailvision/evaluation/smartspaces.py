@@ -254,14 +254,15 @@ def detect_camera(
 
 def load_detections(path: Path) -> dict[int, tuple[np.ndarray, np.ndarray]]:
     """A detection cache -> {frame: (boxes xyxy, scores)}."""
-    data = np.load(path)
-    offsets = np.concatenate(([0], np.cumsum(data["counts"])))
+    # Every `data[key]` on an NpzFile decompresses that whole array again, so each is
+    # read exactly once: indexing inside the loop reads the file once per frame.
+    with np.load(path) as data:
+        frames, counts = data["frames"], data["counts"]
+        boxes, scores = data["boxes"], data["scores"]
+    offsets = np.concatenate(([0], np.cumsum(counts)))
     return {
-        int(frame): (
-            data["boxes"][offsets[i] : offsets[i + 1]],
-            data["scores"][offsets[i] : offsets[i + 1]],
-        )
-        for i, frame in enumerate(data["frames"])
+        int(frame): (boxes[offsets[i] : offsets[i + 1]], scores[offsets[i] : offsets[i + 1]])
+        for i, frame in enumerate(frames)
     }
 
 
