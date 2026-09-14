@@ -4,6 +4,25 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### CAVIAR — the front-view precision gap explained (post-roadmap, D-041)
+
+- The front views' false positives are mostly **things that never move**: the mannequins
+  and dressed clothing racks in the shop window opposite the camera, at boxes that repeat
+  to the pixel across three separately recorded sequences. Confirmed by eye on crops.
+- `evaluation/caviar.py::static_sites` counts charged false positives at a place that holds
+  one in at least 25% of a view's frames (IoU 0.5 linking). Every view in `caviar.json`
+  carries `static_scenery`; `docs/evaluation.md` gains a column.
+- **Static sites hold 14,987 of 25,249 false positives (59%)** — 64–78% in the four front
+  views. Two corridor views also have them (40%, 56%), at the far end of the corridor,
+  where figures change posture across the sequence: most likely people standing outside
+  the annotated area, not scenery.
+- **Headline precision unchanged (0.599).** No ignore regions added and nothing
+  re-scored. MOT17's protocol ignores mannequins and CAVIAR charges them, so the two
+  precision figures are not like for like. A "precision without static sites" is not
+  published — it swings 0.44–0.95 with the rule.
+- `tests/test_caviar.py`: still vs moving vs too-rare sites, jitter, and reports written
+  before the breakdown existed.
+
 ### CAVIAR — real shopping-centre footage measured (post-roadmap)
 
 - `scripts/download_benchmarks.py caviar`: ShopAssistant2, OneStopEnter2, TwoEnterShop1,

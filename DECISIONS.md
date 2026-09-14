@@ -1822,3 +1822,67 @@ out — and the data in hand does not separate the two.
 
 **Not claimed.** These describe 384x288 footage from 2004-era cameras, not a modern
 CCTV installation, and a public dataset, not any particular shop.
+
+## D-041 — The CAVIAR front-view precision gap is mostly things that never move, and the report now says how much
+
+**Date:** 2026-09-14 · **Status:** Accepted · (post-roadmap; resolves the open question in D-040)
+
+**Context.** D-040 measured CAVIAR and left one thing unexplained: the front views score
+precision 0.16–0.38 against 0.63–0.98 along the corridor, and WalkByShop1front — large
+people (median 121 px), recall 0.856 — still scores 0.303, so person size does not explain
+it. D-040 named two candidates, false detections peculiar to that view or people its
+annotation leaves out, and said the data in hand did not separate them. README listed it
+as future work.
+
+**How it was separated.** Every prediction the scorer charges as a false positive (its own
+greedy matcher, IoU 0.5, confidence 0.10 — the counts below equal the published false
+positives exactly) was placed on the frame. In all four front views most of them sit at
+the same few boxes from the first frame to the last, and three sequences recorded on
+different occasions share the same boxes to the pixel — (212,77,231,107),
+(295,83,306,127), (309,73,325,114). A property of the *camera*, not of the people. Crops
+drawn over the frames show what is there: **the mannequins and dressed clothing racks in
+the Promod shop window opposite the camera**, and in WalkByShop1front a rail of dark suits
+beside the entrance. None is a person; the annotation is right to omit them. They are
+detector errors by CAVIAR's definition.
+
+**Why that matters for comparing numbers.** Phase 21's MOT17 protocol discards a
+prediction on "a person standing permanently still (a statue or a mannequin)"
+(`datasets.MOT_IGNORE_CLASSES`). CAVIAR annotates no ignore regions, so the same
+mannequin is charged here. The MOT17 precision (0.805) and the CAVIAR precision (0.599)
+therefore come from different protocols and are not like for like.
+
+**The corridor has static sites too, of a different kind.** ShopAssistant2cor and
+TwoEnterShop1cor hold persistent false detections at the far end of the corridor
+((146,11,158,49) and neighbours). A montage of seven frames spread across each sequence
+shows figures that **change posture** — arms, stance, leaning — while staying put: most
+likely people standing beyond the annotated area, i.e. an annotation gap, not a detector
+error. At 384x288 and ~40 px tall this is judged by eye and is recorded as "most likely",
+not established.
+
+**Decision.** `evaluation/caviar.py` gains `static_sites`: charged false positives are
+linked into sites by IoU against each site's running mean box (0.5, the scorer's own
+matching threshold), and a site is static when it holds a false positive in at least 25%
+of the view's frames. Every view in `outputs/evaluation/caviar.json` now carries
+`static_scenery`, and `docs/evaluation.md` gains a column. **The headline precision is
+not changed** — no ignore regions were added and nothing was re-scored: adding them would
+be tuning the benchmark to the detector, on the only real retail footage in the project.
+
+**Measured** (the rule as shipped): static sites hold **14,987 of 25,249** false
+positives (59%). Front views: OneStopEnter2front 3,908 of 5,149 (76%), ShopAssistant2front
+4,009 of 6,248 (64%), TwoEnterShop1front 1,909 of 2,788 (68%), WalkByShop1front 1,556 of
+1,992 (78%). Corridor: ShopAssistant2cor 2,504 of 6,240 (40%), TwoEnterShop1cor 1,101 of
+1,962 (56%); OneStopEnter2cor and WalkByShop1cor none.
+
+**Sensitivity, stated rather than hidden.** The rule was not tuned; it was compared once
+with looser settings. At a 10% frame share and IoU 0.3 the front views' static share rises
+to 88–98%, and precision *if static sites were ignored* would range 0.67–0.95 — but at the
+shipped rule the same quantity ranges 0.44–0.67. Because that "corrected precision" swings
+with the rule, **it is not published as a number**; only the count and share under one
+declared rule are. The shipped rule is the stricter of those compared, so the share it
+reports is a lower bound.
+
+**Not claimed.** `static_sites` separates still things from moving ones and nothing else:
+it cannot tell a mannequin from a person standing still, which is why both kinds were
+looked at. A real deployment facing a shop window would meet the same mannequins; this
+decision describes the problem and measures it, and ships no mitigation (a static-object
+mask or a background model would be a new component with its own evaluation).

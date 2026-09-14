@@ -293,8 +293,10 @@ carries `deferred: true` and the setup path is written up in
   is signed — the only way global ids get checked against truth.
 - **Run the whole pipeline on CAVIAR**, not only detection and tracking — it needs a
   floor calibration and zones for that corridor, which CAVIAR does not publish.
-- **Explain the front-view precision gap on CAVIAR** (0.16–0.38 against 0.63–0.98 along
-  the corridor): false detections, or people the annotation leaves out.
+- **Handle still, person-shaped scenery.** CAVIAR's front-view precision gap turned out to
+  be mostly mannequins and dressed clothing racks in a shop window: 59% of all CAVIAR false
+  positives sit at places that never move (D-041). A static-object mask or background
+  model would be a new component needing its own evaluation; none ships.
 - **Fewer, larger zones** — the zones as drawn are smaller than the measured position
   error (D-013); this is a config edit.
 - **More store-level analytics** — traffic by time of day and peak hours. Today

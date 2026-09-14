@@ -10,7 +10,7 @@
 > `.planning/STATE.md` is correct and this file needs updating.
 > (Known problem #6 below; these two drifted apart once already on 2026-09-06.)
 
-**Last updated:** 2026-09-07
+**Last updated:** 2026-09-14 (post-roadmap: CAVIAR front-view gap explained, D-041)
 
 ---
 
@@ -147,7 +147,7 @@ real annotated video, and it still cannot measure a single thing about a shop.
 | **MOT17** train, 7 sequences, 5 316 frames | on disk | detection and tracking metrics (Phase 21) |
 | **Market-1501**, 3 368 query + 19 732 gallery crops | on disk | re-ID Rank-1 / mAP, and the D-014 comparison |
 | **MMPTrack** (retail, cross-camera identities) | **blocked** — signed T&C, human reply | the only candidate that could score Phase 08's global IDs |
-| **CAVIAR** (two-view shopping centre) | **blocked** — terms unconfirmed | the only free two-view retail footage found |
+| **CAVIAR** (two-view shopping centre) | **on disk** — terms accepted 2026-09-13, 4 sequences x 2 views | detection + per-view tracking on real shopping-centre footage (D-040); front-view precision gap explained (D-041) |
 | **Real POS data** | does not exist publicly | nothing; transactions are generated (Phase 13) |
 
 Provenance is recorded per archive in `data/dataset_manifest.yaml` under
@@ -216,9 +216,13 @@ This says nothing about detector or end-to-end throughput.
 
 ## Next Action
 
-**Phase 22 — GPU optimization.** Nothing external blocks it.
+**The roadmap is finished** (all 32 phases closed; Phase 28 AWS deferred by Jay, D-036).
+Post-roadmap work continues on measured evidence only — most recently explaining the
+CAVIAR front-view precision gap (D-041).
 
-**Two items still need Jay, and they are the two that keep the biggest gap open.**
+**One item still needs Jay, and it keeps the biggest gap open.** (Item 2 below is
+resolved: CAVIAR's terms were accepted 2026-09-13 and it has been acquired and
+measured, D-040. It is kept for the record.)
 
 1. **Sign and email the MMPTrack terms of use** —
    <https://iccv2021-mmp.github.io/subpage/dataset.html>, email

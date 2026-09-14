@@ -25,6 +25,14 @@ The MPEG containers misreport their frame counts (30 for a 2,725-frame video), s
 frames are counted by decoding. A view whose decoded frame count differs from its
 ground truth is **skipped and reported**, never scored: a truncated download would
 otherwise score every missing frame as missed people.
+
+**False detections that never move (D-041).** Most of the front views' false
+positives sit at a handful of fixed places for the whole sequence — the mannequins and
+dressed clothing racks in the shop window opposite the camera. CAVIAR annotates no
+ignore regions, so each is charged; MOT17's protocol would have discarded a mannequin
+(`datasets.MOT_IGNORE_CLASSES`). `static_sites` counts them so the report can say how
+much of each view's false-positive total they are. It is a breakdown, not a
+correction: the headline precision is scored exactly as before.
 """
 
 from __future__ import annotations
@@ -41,12 +49,22 @@ import numpy as np
 from retailvision.evaluation.tracking_metrics import (
     FrameDetections,
     FrameTracks,
+    _match_frame_greedy,
     evaluate_detection,
     evaluate_tracking,
     mean_average_precision,
 )
 
-__all__ = ["CaviarView", "caviar_rows", "evaluate_caviar", "find_views", "parse_cvml"]
+__all__ = [
+    "STATIC_LINK_IOU",
+    "STATIC_MIN_SHARE",
+    "CaviarView",
+    "caviar_rows",
+    "evaluate_caviar",
+    "find_views",
+    "parse_cvml",
+    "static_sites",
+]
 
 BBox = tuple[float, float, float, float]
 
@@ -55,6 +73,16 @@ DATASET = (
     "homepages.inf.ed.ac.uk, CC BY-SA)"
 )
 CACHE_FLOOR = 0.01
+
+# A false detection joins a site when it overlaps the site's mean box this much.
+# Chosen at the matching threshold the scorer uses, not tuned: 0.3 links more
+# (D-041 records both), and a looser link would count a person walking past a
+# mannequin as part of it.
+STATIC_LINK_IOU = 0.5
+# A site is static when it holds a false detection in at least this share of the
+# view's frames. The stricter of the two shares D-041 compared; it gives the lower
+# bound, so the report understates rather than overstates.
+STATIC_MIN_SHARE = 0.25
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +132,74 @@ def parse_cvml(path: Path) -> dict[int, list[tuple[int, BBox]]]:
             people.append((int(obj.get("id")), (xc - w / 2, yc - h / 2, xc + w / 2, yc + h / 2)))
         frames[int(frame.get("number"))] = people
     return frames
+
+
+def _iou(a: BBox, b: BBox) -> float:
+    width = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    height = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = width * height
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def static_sites(
+    false_positives: list[tuple[int, BBox]],
+    frames: int,
+    *,
+    link_iou: float = STATIC_LINK_IOU,
+    min_share: float = STATIC_MIN_SHARE,
+) -> tuple[int, list[BBox]]:
+    """How many false detections sit at a place that holds one for much of the view.
+
+    `false_positives` is `(frame index, box)` in frame order. Each joins the site
+    whose running mean box it overlaps most, at `link_iou` or better, or starts a new
+    site. A site is static when its false detections span at least `min_share` of
+    `frames` distinct frames. Returns the number of false detections at static sites
+    and those sites' mean boxes, busiest first.
+
+    A person the annotation left out who walks through the frame never repeats in
+    place, so this separates still things from moving ones — it cannot say whether
+    a still thing is a mannequin or a person standing still. That needs eyes (D-041).
+    """
+    sums: list[np.ndarray] = []
+    counts: list[int] = []
+    seen: list[set[int]] = []
+    membership: list[int] = []
+    for frame, box in false_positives:
+        best, best_site = link_iou, -1
+        for site, total in enumerate(sums):
+            overlap = _iou(box, tuple((total / counts[site]).tolist()))
+            if overlap >= best:
+                best, best_site = overlap, site
+        if best_site < 0:
+            sums.append(np.asarray(box, dtype=np.float64))
+            counts.append(1)
+            seen.append({frame})
+            membership.append(len(sums) - 1)
+        else:
+            sums[best_site] += np.asarray(box, dtype=np.float64)
+            counts[best_site] += 1
+            seen[best_site].add(frame)
+            membership.append(best_site)
+
+    static = {site for site in range(len(sums)) if len(seen[site]) >= min_share * frames}
+    at_sites = sum(1 for site in membership if site in static)
+    boxes = [
+        tuple((sums[site] / counts[site]).tolist())
+        for site in sorted(static, key=lambda s: -counts[s])
+    ]
+    return at_sites, boxes
+
+
+def _false_positives(rows: list[FrameDetections]) -> list[tuple[int, BBox]]:
+    """The predictions the scorer charges as false positives — by its own matcher."""
+    charged = []
+    for row in rows:
+        is_tp, _, _ = _match_frame_greedy(row, 0.5)
+        charged += [
+            (row.frame_index, row.pred_boxes[i]) for i, hit in enumerate(is_tp) if not hit
+        ]
+    return charged
 
 
 def _decode(video: Path) -> Iterator[np.ndarray]:
@@ -247,6 +343,8 @@ def evaluate_caviar(root: Path, cache: Path, *, force: bool = False) -> dict[str
         track_rows = _tracking_frames(view, truth, predictions, threshold)
         tracking = evaluate_tracking(track_rows)
         heights = [box[3] - box[1] for people in truth.values() for _, box in people]
+        charged = _false_positives(detection_rows)
+        at_sites, sites = static_sites(charged, len(truth))
 
         views.append(
             {
@@ -258,6 +356,12 @@ def evaluate_caviar(root: Path, cache: Path, *, force: bool = False) -> dict[str
                 "median_person_height_px": round(median(heights), 1) if heights else None,
                 "detection": {**detection.as_dict(), "average_precision": round(ap, 4)},
                 "tracking": tracking.as_dict(),
+                "static_scenery": {
+                    "false_positives": len(charged),
+                    "at_static_sites": at_sites,
+                    "sites": [[round(v) for v in box] for box in sites],
+                    "rule": {"link_iou": STATIC_LINK_IOU, "min_share": STATIC_MIN_SHARE},
+                },
             }
         )
         for frame in detection_rows:
@@ -304,6 +408,15 @@ def evaluate_caviar(root: Path, cache: Path, *, force: bool = False) -> dict[str
     }
 
 
+def _static_cell(view: dict) -> str:
+    scenery = view.get("static_scenery")
+    if not scenery:
+        return "not computed"
+    charged = scenery["false_positives"]
+    share = scenery["at_static_sites"] / charged if charged else 0.0
+    return f"{scenery['at_static_sites']} of {charged} ({share:.0%})"
+
+
 def caviar_rows(result: dict) -> list[str]:
     """The `docs/evaluation.md` section for CAVIAR."""
     overall = result.get("overall") or {}
@@ -327,8 +440,9 @@ def caviar_rows(result: dict) -> list[str]:
             f"| Identity switches | {tracking['id_switches']} |",
             f"| MOTA | {tracking['mota']:.3f} |",
             "",
-            "| View | Frames | People | Median height | P | R | AP@0.5 | IDF1 | IDSW |",
-            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| View | Frames | People | Median height | P | R | AP@0.5 | IDF1 | IDSW "
+            "| False positives at static sites |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
         for view in result["views"]:
             d, t = view["detection"], view["tracking"]
@@ -336,8 +450,20 @@ def caviar_rows(result: dict) -> list[str]:
                 f"| {view['view']} | {view['frames']} | {view['identities']} | "
                 f"{view['median_person_height_px']} px | {d['precision']:.3f} | "
                 f"{d['recall']:.3f} | {d['average_precision']:.3f} | {t['idf1']:.3f} | "
-                f"{t['id_switches']} |"
+                f"{t['id_switches']} | {_static_cell(view)} |"
             )
+        lines += [
+            "",
+            f"**False positives at static sites** counts charged detections at a place "
+            f"that holds one in at least {STATIC_MIN_SHARE:.0%} of the view's frames "
+            f"(linked at IoU {STATIC_LINK_IOU}). It separates still things from moving "
+            "ones and nothing more. Looked at by eye (D-041): in the front views they are "
+            "the mannequins and dressed clothing racks in the shop window, which CAVIAR "
+            "charges and MOT17's protocol would ignore; at the far end of the corridor "
+            "they are figures that change posture across the sequence, most likely people "
+            "standing outside the annotated area. The headline precision is unchanged — "
+            "this is a breakdown of it, not a correction.",
+        ]
         lines.append("")
     for skipped in result.get("skipped", []):
         lines.append(
