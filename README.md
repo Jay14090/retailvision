@@ -78,6 +78,7 @@ GPU holds one model at a time. Full description, module by module:
 | Market-1501 | re-ID evaluation | research only, no redistribution | acquired from a mirror; provenance limit recorded |
 | Synthetic POS feed (`pos/simulator.py`) | association ground truth | generated here | committed CSV + truth file |
 | CAVIAR (shopping centre, two views) | detection and tracking on real shopping-centre footage | CC BY-SA; terms accepted by the project owner, 13 Sept 2026 | acquired — 4 sequences, both views |
+| WiseNET (indoor building, multi-camera, ids linked across cameras) | detection, per-camera tracking and cross-camera appearance on real indoor footage (D-042, D-045) | CC BY-NC-SA 4.0 per its own LICENSE.txt; cite Marroquin et al. 2018; notify the creators before publishing derived data | sets 1-2 extracted and scored; sets 3-4 not (machine ran out of memory) |
 | MMPTrack (retail, cross-camera ids) | cross-camera identity evaluation | research only, signed T&C | **agreement signed and sent 14 Sept 2026 — awaiting access** |
 | DukeMTMC-reID | — | rejected: consent failings | not used |
 | MSMT17 | — | not taken: the OSNet checkpoint was trained on it | not used |
