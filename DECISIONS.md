@@ -2385,6 +2385,35 @@ system: each crop was a numpy slice, a view that kept its whole 1920x1080 frame 
 camera. Crops are now copied and embedded 64 at a time (flat at about 2.3 GB). The same pattern in
 `wisenet.cross_camera_appearance` is fixed too; it had been small enough there not to show.
 
+**Where identity is lost (development scenes, after the held-out score).** Ceilings with path
+placement, each removing one stage's errors with the truth: IDF1 on 071 is 0.794 as shipped,
+0.850 if our cross-camera groups were clustered perfectly, 0.894 if each camera tracklet were
+labelled perfectly with no grouping at all, 0.943 if every tracklet point took its nearest true
+person. On 072: 0.725 / 0.768 / 0.827 / 0.921. So clustering, cross-camera grouping and impure
+tracklets cost about 0.05 each, and on 072 the impure tracklets cost 0.09 — the per-camera
+tracker swapping two people inside one track id.
+
+Tried on the clustering and grouping stages, none adopted: an appearance veto on cross-camera
+joins (071 0.794 -> 0.795 at best; 072 0.725 -> 0.734 at one threshold, lower at its neighbours);
+average linkage instead of weighted mean vectors (0.787-0.789 on 071); a walking-speed veto
+between an identity's end and another's start (2 m/s within 10 s or 30 s: 071 0.758, 072 0.617 —
+it blocks true joins, because floor positions at a track's ends are the noisiest); absorbing
+identities shorter than 100 or 300 processed frames into their most similar cluster (+0.0005).
+
+**Tracklet swaps show up as floor jumps.** Labelling each consecutive pair of tracklet points
+with its nearest true person, a swap moves the floor position a median 0.33 m per processed frame
+against 0.05 m for a clean step (99th percentile 0.38 m on 071, 0.49 m on 072). A cut above
+1.0 m catches only 20% of swaps, above 0.5 m 38-40%, but cutting is cheap: linking and clustering
+re-join the clean pieces. Cutting camera tracklets where a step exceeds 0.75 m, then linking
+the pieces with the held-out setting (each piece keeping its parent's appearance vector): **071
+0.794 -> 0.838** (4,115 -> 8,341 pieces; 1.0 m 0.815, 1.5 m 0.800, 2.0 m 0.816); **072 0.725 ->
+0.752** (6,182 -> 13,722 pieces). The first change since the held-out score that improves both
+development scenes. `split_at_jumps` is in `cv/tracklet_linking.py`; the clustering merge loop
+now keeps each row's best candidate (identical merges, 071 linking 45 s -> 14.5 s) because the
+cut doubles the number of identities. Not yet in the published evaluation: the cut threshold and
+whether pieces need their own appearance vectors are still being measured on 071/072, and the
+held-out scenes will be scored once with the setting fixed beforehand, beside the 0.716.
+
 **Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;

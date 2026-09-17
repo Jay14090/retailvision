@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import pairwise
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -146,6 +147,39 @@ def load_tracklets(path) -> dict[Key, Tracklet]:
         )
         start = end
     return tracklets
+
+
+def split_at_jumps(
+    tracklets: dict[Key, Tracklet], max_step_m: float, stride: int = 1
+) -> tuple[dict[Key, Tracklet], dict[Key, Key]]:
+    """Cut each camera tracklet where its floor position jumps; returns (pieces, parent key).
+
+    A per-camera tracker that swaps two people keeps one track id, so the tracklet is
+    impure and everything linked through it inherits the wrong person. Measured on
+    scenes 071/072, a swap moves the floor position a median 0.33 m in one processed
+    frame against 0.05 m for a clean step. Cutting where a step exceeds `max_step_m`
+    (per `stride` frames of gap) and linking the pieces raised IDF1 0.794 -> 0.838 and
+    0.725 -> 0.752 (D-046). Piece keys are (camera, track id * 100000 + piece number).
+    """
+    pieces: dict[Key, Tracklet] = {}
+    parent: dict[Key, Key] = {}
+    for key, t in tracklets.items():
+        starts = [0]
+        for i in range(1, len(t.frames)):
+            gap = max(1, (t.frames[i] - t.frames[i - 1]) // stride)
+            (x0, y0), (x1, y1) = t.points[i - 1], t.points[i]
+            step = float(np.hypot(x1 - x0, y1 - y0))
+            if step / gap > max_step_m:
+                starts.append(i)
+        bounds = [*starts, len(t.frames)]
+        for n, (a, b) in enumerate(pairwise(bounds)):
+            piece_key = (key[0], key[1] * 100000 + n)
+            pieces[piece_key] = Tracklet(
+                piece_key, t.frames[a:b], t.points[a:b], t.uncertain[a:b],
+                t.boxes[a:b] if t.boxes else [],
+            )
+            parent[piece_key] = key
+    return pieces, parent
 
 
 def _pair_statistics(tracklets: dict[Key, Tracklet], link_m: float):

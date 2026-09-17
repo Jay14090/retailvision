@@ -24,6 +24,13 @@ All meaningful project changes. Newest first.
   floor position. Cross-camera agreement for foot/head placement (+0.004/+0.010 IDF1) and yolo11s
   (more people found, IDF1 not higher) were measured and not adopted.
 
+- **Cutting tracklets at floor jumps (development scenes):** a per-camera tracker that swaps two
+  people moves the floor position a median 0.33 m in one processed frame. `split_at_jumps` cuts
+  where a step exceeds 0.75 m; linking the pieces raised IDF1 0.794 -> 0.838 (071) and 0.725 ->
+  0.752 (072). Not yet applied to the published held-out numbers. Clustering variants (appearance
+  veto on joins, average linkage, walking-speed veto, absorbing fragments) did not help and were
+  dropped. Identity clustering keeps row-best candidates: same merges, about 3x faster.
+
 - **Dataset:** NVIDIA PhysicalAI-SmartSpaces retail scenes 071-080 (CC-BY-4.0, synthetic).
   `scripts/download_smartspaces.py` fetches a scene with every file checked against its
   published SHA-256. Scenes 071-075 choose settings; 076-080 are scored once.

@@ -17,6 +17,7 @@ from retailvision.cv.tracklet_linking import (
     link_tracklets,
     load_tracklets,
     save_tracklets,
+    split_at_jumps,
 )
 
 
@@ -285,3 +286,25 @@ def test_short_lonely_flicker_is_dropped():
         LinkConfig(min_length=3),
     )
     assert len(_ids(tracks)) == 1
+
+
+def test_a_tracklet_is_cut_where_its_floor_position_jumps():
+    # a tracker swapping two people: steady walk, then 3 m sideways in one processed frame
+    frames = [0, 3, 6, 9, 12, 15]
+    points = [(0.0, 0.0), (0.1, 0.0), (0.2, 0.0), (0.2, 3.0), (0.3, 3.0), (0.4, 3.0)]
+    boxes = [(float(i), 0.0, 1.0, 2.0) for i in range(6)]
+    t = Tracklet(("635", 7), frames, points, [False] * 6, boxes)
+    pieces, parent = split_at_jumps({t.key: t}, max_step_m=0.75, stride=3)
+    assert sorted(pieces) == [("635", 700000), ("635", 700001)]
+    assert pieces[("635", 700000)].frames == [0, 3, 6]
+    assert pieces[("635", 700001)].points == points[3:]
+    assert pieces[("635", 700001)].boxes == boxes[3:]
+    assert set(parent.values()) == {("635", 7)}
+
+
+def test_a_long_gap_allows_a_proportionally_longer_step():
+    # 2 m after 9 frames (3 processed frames at stride 3) is 0.67 m per step: no cut
+    t = Tracklet(("635", 1), [0, 9], [(0.0, 0.0), (2.0, 0.0)], [False, False])
+    pieces, _ = split_at_jumps({t.key: t}, max_step_m=0.75, stride=3)
+    assert len(pieces) == 1
+    assert split_at_jumps({t.key: t}, max_step_m=0.5, stride=3)[0].keys() != pieces.keys()
