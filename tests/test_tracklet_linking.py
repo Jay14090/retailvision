@@ -11,6 +11,7 @@ from retailvision.cv.tracklet_linking import (
     LinkConfig,
     TimeLinkConfig,
     Tracklet,
+    _merge_most_similar,
     cluster_by_appearance,
     link_over_time,
     link_tracklets,
@@ -213,6 +214,49 @@ def test_dissimilar_identities_are_not_clustered():
     tracks = _merge(_segment(1, range(0, 10), 0.0), _segment(2, range(500, 510), 0.0))
     out = cluster_by_appearance(tracks, {1: RED, 2: BLUE}, ClusterConfig())
     assert _ids(out) == {1, 2}
+
+
+def _merge_full_scan(matrix, weight, conflict, min_similarity):
+    """The original merge loop: an argmax over the whole matrix at every merge."""
+    matrix, weight = matrix.copy(), weight.copy()
+    n = len(matrix)
+    similarity = matrix @ matrix.T
+    alive = np.ones(n, dtype=bool)
+    parent = list(range(n))
+    blocked = conflict | np.eye(n, dtype=bool)
+    while True:
+        candidate = np.where(blocked | ~alive[:, None] | ~alive[None, :], -np.inf, similarity)
+        a, b = divmod(int(np.argmax(candidate)), n)
+        if candidate[a, b] < min_similarity:
+            break
+        total = matrix[a] * weight[a] + matrix[b] * weight[b]
+        matrix[a] = total / (np.linalg.norm(total) or 1.0)
+        weight[a] += weight[b]
+        alive[b] = False
+        parent[b] = a
+        blocked[a] |= blocked[b]
+        blocked[:, a] |= blocked[:, b]
+        blocked[a, a] = True
+        similarity[a] = matrix @ matrix[a]
+        similarity[:, a] = similarity[a]
+    return parent
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_merging_keeps_row_bests_but_picks_exactly_as_a_full_matrix_scan(seed):
+    rng = np.random.default_rng(seed)
+    n = 120
+    base = rng.normal(size=(8, 16))
+    raw = base[rng.integers(0, 8, size=n)] + rng.normal(scale=0.5, size=(n, 16))
+    raw[5] = raw[9]  # exact ties
+    raw[40] = raw[9]
+    matrix = raw / np.linalg.norm(raw, axis=1, keepdims=True)
+    weight = rng.integers(1, 200, size=n).astype(np.float64)
+    conflict = rng.random((n, n)) < 0.03
+    conflict |= conflict.T
+    expected = _merge_full_scan(matrix, weight, conflict, 0.5)
+    assert _merge_most_similar(matrix, weight, conflict, 0.5) == expected
+    assert sum(p != k for k, p in enumerate(expected)) > n // 4  # plenty of merges exercised
 
 
 def test_tracklets_round_trip_through_disk(tmp_path):

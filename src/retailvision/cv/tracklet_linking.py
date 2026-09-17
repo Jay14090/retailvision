@@ -338,6 +338,67 @@ class ClusterConfig:
     placement: str = "mean"
 
 
+def _merge_most_similar(
+    matrix: np.ndarray, weight: np.ndarray, conflict: np.ndarray, min_similarity: float
+) -> list[int]:
+    """Greedy agglomeration: repeatedly merge the most similar open pair; returns parents.
+
+    `matrix` holds unit vectors (rows), `weight` their frame counts, `conflict` the veto.
+    Each row's best open candidate is kept, so a merge rescans only the rows it touched
+    rather than the whole n x n matrix — cutting tracklets at floor jumps doubles n. The
+    pick is the first maximum in row-major order, exactly as a full-matrix argmax.
+    """
+    matrix = matrix.copy()
+    weight = weight.copy()
+    n = len(matrix)
+    similarity = matrix @ matrix.T
+    alive = np.ones(n, dtype=bool)
+    parent = list(range(n))
+    blocked = conflict | np.eye(n, dtype=bool)
+
+    def best_in(row: int) -> tuple[int, float]:
+        if not alive[row]:
+            return 0, -np.inf
+        values = np.where(blocked[row] | ~alive, -np.inf, similarity[row])
+        column = int(np.argmax(values))
+        return column, float(values[column])
+
+    best_column = np.zeros(n, dtype=np.int64)
+    best_value = np.full(n, -np.inf)
+    for row in range(n):
+        best_column[row], best_value[row] = best_in(row)
+
+    while n:
+        a = int(np.argmax(best_value))
+        b = int(best_column[a])
+        if best_value[a] < min_similarity:
+            break
+        # merge b into a
+        total = matrix[a] * weight[a] + matrix[b] * weight[b]
+        matrix[a] = total / (np.linalg.norm(total) or 1.0)
+        weight[a] += weight[b]
+        alive[b] = False
+        parent[b] = a
+        blocked[a] |= blocked[b]
+        blocked[:, a] |= blocked[:, b]
+        blocked[a, a] = True
+        similarity[a] = matrix @ matrix[a]
+        similarity[:, a] = similarity[a]
+
+        best_value[b] = -np.inf
+        stale = alive & ((best_column == a) | (best_column == b))
+        stale[a] = True
+        column_a = np.where(blocked[:, a] | ~alive, -np.inf, similarity[:, a])
+        better = alive & ~stale & (
+            (column_a > best_value) | ((column_a == best_value) & (a < best_column))
+        )
+        best_column[better] = a
+        best_value[better] = column_a[better]
+        for row in np.flatnonzero(stale):
+            best_column[row], best_value[row] = best_in(int(row))
+    return parent
+
+
 def cluster_by_appearance(
     tracks: dict[int, list[tuple[int, tuple[float, float]]]],
     vectors: dict[int, np.ndarray],
@@ -369,30 +430,7 @@ def cluster_by_appearance(
             reported[identity] += 1
     # a cluster's vector is the frame-weighted mean of its members'
     weight = np.maximum(np.array([reported[i] for i in ids], dtype=np.float64), 1.0)
-    similarity = matrix @ matrix.T
-    alive = np.ones(n, dtype=bool)
-    parent = list(range(n))
-    blocked = conflict | np.eye(n, dtype=bool)
-
-    while True:
-        candidate = np.where(
-            blocked | ~alive[:, None] | ~alive[None, :], -np.inf, similarity
-        )
-        flat = int(np.argmax(candidate))
-        a, b = divmod(flat, n)
-        if candidate[a, b] < config.min_similarity:
-            break
-        # merge b into a
-        total = matrix[a] * weight[a] + matrix[b] * weight[b]
-        matrix[a] = total / (np.linalg.norm(total) or 1.0)
-        weight[a] += weight[b]
-        alive[b] = False
-        parent[b] = a
-        blocked[a] |= blocked[b]
-        blocked[:, a] |= blocked[:, b]
-        blocked[a, a] = True
-        similarity[a] = matrix @ matrix[a]
-        similarity[:, a] = similarity[a]
+    parent = _merge_most_similar(matrix, weight, conflict, config.min_similarity)
 
     def root(k: int) -> int:
         while parent[k] != k:
