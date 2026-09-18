@@ -51,7 +51,11 @@ ui.page_header(
 )
 
 BUILD = "python -m retailvision floor-replay --scene 71"
-paths = fr.list_replays()
+# Real footage first, held-out before development: the honest numbers lead.
+paths = sorted(
+    fr.list_replays(),
+    key=lambda p: (not p.stem.startswith("wildtrack"), not p.stem.endswith("test"), p.stem),
+)
 if not paths:
     ui.caveat(
         "<b>No replay has been built yet.</b> A replay needs the scene's saved camera "
@@ -317,7 +321,7 @@ with st.expander("How this was produced"):
     st.markdown(
         f"- **Dataset:** {meta['dataset']}\n"
         f"- **Detector:** `{setting.get('detector', '?')}` at {setting.get('imgsz', '?')}, every "
-        f"{setting.get('stride', '?')}rd frame, confidence {setting.get('confidence', '?')}\n"
+        f"{setting.get('stride', '?')} frames, confidence {setting.get('confidence', '?')}\n"
         f"- **Linking:** {setting.get('cluster', {})}, jump cut {setting.get('jump_m')}\n"
         "- Each camera is tracked on its own, positions are projected onto the floor, camera "
         "tracklets are joined across cameras where they stand together, and joined groups are "

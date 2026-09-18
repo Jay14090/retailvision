@@ -25,6 +25,7 @@ from pathlib import Path
 
 from retailvision.evaluation.caviar import caviar_rows
 from retailvision.evaluation.smartspaces import smartspaces_rows
+from retailvision.evaluation.wildtrack import wildtrack_rows
 from retailvision.evaluation.wisenet import wisenet_rows
 
 __all__ = [
@@ -239,6 +240,16 @@ COMPONENTS: tuple[Component, ...] = (
             "their saved tracklets and appearance vectors (D-046), then "
             "`python scripts/evaluate.py smartspaces`. A synthetic store with one id per "
             "person across 16 cameras and floor positions in metres."
+        ),
+    ),
+    Component(
+        name="Floor tracking across cameras (real footage, WILDTRACK)",
+        metric="IDF1 / floor precision and recall within 1 m / MOTA per split",
+        result_key="wildtrack",
+        reason=(
+            "Needs WILDTRACK frames (`python scripts/download_wildtrack.py --meta` and "
+            "`--frames 1400 1995`), detections cached per camera, then "
+            "`python scripts/evaluate.py wildtrack` (D-046)."
         ),
     ),
     Component(
@@ -583,6 +594,7 @@ _RENDERERS = {
     "caviar": caviar_rows,
     "wisenet": wisenet_rows,
     "smartspaces": smartspaces_rows,
+    "wildtrack": wildtrack_rows,
 }
 
 

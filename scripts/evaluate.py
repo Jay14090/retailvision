@@ -5,6 +5,7 @@ Run:  python scripts/evaluate.py detection     # MOT17: precision, recall, AP, m
       python scripts/evaluate.py reid          # Market-1501: Rank-1, mAP
       python scripts/evaluate.py pos           # synthetic POS association
       python scripts/evaluate.py smartspaces   # synthetic store: floor tracking across cameras
+      python scripts/evaluate.py wildtrack     # real plaza: floor tracking across 7 cameras
       python scripts/evaluate.py report        # regenerate docs/evaluation.md
       python scripts/evaluate.py all
 
@@ -870,6 +871,30 @@ def command_smartspaces(_: argparse.Namespace) -> int:
     return 0
 
 
+def command_wildtrack(_: argparse.Namespace) -> int:
+    """Floor tracking across 7 real cameras on WILDTRACK, fixed setting (D-046)."""
+    from retailvision.evaluation.wildtrack import evaluate_wildtrack
+
+    root = RAW / "wildtrack" / "Wildtrack_dataset"
+    if not root.exists():
+        print(f"  WILDTRACK is not on disk at {root}")
+        print("  Fix: python scripts/download_wildtrack.py --meta")
+        return 1
+    payload = evaluate_wildtrack(root, PREDICTIONS / "wildtrack")
+    for split in payload["splits"]:
+        print(
+            f"  frames {split['frames']} ({split['role']}): IDF1 {split['idf1']:.3f}  "
+            f"floor P {split['floor_precision']:.3f}  R {split['floor_recall']:.3f}  "
+            f"identities {split['identities']}/{split['people']}"
+        )
+    for skipped in payload["skipped"]:
+        print(f"  frames {skipped['split']}: NOT SCORED — {skipped['reason']}")
+    if not payload["splits"]:
+        return 1
+    _write_result("wildtrack", payload)
+    return 0
+
+
 def _write_result(key: str, payload: dict) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"{key}.json"
@@ -909,6 +934,7 @@ def main(argv: list[str] | None = None) -> int:
         ("caviar", command_caviar, "CAVIAR shopping centre: detection and tracking"),
         ("wisenet", command_wisenet, "WiseNET indoor cameras: detection, tracking, appearance"),
         ("smartspaces", command_smartspaces, "SmartSpaces store: floor tracking across cameras"),
+        ("wildtrack", command_wildtrack, "WILDTRACK real plaza: floor tracking across cameras"),
         ("report", command_report, "regenerate docs/evaluation.md"),
         ("all", command_all, "everything, in order"),
     ):

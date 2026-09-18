@@ -925,8 +925,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="SmartSpaces scene number, e.g. 71 (repeatable)",
     )
     replay.add_argument(
-        "--wildtrack", choices=("train", "test"), action="append", default=[],
-        help="a WILDTRACK split (real footage; detections must be cached first)",
+        "--wildtrack", choices=("dev", "test"), action="append", default=[],
+        help="WILDTRACK split: dev (frames 1400-1795) or test (1800-1995), real footage",
     )
     replay.set_defaults(func=_cmd_floor_replay)
 
@@ -940,7 +940,7 @@ def _wildtrack_replay(root, split: str) -> int:
     from retailvision.analytics.floor_replay import build_replay, replay_dir, save_replay
     from retailvision.evaluation import wildtrack as wt
 
-    frames = wt.TEST_FRAMES if split == "test" else wt.TRAIN_FRAMES
+    frames = wt.TEST_FRAMES if split == "test" else wt.DEV_FRAMES
     data = root / "data" / "raw" / "wildtrack" / "Wildtrack_dataset"
     try:
         run = wt.evaluate_split(data, root / "outputs" / "evaluation" / "predictions" / "wildtrack",
@@ -980,7 +980,7 @@ def _cmd_floor_replay(args: argparse.Namespace) -> int:
     predictions = root / "outputs" / "evaluation" / "predictions" / "smartspaces"
     failed = 0
     if not args.scene and not args.wildtrack:
-        print("  nothing to build: pass --scene N and/or --wildtrack train|test")
+        print("  nothing to build: pass --scene N and/or --wildtrack dev|test")
         return 2
     for split in args.wildtrack:
         failed += _wildtrack_replay(root, split)

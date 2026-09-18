@@ -4,6 +4,22 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Floor tracking: jump cut adopted, held-out rescored once, first real-footage score (D-046)
+
+- **Jump cut chosen on development scenes:** camera tracklets are cut where the floor position
+  jumps over 0.5 m per processed frame and every piece gets its own appearance vector. 071
+  0.794 -> 0.847, 072 0.725 -> 0.803 (mean 0.760 -> 0.825; 0.75 m: 0.813). Committed before
+  any held-out score with it.
+- **Held-out, scored once:** 076 **0.766** (was 0.730), 077 **0.827** (was 0.702); mean
+  **0.797** (was 0.716). Target 0.90 still not met.
+- **WILDTRACK (real footage, 7 cameras):** the store setting carried over by time scored 0.197
+  on development frames 1400-1795 (plaza pedestrians pass in ~20 s; the 16 s conflict rule
+  never fired). Setting chosen there (similarity 0.8, 3 m / 2 frames, 2.5 m jump cut): 0.605.
+  **Test split 1800-1995, scored once: IDF1 0.589**, floor precision 0.651, recall 0.746,
+  63 identities for 41 people. `python scripts/evaluate.py wildtrack`; section in
+  docs/evaluation.md; replays `wildtrack-dev` / `wildtrack-test` on the Multi-Camera Tracking
+  page (labelled real footage).
+
 ### Multi-Camera Tracking page (D-046)
 
 - New dashboard page **Multi-Camera Tracking**: the floor tracker's identities per frame beside

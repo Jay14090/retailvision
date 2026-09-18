@@ -380,3 +380,70 @@ def evaluate_split(
         "floor_recall": tp / max(1, tp + fn),
     }
     return {"scores": scores, "tracks": tracks, "truth": truth, "link": link, "jump": jump}
+
+
+def evaluate_wildtrack(root: Path, predictions: Path) -> dict:
+    """Both splits with the fixed WILDTRACK setting, for `docs/evaluation.md` (D-046)."""
+    import dataclasses
+
+    link, jump = wildtrack_setting()
+    payload: dict = {
+        "dataset": DATASET,
+        "detector": "yolo11n.pt",
+        "imgsz": 640,
+        "confidence": 0.25,
+        "cluster": dataclasses.asdict(link.cluster),
+        "jump_m": jump,
+        "match_m": 1.0,
+        "splits": [],
+        "skipped": [],
+    }
+    for role, frames in (("development", DEV_FRAMES), ("held-out", TEST_FRAMES)):
+        try:
+            run = evaluate_split(root, predictions, frames)
+        except FileNotFoundError as exc:
+            payload["skipped"].append({"split": f"{frames[0]}-{frames[-1]}", "reason": str(exc)})
+            continue
+        payload["splits"].append({**run["scores"], "role": role})
+    return payload
+
+
+def wildtrack_rows(result: dict) -> list[str]:
+    """The `docs/evaluation.md` section for floor tracking on WILDTRACK."""
+    c = result["cluster"]
+    lines = [
+        f"**Dataset:** {result['dataset']} · **detector:** `{result['detector']}` at "
+        f"{result['imgsz']}, confidence {result['confidence']} · **linking:** appearance "
+        f"similarity {c['min_similarity']}, never merging identities seen over {c['conflict_m']} m "
+        f"apart for {c['conflict_frames']} frames, tracklets cut at {result['jump_m']} m jumps · "
+        f"**match:** within {result['match_m']} m, annotated ground area only",
+        "",
+        "Real footage: 7 overlapping calibrated cameras on a plaza, 2 labelled frames per "
+        "second, one identity per person across cameras. The setting was chosen on the "
+        "development frames; the standard test split was scored once with it (D-046).",
+        "",
+        "| Frames | Role | People | Identities | IDF1 | IDP | IDR | Floor precision | "
+        "Floor recall | MOTA |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for s in result["splits"]:
+        lines.append(
+            f"| {s['frames']} | {s['role']} | {s['people']} | {s['identities']} | "
+            f"{s['idf1']:.3f} | {s['idp']:.3f} | {s['idr']:.3f} | {s['floor_precision']:.3f} | "
+            f"{s['floor_recall']:.3f} | {s['mota']:.3f} |"
+        )
+    lines.append("")
+    for skipped in result.get("skipped", []):
+        lines.append(f"- frames {skipped['split']}: NOT SCORED — {skipped['reason']}")
+    if result.get("skipped"):
+        lines.append("")
+    lines += [
+        "About 30% of placements land over 1 m from any labelled person (mostly over 2 m: "
+        "far-away people placed badly, or false detections), which caps precision near 0.6. "
+        "The store's setting carried over by time scored 0.197 on the development frames "
+        "(people cross the plaza in ~20 s, so its 16 s conflict rule never fired). Outdoor "
+        "pedestrians, not shoppers: this checks floor tracking on real cameras, not retail "
+        "behaviour.",
+        "",
+    ]
+    return lines

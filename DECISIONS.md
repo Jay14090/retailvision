@@ -2428,6 +2428,21 @@ jump cut x 5 (2.5 m per processed frame, the same speed); only the annotated gro
 scored. Its training frames are a development check for bugs only; the standard test split
 (frames 1800-1995) is scored once.
 
+**Results with the chosen setting (2026-09-19).** Held-out scenes, scored once: 076 **0.766**
+(was 0.730), 077 **0.827** (was 0.702); mean **0.797** (was 0.716). Development 071 0.847, 072
+0.803. **WILDTRACK:** the time-scaled store setting scored **0.197** on the development frames
+(1400-1795) — 12 identities for 50 people: pedestrians cross the plaza in about 20 s, so a
+16 s conflict almost never fires and people merge. That is a finding about the rule, not a
+bug: a conflict counted in frames assumes people linger. Chosen on the development frames
+only (sweep in the session log): similarity 0.8, conflict 3 m on 2 frames, 2.5 m jump cut,
+1 m joins (wider joins 1.5-2.5 m were worse): **0.605**. Placement per camera was checked
+there too: 88% of true positions have a camera point within 1 m; CVLab4, which looks far
+across the plaza, is off by a median 3.65 m (folder-to-view mapping verified, not a bug).
+**Test split, scored once: IDF1 0.589**, floor precision 0.651, recall 0.746, 63 identities
+for 41 people — consistent with development (0.605), so the setting did not overfit. About
+30% of placements are over 1 m from any labelled person, mostly over 2 m (misplaced distant
+people or false detections), which caps precision near 0.65 and is the next thing to fix.
+
 **Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;
