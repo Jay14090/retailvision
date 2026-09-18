@@ -155,3 +155,47 @@ def test_only_the_requested_members_are_selected(downloader):
     meta = module.wanted(members, meta=True, frames=None)
     assert "Wildtrack_dataset/README.txt" in meta
     assert not any("Image_subsets" in name for name in meta)
+
+
+# -- floor tracking on WILDTRACK (D-046) --
+
+
+def test_the_store_setting_is_carried_over_by_time_not_retuned(monkeypatch):
+    from retailvision.evaluation import smartspaces as ss
+    from retailvision.evaluation import wildtrack as wt
+
+    monkeypatch.setattr(ss, "FLOOR_JUMP_M", 0.75)
+    link, jump = wt.time_scaled_setting()
+    # 10 processed frames/s in the store, 2 here: 160 frames = 16 s = 32 frames
+    assert link.cluster.conflict_frames == round(ss.FLOOR_CLUSTER["conflict_frames"] / 5)
+    assert link.cluster.min_similarity == ss.FLOOR_CLUSTER["min_similarity"]
+    assert link.cluster.conflict_m == ss.FLOOR_CLUSTER["conflict_m"]
+    assert link.min_overlap >= 1 and link.min_length >= 1
+    assert jump == pytest.approx(0.75 * 5)  # same speed over five times the frame gap
+    monkeypatch.setattr(ss, "FLOOR_JUMP_M", None)
+    assert wt.time_scaled_setting()[1] is None
+
+
+def test_the_scored_area_is_the_annotated_grid():
+    from retailvision.evaluation import wildtrack as wt
+
+    assert wt.in_area(*wt.grid_to_floor(0))
+    assert wt.in_area(*wt.grid_to_floor(480 * 1440 - 1))
+    assert not wt.in_area(-3.1, 0.0)
+    assert not wt.in_area(0.0, 27.0)
+
+
+def test_the_splits_are_the_standard_ones_and_disjoint():
+    from retailvision.evaluation import wildtrack as wt
+
+    assert wt.TEST_FRAMES[0] == 1800 and wt.TEST_FRAMES[-1] == 1995 and len(wt.TEST_FRAMES) == 40
+    assert len(wt.TRAIN_FRAMES) == 360
+    assert not set(wt.TEST_FRAMES) & set(wt.TRAIN_FRAMES)
+
+
+def test_detection_refuses_a_split_with_missing_images(tmp_path):
+    from retailvision.evaluation import wildtrack as wt
+
+    with pytest.raises(FileNotFoundError, match="40 of 40 images missing"):
+        wt.detect_view(tmp_path, 0, wt.TEST_FRAMES, tmp_path / "cache",
+                       weights="yolo11n.pt", imgsz=640)

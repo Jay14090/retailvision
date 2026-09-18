@@ -921,12 +921,52 @@ def build_parser() -> argparse.ArgumentParser:
         "for the Multi-Camera Tracking page (no GPU)",
     )
     replay.add_argument(
-        "--scene", type=int, action="append", required=True,
+        "--scene", type=int, action="append", default=[],
         help="SmartSpaces scene number, e.g. 71 (repeatable)",
+    )
+    replay.add_argument(
+        "--wildtrack", choices=("train", "test"), action="append", default=[],
+        help="a WILDTRACK split (real footage; detections must be cached first)",
     )
     replay.set_defaults(func=_cmd_floor_replay)
 
     return parser
+
+
+def _wildtrack_replay(root, split: str) -> int:
+    """Build one WILDTRACK replay; returns 1 if it could not be built."""
+    import dataclasses
+
+    from retailvision.analytics.floor_replay import build_replay, replay_dir, save_replay
+    from retailvision.evaluation import wildtrack as wt
+
+    frames = wt.TEST_FRAMES if split == "test" else wt.TRAIN_FRAMES
+    data = root / "data" / "raw" / "wildtrack" / "Wildtrack_dataset"
+    try:
+        run = wt.evaluate_split(data, root / "outputs" / "evaluation" / "predictions" / "wildtrack",
+                                frames)
+    except FileNotFoundError as exc:
+        print(f"  wildtrack {split}: NOT BUILT — {exc}")
+        return 1
+    scores = {**run["scores"], "role": "held-out" if split == "test" else "development"}
+    meta = {
+        "scene": f"wildtrack_{split}",
+        "dataset": wt.DATASET,
+        "synthetic": False,
+        "fps": wt.FPS,
+        "role": scores["role"],
+        "setting": {"cluster": dataclasses.asdict(run["link"].cluster), "jump_m": run["jump"],
+                    "detector": "yolo11n.pt", "imgsz": 640, "stride": wt.FRAME_STEP,
+                    "confidence": 0.25},
+        "scores": scores,
+    }
+    pred, truth, meta = build_replay(run["tracks"], run["truth"], meta)
+    path = save_replay(replay_dir() / f"wildtrack-{split}.npz", pred, truth, meta)
+    print(
+        f"  wildtrack {split}: IDF1 {scores['idf1']:.3f}, {scores['identities']} identities for "
+        f"{scores['people']} people -> {path.relative_to(root)}"
+    )
+    return 0
 
 
 def _cmd_floor_replay(args: argparse.Namespace) -> int:
@@ -939,6 +979,11 @@ def _cmd_floor_replay(args: argparse.Namespace) -> int:
     data_root = root / "data" / "raw" / "smartspaces"
     predictions = root / "outputs" / "evaluation" / "predictions" / "smartspaces"
     failed = 0
+    if not args.scene and not args.wildtrack:
+        print("  nothing to build: pass --scene N and/or --wildtrack train|test")
+        return 2
+    for split in args.wildtrack:
+        failed += _wildtrack_replay(root, split)
     for number in args.scene:
         linked = ss.link_scene(data_root, predictions, number)
         if isinstance(linked, str):

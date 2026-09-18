@@ -67,7 +67,10 @@ def _load(path: str, stamp: float):
 
 
 def _label(path: Path) -> str:
-    return path.stem.replace("smartspaces-", "SmartSpaces ").replace("_", " ")
+    stem = path.stem
+    if stem.startswith("wildtrack-"):
+        return f"WILDTRACK {stem.removeprefix('wildtrack-')} split (real footage)"
+    return stem.replace("smartspaces-", "SmartSpaces ").replace("_", " ") + " (synthetic)"
 
 
 choice = st.selectbox("Scene", paths, format_func=_label)
@@ -91,7 +94,10 @@ if meta["synthetic"]:
         hard=True,
     )
 else:
-    ui.caveat("<b>Real footage.</b> Recorded by real cameras; truth is human annotation.")
+    ui.caveat(
+        "<b>Real footage.</b> Recorded by real cameras; truth is human annotation. Only the "
+        "annotated ground area is scored."
+    )
 role = scores.get("role", "")
 if role == "development":
     ui.caveat(
