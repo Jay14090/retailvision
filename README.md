@@ -105,7 +105,8 @@ the detector falls back to the CPU with a warning; that path is not benchmarked.
 ## Installation
 
 ```bash
-# from a copy of this repository
+git clone https://github.com/Jay14090/retailvision.git
+cd retailvision
 python -m venv .venv
 .\.venv\Scripts\activate          # Windows
 # source .venv/bin/activate       # Linux/macOS
