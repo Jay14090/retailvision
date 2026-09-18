@@ -57,3 +57,9 @@ def test_missing_saved_work_is_skipped_not_scored(tmp_path):
         "scene_076": "no saved tracklets or appearance vectors",
         "scene_078": "scene not downloaded",
     }
+
+
+def test_the_jump_cut_is_named_when_used():
+    assert "jumps over" not in "\n".join(ss.smartspaces_rows(_result()))
+    text = "\n".join(ss.smartspaces_rows({**_result(), "jump_m": 0.75}))
+    assert "cut where the floor position jumps over 0.75 m per frame" in text

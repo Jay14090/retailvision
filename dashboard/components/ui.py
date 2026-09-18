@@ -97,6 +97,7 @@ NAVIGATION = (
     ("pages/8_System_and_Processing.py", "System & Processing"),
     ("pages/9_Floor_Plan.py", "Floor Plan"),
     ("pages/10_Run_Analysis.py", "Run Analysis"),
+    ("pages/11_Multi_Camera_Tracking.py", "Multi-Camera Tracking"),
 )
 
 

@@ -187,7 +187,13 @@ screen can be reproduced from a stored run. Pick a run in the sidebar. Pages:
 overview, Customer Analytics, Store Heatmap, Customer Journeys, Zones, POS & Sales,
 Employees, Camera Monitor, System & Processing, Floor Plan (zones, density,
 trajectories, positions drawn with their ±1 m error), and Run Analysis (choose
-videos and configs, launch a run, watch its progress).
+videos and configs, launch a run, watch its progress), and Multi-Camera Tracking
+(the floor tracker's identities replayed beside the truth on the SmartSpaces store,
+with every identity error drawn; build a replay with the command below, no GPU).
+
+```bash
+python -m retailvision floor-replay --scene 71 --scene 72
+```
 
 A metric cannot render without its caveats, and a rate over too few observations
 shows as NOT REPORTED.

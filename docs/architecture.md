@@ -96,6 +96,7 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 | identity | `retailvision/identity/employee.py` | employee registry, heuristic, manual assignment, `unclassifiable` (D-015) |
 | analytics | `retailvision/analytics/journeys.py` | journeys, dwell, checkout reach, completeness caveats |
 | analytics | `retailvision/analytics/floorplan.py` | position samples and density for the map (D-018) |
+| analytics | `retailvision/analytics/floor_replay.py` | multi-camera floor tracking replays (identities beside the truth, per frame) read by the Multi-Camera Tracking page; built by `retailvision floor-replay` (D-046) |
 | analytics | `retailvision/analytics/customer.py` | customer metrics from the store; no rate below the sample floor |
 | analytics | `retailvision/analytics/employee.py` | observations as counts of samples, never shares of time |
 | analytics | `retailvision/analytics/store.py` | retail zones with high dwell and no observed in-category purchase, flagged for review in counts |

@@ -32,8 +32,9 @@ def page_files() -> list[Path]:
 class TestPagesExist:
     def test_every_page_is_present(self) -> None:
         """The brief names nine; eight subsidiary plus the Overview home.
-        Phase 19 adds the Floor Plan and Phase 20 the Run Analysis page."""
-        assert len(sorted(DASHBOARD.glob("pages/*.py"))) == 10
+        Phase 19 adds the Floor Plan, Phase 20 the Run Analysis page, and D-046
+        the Multi-Camera Tracking page."""
+        assert len(sorted(DASHBOARD.glob("pages/*.py"))) == 11
 
     @pytest.mark.parametrize("path", page_files(), ids=lambda p: p.name)
     def test_a_page_parses(self, path: Path) -> None:

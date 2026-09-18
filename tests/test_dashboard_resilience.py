@@ -23,6 +23,9 @@ pytestmark = pytest.mark.slow
 
 DASHBOARD = project_root() / "dashboard"
 PAGES = [DASHBOARD / "app.py", *sorted(DASHBOARD.glob("pages/*.py"))]
+#: Pages that read the event store. Multi-Camera Tracking reads replay files instead
+#: (its broken-file states are tested in tests/test_floor_replay.py).
+STORE_PAGES = [p for p in PAGES if p.name != "11_Multi_Camera_Tracking.py"]
 
 
 def _run(page):
@@ -44,7 +47,7 @@ def test_a_fresh_empty_store_renders_every_page(page, tmp_path, monkeypatch):
     _no_traceback(_run(page), page)
 
 
-@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
+@pytest.mark.parametrize("page", STORE_PAGES, ids=lambda p: p.name)
 def test_a_corrupt_store_is_explained_not_raised(page, tmp_path, monkeypatch):
     corrupt = tmp_path / "corrupt.db"
     corrupt.write_bytes(b"this is not a SQLite database" * 300)

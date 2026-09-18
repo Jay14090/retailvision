@@ -4,6 +4,21 @@ All meaningful project changes. Newest first.
 
 ## [Unreleased]
 
+### Multi-Camera Tracking page (D-046)
+
+- New dashboard page **Multi-Camera Tracking**: the floor tracker's identities per frame beside
+  the true positions, green/amber links for own/wrong identity, red crosses for missed people,
+  trails, per-person and per-identity tables, and a follow-one-person timeline. A synthetic
+  scene carries a hard banner; development scenes say their score is optimistic.
+- `python -m retailvision floor-replay --scene N` links saved tracklets with the fixed setting
+  and writes `outputs/floor_replay/smartspaces-scene_NNN.npz` (no pickle, written atomically).
+  Scene 071 replay reproduces the published IDF1 0.794 exactly.
+- Broken, empty or missing replays are named on the page with the rebuild command
+  (`tests/test_floor_replay.py`, 17 tests incl. headless page runs); verified in a browser.
+- `smartspaces.link_scene` / `scene_scores` / `floor_setting` split out of
+  `evaluate_floor_scenes` so the report and the replay run the same code; `FLOOR_JUMP_M`
+  (off until confirmed on both development scenes).
+
 ### Rethink — every person on the floor plan, on a store with one id across 16 cameras (post-roadmap, D-046)
 
 - **Scene 072 (second development scene), setting fixed on 071 beforehand:** IDF1 0.686, floor

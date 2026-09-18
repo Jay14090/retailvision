@@ -632,7 +632,98 @@ FLOOR_DETECTOR, FLOOR_IMGSZ, FLOOR_STRIDE, FLOOR_CONFIDENCE = "yolo11n", 640, 3,
 FLOOR_CLUSTER = {
     "min_similarity": 0.7, "conflict_m": 5.0, "conflict_frames": 160, "placement": "path"
 }
+#: Camera tracklets are cut where the floor position jumps more than this per processed
+#: frame, and every piece gets its own appearance vector (D-046). None = no cutting.
+FLOOR_JUMP_M: float | None = None
 REPORTED_SCENES = (71, 72, 76, 77)
+
+
+@dataclass(frozen=True)
+class LinkedScene:
+    """One scene linked with the fixed floor setting: truth rows and one track per identity."""
+
+    scene: Scene
+    rows: np.ndarray
+    tracks: dict[int, list[tuple[int, tuple[float, float]]]]
+    cameras: int
+    tracklets: int
+
+
+def link_scene(data_root: Path, predictions: Path, number: int) -> LinkedScene | str:
+    """Replay a scene's saved tracklets and appearance vectors through `FLOOR_CLUSTER`.
+
+    Returns the linked scene, or a sentence saying why it cannot be linked (never
+    raises for missing work: building tracklets needs the detector, tracker and
+    re-ID model, which this deliberately does not load).
+    """
+    from retailvision.cv.tracklet_linking import (
+        ClusterConfig,
+        LinkConfig,
+        link_tracklets,
+        load_tracklets,
+        split_at_jumps,
+    )
+
+    tag = f"{FLOOR_DETECTOR}@{FLOOR_IMGSZ}-s{FLOOR_STRIDE}"
+    scene = Scene(number, Path(data_root) / f"scene_{number:03d}")
+    parts = sorted(
+        (Path(predictions) / "tracklets" / f"{scene.name}-{tag}-conf{FLOOR_CONFIDENCE}").glob(
+            "camera-*.npz"
+        )
+    )
+    cut = "" if FLOOR_JUMP_M is None else f"-jump{FLOOR_JUMP_M}"
+    vectors = Path(predictions) / f"embeddings-{scene.name}-{tag}{cut}.npz"
+    if not scene.ground_truth.exists():
+        return "scene not downloaded"
+    if not parts or not vectors.exists():
+        return "no saved tracklets or appearance vectors"
+    cached = scene.root / "ground_truth.npy"
+    rows = np.load(cached) if cached.exists() else load_ground_truth(scene.ground_truth)
+    tracklets: dict = {}
+    for part in parts:
+        tracklets.update(load_tracklets(part))
+    if FLOOR_JUMP_M is not None:
+        tracklets, _ = split_at_jumps(tracklets, FLOOR_JUMP_M, stride=FLOOR_STRIDE)
+    embeddings = tracklet_embeddings(scene, tracklets, vectors)
+    tracks = link_tracklets(
+        tracklets, LinkConfig(cluster=ClusterConfig(**FLOOR_CLUSTER)), embeddings
+    )
+    return LinkedScene(scene, rows, tracks, len(parts), len(tracklets))
+
+
+def floor_setting() -> dict:
+    """The fixed setting every floor number and replay is produced with."""
+    return {
+        "dataset": DATASET,
+        "detector": f"{FLOOR_DETECTOR}.pt",
+        "imgsz": FLOOR_IMGSZ,
+        "stride": FLOOR_STRIDE,
+        "confidence": FLOOR_CONFIDENCE,
+        "cluster": dict(FLOOR_CLUSTER),
+        "jump_m": FLOOR_JUMP_M,
+        "match_m": 1.0,
+    }
+
+
+def scene_scores(linked: LinkedScene) -> dict:
+    """The per-scene row of the report."""
+    r = score_floor_tracks(linked.rows, linked.tracks)
+    tp, fp, fn = r["true_positives"], r["false_positives"], r["false_negatives"]
+    number = linked.scene.number
+    return {
+        "scene": linked.scene.name,
+        "role": "held-out" if number in HELD_OUT_SCENES else "development",
+        "cameras": linked.cameras,
+        "tracklets": linked.tracklets,
+        "people": r["gt_identities"],
+        "identities": r["pred_identities"],
+        "idf1": r["idf1"],
+        "idp": r["idp"],
+        "idr": r["idr"],
+        "mota": r["mota"],
+        "floor_precision": tp / max(1, tp + fp),
+        "floor_recall": tp / max(1, tp + fn),
+    }
 
 
 def evaluate_floor_scenes(
@@ -646,69 +737,22 @@ def evaluate_floor_scenes(
     scene whose saved work is missing is listed as skipped with the reason, never
     silently dropped.
     """
-    from retailvision.cv.tracklet_linking import (
-        ClusterConfig,
-        LinkConfig,
-        link_tracklets,
-        load_tracklets,
-    )
-
-    tag = f"{FLOOR_DETECTOR}@{FLOOR_IMGSZ}-s{FLOOR_STRIDE}"
-    payload: dict = {
-        "dataset": DATASET,
-        "detector": f"{FLOOR_DETECTOR}.pt",
-        "imgsz": FLOOR_IMGSZ,
-        "stride": FLOOR_STRIDE,
-        "confidence": FLOOR_CONFIDENCE,
-        "cluster": dict(FLOOR_CLUSTER),
-        "match_m": 1.0,
-        "scenes": [],
-        "skipped": [],
-    }
+    payload: dict = {**floor_setting(), "scenes": [], "skipped": []}
     for number in scenes:
-        scene = Scene(number, Path(data_root) / f"scene_{number:03d}")
-        parts = sorted(
-            (Path(predictions) / "tracklets" / f"{scene.name}-{tag}-conf{FLOOR_CONFIDENCE}").glob(
-                "camera-*.npz"
-            )
-        )
-        vectors = Path(predictions) / f"embeddings-{scene.name}-{tag}.npz"
-        if not scene.ground_truth.exists():
-            payload["skipped"].append({"scene": scene.name, "reason": "scene not downloaded"})
+        linked = link_scene(data_root, predictions, number)
+        if isinstance(linked, str):
+            payload["skipped"].append({"scene": f"scene_{number:03d}", "reason": linked})
             continue
-        if not parts or not vectors.exists():
-            payload["skipped"].append(
-                {"scene": scene.name, "reason": "no saved tracklets or appearance vectors"}
-            )
-            continue
-        cached = scene.root / "ground_truth.npy"
-        rows = np.load(cached) if cached.exists() else load_ground_truth(scene.ground_truth)
-        tracklets: dict = {}
-        for part in parts:
-            tracklets.update(load_tracklets(part))
-        embeddings = tracklet_embeddings(scene, tracklets, vectors)
-        tracks = link_tracklets(
-            tracklets, LinkConfig(cluster=ClusterConfig(**FLOOR_CLUSTER)), embeddings
-        )
-        r = score_floor_tracks(rows, tracks)
-        tp, fp, fn = r["true_positives"], r["false_positives"], r["false_negatives"]
-        payload["scenes"].append({
-            "scene": scene.name,
-            "role": "held-out" if number in HELD_OUT_SCENES else "development",
-            "cameras": len(parts),
-            "tracklets": len(tracklets),
-            "people": r["gt_identities"],
-            "identities": r["pred_identities"],
-            "idf1": r["idf1"],
-            "idp": r["idp"],
-            "idr": r["idr"],
-            "mota": r["mota"],
-            "floor_precision": tp / max(1, tp + fp),
-            "floor_recall": tp / max(1, tp + fn),
-        })
+        payload["scenes"].append(scene_scores(linked))
     held_out = [s["idf1"] for s in payload["scenes"] if s["role"] == "held-out"]
     payload["held_out_mean_idf1"] = float(np.mean(held_out)) if held_out else None
     return payload
+
+
+def _jump_text(jump_m: float | None) -> str:
+    if jump_m is None:
+        return ""
+    return f", camera tracklets cut where the floor position jumps over {jump_m} m per frame"
 
 
 def smartspaces_rows(result: dict) -> list[str]:
@@ -719,7 +763,8 @@ def smartspaces_rows(result: dict) -> list[str]:
         f"{result['imgsz']}, every {result['stride']}rd frame, confidence {result['confidence']} · "
         f"**linking:** appearance similarity {c['min_similarity']}, never merging identities seen "
         f"over {c['conflict_m']} m apart for {c['conflict_frames']} frames, `{c['placement']}` "
-        f"placement · **match:** within {result['match_m']} m on the floor",
+        f"placement{_jump_text(result.get('jump_m'))} · **match:** within {result['match_m']} m "
+        "on the floor",
         "",
         "One identity per person for the whole store, 16 cameras. Every setting was chosen on the "
         "development scenes; each held-out scene was scored once with it (D-046).",
