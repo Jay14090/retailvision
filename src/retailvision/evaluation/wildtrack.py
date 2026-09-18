@@ -295,30 +295,25 @@ def tracklet_embeddings(
     return result
 
 
-def time_scaled_setting(source_fps: float = 10.0) -> tuple:
-    """The store's fixed floor setting carried to WILDTRACK's 2 frames/s BY TIME, not re-tuned.
+#: Development frames used to choose the WILDTRACK setting (the 40 s before the test split).
+DEV_FRAMES = tuple(range(1400, 1800, FRAME_STEP))
+#: Chosen on DEV_FRAMES only, before the test split was scored (D-046). The store setting
+#: carried over by time (similarity 0.7, 5 m / 32 frames) scored IDF1 0.197 there: people
+#: cross the plaza in about 20 s, so a 16 s conflict almost never fires and different people
+#: merge. A short conflict (3 m on 2 frames) with a stricter similarity scored 0.605.
+WILDTRACK_CLUSTER = {
+    "min_similarity": 0.8, "conflict_m": 3.0, "conflict_frames": 2, "placement": "path"
+}
+#: The store's 0.5 m jump cut as the same speed at 2 processed frames/s.
+WILDTRACK_JUMP_M = 2.5
 
-    Every count of processed frames in the store setting (10 frames/s) becomes the same
-    number of seconds here, and the jump cut, being a distance per processed frame,
-    scales with the time between frames. Returns (LinkConfig, jump metres or None).
-    Fixed before any WILDTRACK score was seen (D-046).
-    """
+
+def wildtrack_setting() -> tuple:
+    """(LinkConfig, jump metres) for WILDTRACK: 1-frame overlaps count (2 frames/s)."""
     from retailvision.cv.tracklet_linking import ClusterConfig, LinkConfig
-    from retailvision.evaluation import smartspaces as ss
 
-    ratio = (FPS / FRAME_STEP) / source_fps
-    base = LinkConfig()
-    cluster = dict(ss.FLOOR_CLUSTER)
-    cluster["conflict_frames"] = max(1, round(cluster["conflict_frames"] * ratio))
-    link = LinkConfig(
-        link_m=base.link_m,
-        link_share=base.link_share,
-        min_overlap=max(1, round(base.min_overlap * ratio)),
-        min_length=max(1, round(base.min_length * ratio)),
-        cluster=ClusterConfig(**cluster),
-    )
-    jump = None if ss.FLOOR_JUMP_M is None else ss.FLOOR_JUMP_M / ratio
-    return link, jump
+    link = LinkConfig(min_overlap=1, min_length=1, cluster=ClusterConfig(**WILDTRACK_CLUSTER))
+    return link, WILDTRACK_JUMP_M
 
 
 def in_area(x: float, y: float) -> bool:
@@ -347,7 +342,7 @@ def evaluate_split(
     if missing:
         raise FileNotFoundError(f"no cached detections: {', '.join(missing)}")
     tracklets = view_tracklets(root, caches, confidence=confidence, frames=frames)
-    link, jump = time_scaled_setting()
+    link, jump = wildtrack_setting()
     if jump is not None:
         tracklets, _ = split_at_jumps(tracklets, jump, stride=FRAME_STEP)
     span = f"{frames[0]}-{frames[-1]}"

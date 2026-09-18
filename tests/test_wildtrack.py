@@ -160,20 +160,13 @@ def test_only_the_requested_members_are_selected(downloader):
 # -- floor tracking on WILDTRACK (D-046) --
 
 
-def test_the_store_setting_is_carried_over_by_time_not_retuned(monkeypatch):
-    from retailvision.evaluation import smartspaces as ss
+def test_the_wildtrack_setting_was_chosen_before_the_test_split():
     from retailvision.evaluation import wildtrack as wt
 
-    monkeypatch.setattr(ss, "FLOOR_JUMP_M", 0.75)
-    link, jump = wt.time_scaled_setting()
-    # 10 processed frames/s in the store, 2 here: 160 frames = 16 s = 32 frames
-    assert link.cluster.conflict_frames == round(ss.FLOOR_CLUSTER["conflict_frames"] / 5)
-    assert link.cluster.min_similarity == ss.FLOOR_CLUSTER["min_similarity"]
-    assert link.cluster.conflict_m == ss.FLOOR_CLUSTER["conflict_m"]
-    assert link.min_overlap >= 1 and link.min_length >= 1
-    assert jump == pytest.approx(0.75 * 5)  # same speed over five times the frame gap
-    monkeypatch.setattr(ss, "FLOOR_JUMP_M", None)
-    assert wt.time_scaled_setting()[1] is None
+    link, jump = wt.wildtrack_setting()
+    assert link.cluster.conflict_frames == 2 and link.cluster.min_similarity == 0.8
+    assert jump == 2.5
+    assert max(wt.DEV_FRAMES) < min(wt.TEST_FRAMES)  # development frames never reach the test
 
 
 def test_the_scored_area_is_the_annotated_grid():

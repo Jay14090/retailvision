@@ -60,7 +60,7 @@ def test_a_replay_round_trips_and_summarises(tmp_path):
 
 def test_a_person_frame_with_nobody_near_is_missed(tmp_path):
     tracks, truth = _scene()
-    pred, true_rows, _ = fr.build_replay(tracks, truth, _meta())
+    _, true_rows, _ = fr.build_replay(tracks, truth, _meta())
     person_1_frame_3 = (true_rows[:, 0] == 3) & (true_rows[:, 1] == 1)
     assert true_rows[person_1_frame_3, 4].tolist() == [-1.0]
 
