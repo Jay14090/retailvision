@@ -634,7 +634,7 @@ FLOOR_CLUSTER = {
 }
 #: Camera tracklets are cut where the floor position jumps more than this per processed
 #: frame, and every piece gets its own appearance vector (D-046). None = no cutting.
-FLOOR_JUMP_M: float | None = None
+FLOOR_JUMP_M: float | None = 0.5
 REPORTED_SCENES = (71, 72, 76, 77)
 
 

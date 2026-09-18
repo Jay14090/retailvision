@@ -2414,6 +2414,20 @@ cut doubles the number of identities. Not yet in the published evaluation: the c
 whether pieces need their own appearance vectors are still being measured on 071/072, and the
 held-out scenes will be scored once with the setting fixed beforehand, beside the 0.716.
 
+**Jump cut chosen (2026-09-19), before any held-out or WILDTRACK score with it.** Giving every
+piece ITS OWN appearance vector (four crops of its own, not its parent's) matters: at 0.75 m, 071
+0.838 -> 0.847 and 072 0.752 -> 0.780. With own vectors, 0.5 m: 071 0.847 (10,370 pieces), 072
+**0.803** (17,570 pieces). Rule fixed beforehand: the threshold with the higher mean over the two
+development scenes. 0.5 m mean **0.825** vs 0.75 m 0.813 vs no cut 0.760 -> `FLOOR_JUMP_M = 0.5`.
+The rest of the setting is unchanged (similarity 0.7, 5 m / 160 frames, path placement). The
+piece grid on 071 (0.75 m, own vectors) confirmed the shipped clustering values stay best (sim
+0.6 0.849 is inside noise); 320 conflict frames collapse (0.43-0.76), so that knob is sensitive
+and was not moved. **For WILDTRACK** (real, 2 processed frames/s against the store's 10) the same
+setting is carried over by time, not re-tuned: frame counts / 5 (160 -> 32 conflict frames), the
+jump cut x 5 (2.5 m per processed frame, the same speed); only the annotated ground grid is
+scored. Its training frames are a development check for bugs only; the standard test split
+(frames 1800-1995) is scored once.
+
 **Plan.** B: today's pipeline, unchanged, on the development scenes for a starting number. C: floor-first
 tracking — detect, place each box on the floor (head fallback), fuse cameras per frame, track in
 metres with appearance as a tie-break only, carry ids back to each camera. D: score 076-080 once;
