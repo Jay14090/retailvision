@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned: `uv export` output (marker spelling) differs between uv releases, and
+  # the lockfile check compares exports byte for byte. Bump together with uv.lock.
+  UV_VERSION: "0.11.27"
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,9 +23,10 @@ jobs:
     name: ruff + mypy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
+          version: ${{ env.UV_VERSION }}
           python-version: "3.12"
           enable-cache: true
       # --locked fails if uv.lock is out of date with pyproject.toml.
@@ -48,9 +54,10 @@ jobs:
       # CPU-only one. `slow` tests process video; `gpu` tests need CUDA.
       CUDA_VISIBLE_DEVICES: ""
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
+          version: ${{ env.UV_VERSION }}
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - run: uv sync --locked --extra dev
@@ -60,9 +67,10 @@ jobs:
     name: dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
+          version: ${{ env.UV_VERSION }}
           python-version: "3.12"
       # Audits the exact, hash-pinned set that Docker and pip users install.
       # torch/torchvision come from the PyTorch index and cannot be looked up
