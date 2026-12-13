@@ -50,6 +50,7 @@ data/annotations/*
 data/pos/*
 !data/**/.gitkeep
 !data/pos/*.csv
+!data/pos/transactions_truth.json
 !data/dataset_manifest.yaml
 
 # --- Runtime artifacts ---
