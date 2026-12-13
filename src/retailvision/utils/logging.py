@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 import time
 import uuid
@@ -124,8 +125,13 @@ def configure_logging(
     run_id: str | None = None,
     console_level: int | str = logging.INFO,
     file_level: int | str = logging.DEBUG,
+    console_format: str | None = None,
 ) -> str:
     """Set up the console and JSONL sinks. Returns the run id.
+
+    `console_format` is `"text"` (the default) or `"json"`, which writes the file
+    sink's one-object-per-line format to stderr instead — what a container log
+    collector wants. Unset, it is read from `RETAILVISION_LOG_FORMAT`.
 
     Idempotent: calling it twice replaces the handlers rather than doubling every
     line, which is what happens if a module configures logging on import and the
@@ -144,9 +150,12 @@ def configure_logging(
     logger.propagate = False
     logger.addFilter(_RunIdFilter())
 
+    fmt = (console_format or os.environ.get("RETAILVISION_LOG_FORMAT") or "text").lower()
+    if fmt not in {"text", "json"}:
+        raise ValueError(f"console_format must be 'text' or 'json', got {fmt!r}")
     console = logging.StreamHandler(stream=sys.stderr)
     console.setLevel(console_level)
-    console.setFormatter(_ConsoleFormatter())
+    console.setFormatter(_JsonlFormatter() if fmt == "json" else _ConsoleFormatter())
     logger.addHandler(console)
 
     if log_dir is not None:

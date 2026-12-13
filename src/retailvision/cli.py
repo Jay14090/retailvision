@@ -20,6 +20,7 @@ from retailvision import __version__
 from retailvision.commands._common import log_settings as _log_settings
 from retailvision.commands.demo import _cmd_demo
 from retailvision.commands.detect import _cmd_detect
+from retailvision.commands.health import _cmd_health
 from retailvision.commands.identify import _cmd_identify
 from retailvision.commands.replay import _cmd_floor_replay
 from retailvision.commands.status import _cmd_logs, _cmd_status
@@ -37,6 +38,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     status = sub.add_parser("status", help="show project phase and environment status")
     status.set_defaults(func=_cmd_status)
+
+    health = sub.add_parser(
+        "health",
+        help="read-only install check: config, paths, database, dependencies (exit 1 on failure)",
+    )
+    health.add_argument("--json", action="store_true", help="print one JSON object")
+    health.set_defaults(func=_cmd_health)
 
     logs = sub.add_parser("logs", help="read a finished run back out of logs/")
     logs.add_argument(

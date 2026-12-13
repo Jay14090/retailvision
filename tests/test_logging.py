@@ -151,3 +151,34 @@ class TestLogEvery:
     def test_rejects_a_meaningless_interval(self, bad: int) -> None:
         with pytest.raises(ValueError, match="n must be >= 1"):
             log_every(bad)
+
+
+class TestConsoleFormat:
+    """A container wants JSON on stderr; a person at a terminal does not."""
+
+    def _console_line(self, capsys, **kwargs) -> str:
+        configure_logging(None, run_id="console-format", **kwargs)
+        get_logger("fmt").info("hello", extra={"camera": "cam01"})
+        return capsys.readouterr().err.strip().splitlines()[-1]
+
+    def test_text_is_the_default(self, capsys, monkeypatch) -> None:
+        monkeypatch.delenv("RETAILVISION_LOG_FORMAT", raising=False)
+        line = self._console_line(capsys)
+        assert "hello" in line and "camera=cam01" in line
+        with pytest.raises(json.JSONDecodeError):
+            json.loads(line)
+
+    def test_json_from_the_environment(self, capsys, monkeypatch) -> None:
+        monkeypatch.setenv("RETAILVISION_LOG_FORMAT", "json")
+        record = json.loads(self._console_line(capsys))
+        assert record["message"] == "hello"
+        assert record["camera"] == "cam01"
+        assert record["run_id"] == "console-format"
+
+    def test_argument_overrides_the_environment(self, capsys, monkeypatch) -> None:
+        monkeypatch.setenv("RETAILVISION_LOG_FORMAT", "json")
+        assert "hello" in self._console_line(capsys, console_format="text")
+
+    def test_unknown_format_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="console_format"):
+            configure_logging(None, run_id="bad", console_format="xml")
