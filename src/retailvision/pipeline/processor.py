@@ -34,7 +34,7 @@ from retailvision.spatial.zones import ZoneEventBuilder, load_zone_map
 from retailvision.utils.logging import get_logger, log_every, stage
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from retailvision.identity.global_identity import GlobalIdentityResolver
     from retailvision.schemas import CameraConfig, ZoneEvent
@@ -418,8 +418,8 @@ def identify_employees(
     """
     from retailvision.identity.employee import load_employee_registry
 
-    registry = load_employee_registry(registry)
-    matches = registry.label(
+    employees = load_employee_registry(registry)
+    matches = employees.label(
         resolver.identities,
         first_zone_by_global_id(results, resolver),
         off_plan=identities_off_plan(results, resolver),
@@ -431,7 +431,7 @@ def identify_employees(
             "not a measurement",
             extra={"inferred": inferred, "total": len(matches)},
         )
-    return registry, matches
+    return employees, matches
 
 
 def observe_employee_activity(
@@ -550,6 +550,7 @@ def observe_employee_activity(
         homography = homographies.get(camera_id)
         work_zone_distance = None
         in_work_zone = None
+        assert track.global_id is not None  # only staff tracks were sampled above
         if track.floor_xy is not None:
             zone = zone_map.get(_work_zone_for(track.global_id, employees, zone_map))
             if zone is not None:
@@ -666,7 +667,7 @@ def process_cameras(
     camera_ids: Sequence[str] | None = None,
     *,
     limit: int = 0,
-    videos: dict[str, object] | None = None,
+    videos: Mapping[str, object] | None = None,
     zones: str = "zones",
     progress=None,
 ) -> tuple[list[CameraResult], GlobalIdentityResolver]:

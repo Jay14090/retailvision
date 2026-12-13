@@ -142,7 +142,7 @@ class CameraHomography:
         matrix = cls._orient(matrix, src)
 
         try:
-            inverse = np.linalg.inv(matrix)
+            inverse = np.linalg.inv(np.asarray(matrix, dtype=np.float64))
         except np.linalg.LinAlgError as exc:
             raise HomographyError(
                 f"{camera_id}: the fitted homography is singular and cannot be "

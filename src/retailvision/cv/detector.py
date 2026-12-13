@@ -41,6 +41,8 @@ from retailvision.utils.logging import get_logger
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from ultralytics import YOLO
+
     from retailvision.schemas import VideoFrame
 
 __all__ = [
@@ -236,7 +238,7 @@ class YoloPersonDetector:
         self.half = bool(self.config.half and self.device == "cuda")
 
         try:
-            self._model = YOLO(str(weights))
+            self._model: YOLO | None = YOLO(str(weights))
         except Exception as exc:
             raise DetectorError(f"could not load {weights.name}: {exc}") from exc
 
@@ -288,12 +290,13 @@ class YoloPersonDetector:
             self._torch.cuda.empty_cache()
         note_release(self)
 
-    def _require_model(self):
-        if getattr(self, "_model", None) is None:
+    def _require_model(self) -> YOLO:
+        model: YOLO | None = getattr(self, "_model", None)
+        if model is None:
             raise DetectorError(
                 f"{self.name} has been unloaded; build a new detector to run again"
             )
-        return self._model
+        return model
 
     def warmup(self, shape: tuple[int, int] | None = None, *, batch: int = 1) -> None:
         """Run and discard a few inferences so the first real frame is honest.
@@ -514,7 +517,7 @@ class YoloPersonDetector:
         }
 
 
-def build_detector(config: DetectorConfig | None = None) -> Detector:
+def build_detector(config: DetectorConfig | None = None) -> YoloPersonDetector:
     """Construct the configured detector.
 
     The indirection is not ceremony: `config/models.yaml` names a backend, and

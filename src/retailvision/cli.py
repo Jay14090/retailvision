@@ -16,6 +16,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from retailvision import __version__
 from retailvision.utils.console import use_utf8_stdout
@@ -29,7 +30,7 @@ def _app_log_dir() -> Path:
     return load_app_config().paths.log_dir
 
 
-def _log_settings() -> dict[str, object]:
+def _log_settings() -> dict[str, Any]:
     """Where and how loudly a run logs, from `app.yaml`.
 
     Phase 25 found every command calling `configure_logging()` bare: the file
@@ -210,7 +211,7 @@ def _cmd_detect(args: argparse.Namespace) -> int:
                         preview = output_dir / f"detections_{camera.camera_id}.mp4"
                         writer = cv2.VideoWriter(
                             str(preview),
-                            cv2.VideoWriter_fourcc(*"mp4v"),
+                            cv2.VideoWriter.fourcc(*"mp4v"),
                             stream.fps / detector.config.frame_stride,
                             (annotated.shape[1], annotated.shape[0]),
                         )
@@ -340,7 +341,7 @@ def _cmd_track(args: argparse.Namespace) -> int:
 
                 if homography is not None:
                     homography.locate_all(tracks)
-                if zone_map is not None:
+                if zone_map is not None and zone_events is not None:
                     for track in tracks:
                         assignment = zone_map.assign(track.floor_xy)
                         track.zone = assignment.zone_id
@@ -357,7 +358,9 @@ def _cmd_track(args: argparse.Namespace) -> int:
                         floor_path = floor_trails.setdefault(track.local_track_id, [])
                         floor_path.append(track.floor_xy)
                         del floor_path[: max(0, len(floor_path) - args.trail)]
-                        if not homography.within_floor(track.floor_xy):
+                        if homography is not None and not homography.within_floor(
+                            track.floor_xy
+                        ):
                             off_floor.add(track.local_track_id)
 
                 print(json.dumps({
@@ -413,7 +416,7 @@ def _cmd_track(args: argparse.Namespace) -> int:
                     if writer is None:
                         writer = cv2.VideoWriter(
                             str(preview_path),
-                            cv2.VideoWriter_fourcc(*"mp4v"),
+                            cv2.VideoWriter.fourcc(*"mp4v"),
                             stream.fps / detector.config.frame_stride,
                             (annotated.shape[1], annotated.shape[0]),
                         )
@@ -444,7 +447,7 @@ def _cmd_track(args: argparse.Namespace) -> int:
         if off_floor:
             print(f"  {len(off_floor)} track(s) mapped outside the floor plan: "
                   f"{sorted(off_floor)}")
-    if zone_map is not None and boundary_distances:
+    if zone_map is not None and zone_events is not None and boundary_distances:
         events = zone_events.close(timestamp=last_timestamp)
         dwell: dict[str, float] = {}
         for event in events:
@@ -1125,7 +1128,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
         print("    identical to the previous demo: every stored row reproduced")
     else:
         print(
-            f"    DIFFERS from the previous demo ({result.previous_fingerprint[:16]}). "
+            f"    DIFFERS from the previous demo ({(result.previous_fingerprint or '')[:16]}). "
             "Same code, config, footage and seed should not do that — check what changed."
         )
 

@@ -35,6 +35,9 @@ from retailvision.utils.logging import get_logger
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from torch.nn import Module
+    from ultralytics import YOLO
+
 __all__ = [
     "OnnxOsnetEmbedder",
     "ReIDEmbedder",
@@ -303,10 +306,11 @@ class TimmEmbedder:
         try:
             # num_classes=0 removes the classifier head and returns the pooled
             # features, which is the whole point of using it this way.
-            self._model = timm.create_model(model_name, pretrained=True, num_classes=0)
+            model = timm.create_model(model_name, pretrained=True, num_classes=0)
         except Exception as exc:
             raise ReIDError(f"could not create timm model {model_name!r}: {exc}") from exc
-        self._model.eval().to(self.device)
+        model.eval().to(self.device)
+        self._model: Module | None = model
         # Probed rather than read from `num_features`: for several backbones
         # (mobilenetv3 among them) the pooled feature width and the width the
         # forward pass actually returns differ, and a `dim` that disagrees with
@@ -334,6 +338,8 @@ class TimmEmbedder:
             return np.zeros((0, self._dim), dtype=np.float32)
         batch = _preprocess(crops, self.INPUT_SIZE)
         tensor = self._torch.from_numpy(batch).to(self.device)
+        if self._model is None:
+            raise ReIDError(f"{self.name} has been unloaded")
         with self._torch.inference_mode():
             features = self._model(tensor)
         return l2_normalise(features.float().cpu().numpy())
@@ -384,7 +390,7 @@ class UltralyticsEmbedder:
         self.device = (
             ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
         )
-        self._model = YOLO(str(self.weights))
+        self._model: YOLO | None = YOLO(str(self.weights))
         self._dim = 0  # discovered on the first call; the graph decides it
 
         note_load(self, "reid", self.name, self.device)
@@ -409,6 +415,8 @@ class UltralyticsEmbedder:
     def embed(self, crops: list[np.ndarray]) -> np.ndarray:
         if not crops:
             return np.zeros((0, self._dim or 1), dtype=np.float32)
+        if self._model is None:
+            raise ReIDError(f"{self.name} has been unloaded")
         vectors = self._model.embed(
             list(crops),
             device=0 if self.device == "cuda" else "cpu",

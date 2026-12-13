@@ -39,7 +39,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -535,13 +535,16 @@ def evaluate_tracking(
     )
 
 
+_Frame = TypeVar("_Frame", "FrameTracks", "FramePositions")
+
+
 def _evaluate_tracks(
-    frames: Iterable[FrameTracks | FramePositions],
-    associate: Callable[[object, Mapping[int, int]], tuple[dict[int, int], list[float], int, int]],
+    frames: Iterable[_Frame],
+    associate: Callable[[_Frame, Mapping[int, int]], tuple[dict[int, int], list[float], int, int]],
     threshold: float,
 ) -> TrackingResult:
     """The CLEAR-MOT and IDF1 bookkeeping, whichever rule decides that two things match."""
-    frames = sorted(frames, key=lambda f: f.frame_index)
+    ordered = sorted(frames, key=lambda f: f.frame_index)
 
     previous: dict[int, int] = {}
     gt_counts: dict[int, int] = defaultdict(int)
@@ -555,7 +558,7 @@ def _evaluate_tracks(
     # track that is lost and later recovered is counted as a fragmentation.
     was_tracked: dict[int, bool] = {}
 
-    for frame in frames:
+    for frame in ordered:
         matches, overlaps, unmatched_pred, unmatched_gt = associate(frame, previous)
 
         for gt_id, pred_id in matches.items():
@@ -603,7 +606,7 @@ def _evaluate_tracks(
         false_negatives=fn,
         ground_truth_boxes=gt_total,
         predictions=pred_total,
-        frames=len(frames),
+        frames=len(ordered),
         gt_identities=len(gt_counts),
         pred_identities=len(pred_counts),
         iou_threshold=threshold,

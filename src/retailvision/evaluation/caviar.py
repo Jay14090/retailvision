@@ -127,10 +127,12 @@ def parse_cvml(path: Path) -> dict[int, list[tuple[int, BBox]]]:
             box = obj.find("box")
             if box is None:
                 continue
-            xc, yc = float(box.get("xc")), float(box.get("yc"))
-            w, h = float(box.get("w")), float(box.get("h"))
-            people.append((int(obj.get("id")), (xc - w / 2, yc - h / 2, xc + w / 2, yc + h / 2)))
-        frames[int(frame.get("number"))] = people
+            xc, yc = float(box.attrib["xc"]), float(box.attrib["yc"])
+            w, h = float(box.attrib["w"]), float(box.attrib["h"])
+            people.append(
+                (int(obj.attrib["id"]), (xc - w / 2, yc - h / 2, xc + w / 2, yc + h / 2))
+            )
+        frames[int(frame.attrib["number"])] = people
     return frames
 
 
@@ -239,7 +241,7 @@ def detect_video(video: Path, path: Path, *, force: bool = False, batch: int = 8
     boxes: list[BBox] = []
     scores: list[float] = []
     started = time.perf_counter()
-    with build_detector(config) as detector:  # type: ignore[attr-defined]
+    with build_detector(config) as detector:
         pending: list[np.ndarray] = []
 
         def flush() -> None:
@@ -375,14 +377,14 @@ def evaluate_caviar(root: Path, cache: Path, *, force: bool = False) -> dict[str
                 },
             }
         )
-        for frame in detection_rows:
-            frame.frame_index += offset
-        for frame in ranked:
-            frame.frame_index += offset
-        for frame in track_rows:
-            frame.frame_index += offset
-            frame.pred_ids = [i + offset for i in frame.pred_ids]
-            frame.gt_ids = [i + offset for i in frame.gt_ids]
+        for detected in detection_rows:
+            detected.frame_index += offset
+        for detected in ranked:
+            detected.frame_index += offset
+        for tracked in track_rows:
+            tracked.frame_index += offset
+            tracked.pred_ids = [i + offset for i in tracked.pred_ids]
+            tracked.gt_ids = [i + offset for i in tracked.gt_ids]
         all_detection += detection_rows
         all_ranked += ranked
         all_tracks += track_rows

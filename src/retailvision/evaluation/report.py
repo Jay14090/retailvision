@@ -386,7 +386,9 @@ def _tracking_rows(result: Mapping[str, object]) -> list[str]:
     ]
     configured = result.get("configured_detector_confidence")
     configured_tracker = result.get("configured_tracker")
-    for row in result.get("backends", []):  # type: ignore[union-attr]
+    backends = result.get("backends", [])
+    assert isinstance(backends, list | tuple)
+    for row in backends:
         assert isinstance(row, Mapping)
         overall = row.get("overall", {})
         assert isinstance(overall, Mapping)
@@ -431,7 +433,9 @@ def _reid_rows(result: Mapping[str, object]) -> list[str]:
         "| Backend | dim | Rank-1 | Rank-5 | Rank-10 | mAP |",
         "|---|---:|---:|---:|---:|---:|",
     ]
-    for row in result.get("backends", []):  # type: ignore[union-attr]
+    backends = result.get("backends", [])
+    assert isinstance(backends, list | tuple)
+    for row in backends:
         assert isinstance(row, Mapping)
         if "error" in row:
             lines.append(
@@ -559,7 +563,7 @@ def _pos_rows(result: Mapping[str, object]) -> list[str]:
             "| Shoppers/min | Transactions | Precision | Recall | Ambiguous | Wrong | Invented |",
             "|---:|---:|---:|---:|---:|---:|---:|",
         ]
-        for row in congestion["rows"]:  # type: ignore[index]
+        for row in congestion["rows"]:
             assert isinstance(row, Mapping)
             outcomes_row = row.get("outcomes", {})
             assert isinstance(outcomes_row, Mapping)

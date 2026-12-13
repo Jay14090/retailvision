@@ -223,7 +223,7 @@ class YoloPoseEstimator:
         )
         self.min_confidence = min_confidence
         self.imgsz = imgsz
-        self._model = YOLO(str(self.weights))
+        self._model: YOLO | None = YOLO(str(self.weights))
         self._crops = 0
         self._found = 0
 
@@ -312,6 +312,6 @@ class YoloPoseEstimator:
         }
 
 
-def build_pose_estimator(**kwargs) -> PoseEstimator:
+def build_pose_estimator(**kwargs) -> YoloPoseEstimator:
     """Construct the configured pose estimator."""
     return YoloPoseEstimator(**kwargs)

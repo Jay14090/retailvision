@@ -31,6 +31,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -213,7 +214,7 @@ def detect_camera(
     started = time.perf_counter()
     capture = cv2.VideoCapture(str(scene.video(camera)))
     try:
-        with build_detector(config) as detector:  # type: ignore[attr-defined]
+        with build_detector(config) as detector:
             pending: list[np.ndarray] = []
 
             def flush() -> None:
@@ -567,11 +568,15 @@ def per_camera_floor_tracks(
         tracker = build_tracker(config, load_models_config().tracker)
         placed: list[tuple[int, int, tuple[float, float]]] = []  # frame, local id, xy
         votes: dict[int, Counter] = {}
-        for step, (frame, (boxes, scores)) in enumerate(sorted(load_detections(path).items())):
-            keep = scores >= confidence
+        for step, (frame, (frame_boxes, frame_scores)) in enumerate(
+            sorted(load_detections(path).items())
+        ):
+            keep = frame_scores >= confidence
             detections = [
                 Detection(bbox=tuple(b), confidence=float(s))
-                for b, s in zip(boxes[keep].tolist(), scores[keep].tolist(), strict=True)
+                for b, s in zip(
+                    frame_boxes[keep].tolist(), frame_scores[keep].tolist(), strict=True
+                )
             ]
             tracks = tracker.update(detections, step)
             if not tracks:
@@ -629,7 +634,7 @@ def score_floor_tracks(
 
 #: Chosen on development scenes 071 and 072 before any held-out scene was scored (D-046).
 FLOOR_DETECTOR, FLOOR_IMGSZ, FLOOR_STRIDE, FLOOR_CONFIDENCE = "yolo11n", 640, 3, 0.25
-FLOOR_CLUSTER = {
+FLOOR_CLUSTER: dict[str, Any] = {
     "min_similarity": 0.7, "conflict_m": 5.0, "conflict_frames": 160, "placement": "path"
 }
 #: Camera tracklets are cut where the floor position jumps more than this per processed

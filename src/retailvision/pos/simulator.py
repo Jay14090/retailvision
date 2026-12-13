@@ -169,15 +169,15 @@ class POSSimulator:
         counter = 0
 
         buyers = [
-            j for j in journeys if j.reached_checkout and not j.is_employee
+            (j, j.checkout) for j in journeys if j.checkout is not None and not j.is_employee
         ]
-        for journey in sorted(buyers, key=lambda j: j.checkout.entered_at):
+        for journey, checkout in sorted(buyers, key=lambda pair: pair[1].entered_at):
             if self._rng.random() > self.purchase_probability:
                 continue
             counter += 1
             category = self._preferred_category(journey)
             items, total = self._basket(category)
-            entered = journey.checkout.entered_at
+            entered = checkout.entered_at
             delay = self._rng.uniform(self.min_delay_seconds, self.max_delay_seconds)
             transaction_id = f"T{counter:04d}"
 

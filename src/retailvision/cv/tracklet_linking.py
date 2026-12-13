@@ -493,15 +493,15 @@ def cluster_by_appearance(
         for identity, xy in tracks[frame]:
             grouped[rename.get(identity, identity)].append(xy)
         entries = []
-        for identity, points in grouped.items():
-            if len(points) == 1:
-                chosen = np.asarray(points[0], dtype=np.float64)
+        for identity, group in grouped.items():
+            if len(group) == 1:
+                chosen = np.asarray(group[0], dtype=np.float64)
             elif config.placement == "path" and identity in last:
-                candidates = np.asarray(points, dtype=np.float64)
+                candidates = np.asarray(group, dtype=np.float64)
                 gaps = np.linalg.norm(candidates - last[identity], axis=1)
                 chosen = candidates[int(np.argmin(gaps))]
             else:
-                chosen = np.mean(np.asarray(points, dtype=np.float64), axis=0)
+                chosen = np.mean(np.asarray(group, dtype=np.float64), axis=0)
             last[identity] = chosen
             entries.append((identity, (float(chosen[0]), float(chosen[1]))))
         out[frame] = entries
@@ -561,5 +561,6 @@ def link_tracklets(
                 group_vectors[identities[root]] = np.mean(vectors, axis=0)
         if config.cluster is not None:
             return cluster_by_appearance(tracks, group_vectors, config.cluster)
+        assert config.time is not None  # the branch condition, with cluster ruled out
         return link_over_time(tracks, group_vectors, config.time)
     return stitch_tracks(tracks, config.stitch) if config.stitch is not None else tracks

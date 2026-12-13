@@ -293,7 +293,7 @@ class JourneyBuilder:
         self.min_visit_seconds = min_visit_seconds
         self.merge_gap_seconds = merge_gap_seconds
 
-        kinds = {"entrance": set(), "checkout": set()}
+        kinds: dict[str, set[str]] = {"entrance": set(), "checkout": set()}
         for zone in getattr(zone_map, "zones", []) or []:
             if zone.kind == ENTRANCE_KIND:
                 kinds["entrance"].add(zone.zone_id)

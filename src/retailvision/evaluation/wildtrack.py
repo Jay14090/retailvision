@@ -30,6 +30,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -165,10 +166,15 @@ def detect_view(
         raise FileNotFoundError(
             f"{CAMERAS[view]}: {len(frames) - len(available)} of {len(frames)} images missing"
         )
-    with build_detector(config) as detector:  # type: ignore[attr-defined]
+    with build_detector(config) as detector:
         for start in range(0, len(available), batch):
             chunk = available[start : start + batch]
-            images = [cv2.imread(str(image_path(root, view, f))) for f in chunk]
+            images = []
+            for f in chunk:
+                image = cv2.imread(str(image_path(root, view, f)))
+                if image is None:
+                    raise FileNotFoundError(f"{CAMERAS[view]}: cannot read frame {f}")
+                images.append(image)
             for frame, detections in zip(chunk, detector.detect_batch(images), strict=True):
                 done.append(frame)
                 counts.append(len(detections))
@@ -301,7 +307,7 @@ DEV_FRAMES = tuple(range(1400, 1800, FRAME_STEP))
 #: carried over by time (similarity 0.7, 5 m / 32 frames) scored IDF1 0.197 there: people
 #: cross the plaza in about 20 s, so a 16 s conflict almost never fires and different people
 #: merge. A short conflict (3 m on 2 frames) with a stricter similarity scored 0.605.
-WILDTRACK_CLUSTER = {
+WILDTRACK_CLUSTER: dict[str, Any] = {
     "min_similarity": 0.8, "conflict_m": 3.0, "conflict_frames": 2, "placement": "path"
 }
 #: The store's 0.5 m jump cut as the same speed at 2 processed frames/s.
@@ -355,7 +361,7 @@ def evaluate_split(
         f: [(i, xy) for i, xy in linked.get(f, []) if in_area(*xy)] for f in frames
     }
     truth = floor_truth(root, list(frames))
-    result = evaluate_floor_tracking([
+    evaluated = evaluate_floor_tracking([
         FramePositions(
             frame_index=f,
             gt_ids=[p for p, _ in truth[f]],
@@ -364,8 +370,9 @@ def evaluate_split(
             pred_points=[xy for _, xy in tracks[f]],
         )
         for f in frames
-    ]).as_dict()
-    tp, fp, fn = result["true_positives"], result["false_positives"], result["false_negatives"]
+    ])
+    result = evaluated.as_dict()
+    tp, fp, fn = evaluated.true_positives, evaluated.false_positives, evaluated.false_negatives
     scores = {
         "frames": f"{frames[0]}-{frames[-1]}",
         "cameras": len(caches),

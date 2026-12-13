@@ -202,7 +202,8 @@ def rank_cross_camera(
     """
     rank1 = []
     aps = []
-    positives, negatives = [], []
+    positives: list[float] = []
+    negatives: list[float] = []
     for i, (camera, person, embedding) in enumerate(tracklets):
         others = [
             (p, float(embedding @ e))
@@ -368,12 +369,12 @@ def evaluate_wisenet(
                 },
             }
         )
-        for frame in detection_rows + ranked:
-            frame.frame_index += offset
-        for frame in track_rows:
-            frame.frame_index += offset
-            frame.pred_ids = [i + offset for i in frame.pred_ids]
-            frame.gt_ids = [i + offset for i in frame.gt_ids]
+        for detected in detection_rows + ranked:
+            detected.frame_index += offset
+        for tracked in track_rows:
+            tracked.frame_index += offset
+            tracked.pred_ids = [i + offset for i in tracked.pred_ids]
+            tracked.gt_ids = [i + offset for i in tracked.gt_ids]
         all_detection += detection_rows
         all_ranked += ranked
         all_tracks += track_rows

@@ -122,7 +122,7 @@ class DatabaseProgress:
         for key, value in fields.items():
             if key.startswith("+"):  # "+frames_processed": add rather than set
                 name = key[1:]
-                self.state[name] = int(self.state.get(name, 0) or 0) + int(value)  # type: ignore[arg-type]
+                self.state[name] = int(self.state.get(name, 0) or 0) + int(value)  # type: ignore[call-overload]
             else:
                 self.state[key] = value
         now = time.monotonic()

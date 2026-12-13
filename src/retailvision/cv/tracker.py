@@ -128,6 +128,12 @@ def iou_matrix(a: Sequence[Sequence[float]], b: Sequence[Sequence[float]]) -> np
 # --------------------------------------------------------------------------- #
 
 
+def _as_bbox(bbox: Sequence[float]) -> tuple[float, float, float, float]:
+    """A detection's box as a fixed 4-tuple (it may arrive as any sequence)."""
+    x1, y1, x2, y2 = bbox
+    return (x1, y1, x2, y2)
+
+
 @dataclass(slots=True)
 class _Candidate:
     """One tracked person, as `IoUTracker` understands them."""
@@ -233,10 +239,10 @@ class IoUTracker:
             self._tracks.append(
                 _Candidate(
                     track_id=self._next_id,
-                    bbox=tuple(detection.bbox),
+                    bbox=_as_bbox(detection.bbox),
                     confidence=detection.confidence,
                     confirmed=self.min_hits <= 1,
-                    history=[(frame_index, tuple(detection.bbox))],
+                    history=[(frame_index, _as_bbox(detection.bbox))],
                 )
             )
             self._next_id += 1
@@ -279,7 +285,8 @@ class IoUTracker:
     def _absorb(self, track: _Candidate, detection: Detection, frame_index: int) -> None:
         previous = track.bbox
         elapsed = max(1, track.frames_lost)
-        new = tuple(float(v) for v in detection.bbox)
+        x1, y1, x2, y2 = (float(v) for v in detection.bbox)
+        new = (x1, y1, x2, y2)
         track.velocity = (
             (new[0] - previous[0]) / elapsed,
             (new[1] - previous[1]) / elapsed,
@@ -473,10 +480,15 @@ class ByteTrackTracker:
 # Construction and streaming
 # --------------------------------------------------------------------------- #
 
-_BACKENDS = {"bytetrack": ByteTrackTracker, "iou": IoUTracker}
+_BACKENDS: dict[str, type[ByteTrackTracker | IoUTracker]] = {
+    "bytetrack": ByteTrackTracker,
+    "iou": IoUTracker,
+}
 
 
-def build_tracker(camera: CameraConfig, config: TrackerConfig | None = None) -> Tracker:
+def build_tracker(
+    camera: CameraConfig, config: TrackerConfig | None = None
+) -> ByteTrackTracker | IoUTracker:
     """Construct the configured tracker for one camera.
 
     One tracker per camera, always: `local_track_id` is only meaningful scoped
