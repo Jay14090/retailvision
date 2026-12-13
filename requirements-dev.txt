@@ -1,9 +1,7 @@
-# RetailVision — development dependencies
--r requirements.txt
+# RetailVision — development dependencies (pip route)
+#
+# The list lives in pyproject.toml ([project.optional-dependencies] dev). Exact,
+# hash-checked pins: requirements-dev.lock. See requirements.txt for the PyTorch
+# (CPU vs CUDA) note, which applies here too.
 
-pytest>=8.3,<9
-pytest-cov>=5.0,<8
-ruff>=0.7,<1
-mypy>=1.13,<2
-types-PyYAML
-ipykernel>=6.29,<7
+-e .[dev]

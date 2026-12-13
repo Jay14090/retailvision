@@ -10,15 +10,93 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 
+# Runtime dependencies. This list is the single source of truth: requirements.txt
+# installs it, uv.lock pins it, and requirements.lock / requirements-dev.lock are
+# exported from uv.lock for pip users.
+#
+# torch / torchvision are declared here so the lockfile pins them, but WHERE they
+# come from is an install-time choice: uv resolves them from the PyTorch CPU index
+# (see [tool.uv.sources] below), which is what CI, Docker and a fresh clone use.
+# A CUDA machine reinstalls them from the cu126 index afterwards (README,
+# "Installation"; DECISIONS.md D-003).
+dependencies = [
+    "torch>=2.9,<2.10",
+    "torchvision>=0.24,<0.25",
+    # --- Computer vision ---
+    "ultralytics==8.3.*",    # YOLO detection + built-in ByteTrack/BoT-SORT
+    # ByteTrack's assignment step. Declared so ultralytics does not install it at
+    # run time on first use (a silent network install in the middle of a run).
+    "lap>=0.5,<1",
+    "opencv-python==4.12.*",
+    # --- Re-identification ---
+    # onnxruntime, NOT onnxruntime-gpu: the CPU build keeps OSNet off the 4 GiB
+    # card (D-014). Switching needs an ADR, not a dependency edit.
+    "onnxruntime>=1.20,<2",
+    "timm>=1.0,<2",          # the measured alternative backbone, kept runnable
+    "numpy>=2.1,<3",
+    "pillow>=11,<12",
+    # --- Data / analytics ---
+    "pandas>=2.2,<3",
+    "scipy>=1.14,<2",
+    "shapely>=2.0,<3",       # point-in-polygon zone logic
+    "scikit-learn>=1.5,<2",
+    # --- Config & schemas ---
+    "pydantic>=2.9,<3",
+    "pyyaml>=6.0,<7",
+    "python-dotenv>=1.0,<2",
+    # --- Dashboard ---
+    "streamlit>=1.40,<2",
+    "plotly>=5.24,<7",
+    # Bundled ffmpeg: the dashboard converts MPEG-4 Part 2 previews to H.264
+    # (utils/video.py) without needing a system ffmpeg.
+    "imageio-ffmpeg>=0.5,<1",
+    # --- AWS ---
+    "boto3>=1.35,<2",
+    # --- Utilities ---
+    "tqdm>=4.66,<5",
+    "rich>=13.9,<15",
+    "psutil>=6.0,<8",
+]
+
+[project.optional-dependencies]
+# Everything needed to run the checks CI runs: tests, lint, type check.
+dev = [
+    "pytest>=8.3,<9",
+    "pytest-cov>=5.0,<8",
+    "ruff>=0.7,<1",
+    "mypy>=1.13,<2",
+    "types-PyYAML",
+]
+# Interactive exploration only; not needed to develop or test.
+notebook = [
+    "ipykernel>=6.29,<7",
+]
+
 [project.scripts]
 retailvision = "retailvision.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# --------------------------------------------------------------------------- #
+# uv: pin torch/torchvision to the CPU wheel index.
+#
+# PyPI's Linux torch wheel pulls ~3 GB of CUDA libraries; the CPU index serves the
+# same version without them. `explicit = true` means only torch and torchvision
+# come from that index — everything else still resolves from PyPI.
+# --------------------------------------------------------------------------- #
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 src = ["src", "scripts", "tests"]
 
 [tool.ruff.lint]
@@ -34,6 +112,6 @@ markers = [
 ]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_ignores = true
