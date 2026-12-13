@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # uv.lock and pyproject.toml. After a Dependabot bump, re-export the pip
+  # lockfiles: `uv export --frozen --no-emit-project --emit-index-url -o requirements.lock`
+  # (and with `--extra dev` for requirements-dev.lock).
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

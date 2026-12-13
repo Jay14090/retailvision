@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: ruff + mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      - run: uv sync --locked --extra dev
+      - name: pip lockfiles match uv.lock
+        run: |
+          uv export --frozen --no-emit-project --emit-index-url --no-header -o /tmp/req.lock
+          uv export --frozen --extra dev --no-emit-project --emit-index-url --no-header -o /tmp/req-dev.lock
+          diff <(grep -v '^#' requirements.lock) <(grep -v '^#' /tmp/req.lock)
+          diff <(grep -v '^#' requirements-dev.lock) <(grep -v '^#' /tmp/req-dev.lock)
+      - run: uv run ruff check .
+      # mypy is enforced on the package; scripts/, dashboard/ and tests/ are not
+      # yet type-clean and are deliberately not part of the gate.
+      - run: uv run mypy src
+
+  test:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    env:
+      # No model weights or footage in CI: the default suite is the fast,
+      # CPU-only one. `slow` tests process video; `gpu` tests need CUDA.
+      CUDA_VISIBLE_DEVICES: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - run: uv sync --locked --extra dev
+      - run: uv run pytest -m "not slow and not gpu" -p no:cacheprovider -rfE
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      # Audits the exact, hash-pinned set that Docker and pip users install.
+      # torch/torchvision come from the PyTorch index and cannot be looked up
+      # on PyPI's advisory feed; pip-audit reports them as skipped.
+      - run: uvx pip-audit -r requirements.lock --disable-pip --no-deps --progress-spinner off
