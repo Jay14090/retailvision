@@ -90,6 +90,15 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+# The CPU index publishes some builds for one platform only (a win_arm64-only
+# torchvision local version, for instance). Requiring wheels for the platforms the
+# project is actually run on stops the resolver from picking one of those.
+[tool.uv]
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 torchvision = { index = "pytorch-cpu" }

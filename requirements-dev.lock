@@ -2313,7 +2313,7 @@ torch==2.9.1+cpu ; sys_platform != 'darwin' \
     #   torchvision
     #   ultralytics
     #   ultralytics-thop
-torchvision==0.24.1 ; sys_platform == 'darwin' or sys_platform == 'linux' \
+torchvision==0.24.1 ; (platform_machine != 'x86_64' and sys_platform == 'linux') or sys_platform == 'darwin' \
     --hash=sha256:0227e8cb5a418ab47e0ed0f70e0ea2fea2febb54b31ced8cd753d2efb49551df \
     --hash=sha256:28157649758fb97491de0db478d5d6e73c23b508e54de20adbc35e6b3aa72443 \
     --hash=sha256:32a5ce99ec2081fd5ab304da0aa9691b6ec047d12a329c0d991c69d0a1beee45 \
@@ -2330,7 +2330,24 @@ torchvision==0.24.1 ; sys_platform == 'darwin' or sys_platform == 'linux' \
     #   retailvision
     #   timm
     #   ultralytics
-torchvision==0.24.1+d801a34 ; sys_platform != 'darwin' and sys_platform != 'linux' \
+torchvision==0.24.1+cpu ; (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') \
+    --hash=sha256:0a3fecbadc155e7bf378178029215bfcd86f2cf453fbb1d9a474f375b3d475ae \
+    --hash=sha256:16e8565e5a8f3de450605a494605f89a4995c99c29734e0fa0d3c5577c717e69 \
+    --hash=sha256:1961587c5155563bc20e029101c65b480d6d5543e234c9f1bf1e7ba0b9328051 \
+    --hash=sha256:19eb1744686a992522bf9ab8bf4b3245c2202e93a39b1fe1fcb2b8d2ca982048 \
+    --hash=sha256:434347899fed98fb6906d86c00789963d3c22f69e18888aac15ffa012751b256 \
+    --hash=sha256:48ff40694812292f1f75cddb517f9eef224a2e8388798a0aa191e27bf159fc5d \
+    --hash=sha256:4e2a64198ea3a3efdd4d1283e54418a3816a6943f619e5a33fc8236b6e259539 \
+    --hash=sha256:75699e64987870f419e6f4fdb6a8508c2952b0faf9482a3a105d5b2c6c76c37a \
+    --hash=sha256:ad95138606b528c0c8976e6e0b184665433505c1aa87472bd31675f71d9d81c5 \
+    --hash=sha256:af904a34b563c302fa4583a4746f3108bafdc5823a67c912d6023a8fe9b01c51 \
+    --hash=sha256:dc41d9345769a24984f54aad914ce40954c11cfc4fbbe0fa4187b07c896c9940 \
+    --hash=sha256:e2c56fdda9e7a0f927d0d2748d756eb11e350e576efc719e9ab8a1b610213835
+    # via
+    #   retailvision
+    #   timm
+    #   ultralytics
+torchvision==0.24.1+d801a34 ; (platform_machine != 'AMD64' and sys_platform == 'win32') or (sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32') \
     --hash=sha256:6af503ffb082820f4a0d619e33091d95137a21bc9cf76bc1350cc814bade591f \
     --hash=sha256:a94e23ae2d5f27000152d199d32871a4b4d800c71832d7980a60c3f499f87a9c \
     --hash=sha256:f5568bb4dc4069a1e1b1b56bf797db35a37a582e08d227c59f765193f336735c
