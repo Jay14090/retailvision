@@ -7,7 +7,7 @@ name = "retailvision"
 version = "0.1.0"
 description = "Multi-camera retail intelligence prototype: detection, tracking, cross-camera re-ID, zone analytics and POS association."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 license = { text = "MIT" }
 
 # Runtime dependencies. This list is the single source of truth: requirements.txt
