@@ -10,8 +10,8 @@ That single path is the point. Before this phase the sequencing lived inside the
 CLI command, which meant the only way for the dashboard to launch a run was to
 re-implement it — and a second implementation of the pipeline is a second set of
 answers to the same question, drifting apart one commit at a time. Everything
-that is printed still lives in `cli.py`; everything that is *decided* lives
-here.
+that is printed still lives in the CLI (`commands/`); everything that is
+*decided* lives here.
 
 Owns the `run_id` (see `utils.logging`) so every log line, database row and
 report can be traced to the run that produced it.

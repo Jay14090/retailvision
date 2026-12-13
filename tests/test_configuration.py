@@ -127,16 +127,17 @@ def test_every_cli_run_writes_its_log_where_app_yaml_says() -> None:
 
 def test_no_command_configures_logging_without_a_directory() -> None:
     """A bare `configure_logging()` has no file sink. That was every command."""
-    source = (ROOT / "src" / "retailvision" / "cli.py").read_text(encoding="utf-8")
+    package = ROOT / "src" / "retailvision"
     bare = [
-        node.lineno
-        for node in ast.walk(ast.parse(source))
+        f"{path.relative_to(package).as_posix()}:{node.lineno}"
+        for path in [package / "cli.py", *sorted((package / "commands").glob("*.py"))]
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Call)
         and getattr(node.func, "id", None) == "configure_logging"
         and not node.args
         and not node.keywords
     ]
-    assert bare == [], f"configure_logging() with no log_dir at cli.py lines {bare}"
+    assert bare == [], f"configure_logging() with no log_dir at {bare}"
 
 
 def test_the_log_reader_defaults_to_the_directory_runs_write() -> None:

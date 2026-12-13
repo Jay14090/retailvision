@@ -74,7 +74,14 @@ costs and VRAM are in `docs/benchmarks/pipeline.md`.
 
 | Package | Module | Responsibility |
 |---|---|---|
-| — | `retailvision/cli.py` | commands: `status`, `logs`, `detect`, `track`, `identify`, `demo`; printing only |
+| — | `retailvision/cli.py` | the argument parser and `main()`; each subcommand's code lives in `commands/` |
+| commands | `retailvision/commands/_common.py` | repository root and the log settings every command applies |
+| commands | `retailvision/commands/status.py` | `status` and `logs`; printing only |
+| commands | `retailvision/commands/detect.py` | `detect`: the person detector over an image or a camera |
+| commands | `retailvision/commands/track.py` | `track`: tracking, floor positions and zones for one camera |
+| commands | `retailvision/commands/identify.py` | `identify`: all cameras through the pipeline, then the store |
+| commands | `retailvision/commands/replay.py` | `floor-replay`: saved tracklets linked into a replay (no GPU) |
+| commands | `retailvision/commands/demo.py` | `demo`: the rehearsal run, its fingerprint and the dashboard |
 | — | `retailvision/config.py` | the only reader of `config/*.yaml`; validation, defaults equal to the files (D-033) |
 | — | `retailvision/schemas.py` | dataclasses every stage shares: `Detection`, `Track`, `CameraConfig`, `MatchState`, … |
 | ingestion | `retailvision/ingestion/video_loader.py` | decoding with video-derived timestamps and striding |
