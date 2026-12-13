@@ -25,7 +25,7 @@ and its CUDA runtime but not general PyPI packages like `pillow`.
 **Fix** — install the PyPI-only dependencies first, then torch:
 
 ```bash
-pip install "pillow>=11,<12" "numpy>=2.1,<3"
+pip install "pillow>=13,<14" "numpy>=2.1,<3"
 pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu126
 ```
 
