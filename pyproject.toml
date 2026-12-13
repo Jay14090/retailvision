@@ -69,7 +69,7 @@ dev = [
 ]
 # Interactive exploration only; not needed to develop or test.
 notebook = [
-    "ipykernel>=6.29,<7",
+    "ipykernel>=6.29,<8",
 ]
 
 [project.scripts]
