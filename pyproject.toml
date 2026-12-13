@@ -61,7 +61,7 @@ dependencies = [
 [project.optional-dependencies]
 # Everything needed to run the checks CI runs: tests, lint, type check.
 dev = [
-    "pytest>=8.3,<9",
+    "pytest>=8.3,<10",
     "pytest-cov>=5.0,<8",
     "ruff>=0.7,<1",
     "mypy>=1.13,<2",
