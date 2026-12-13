@@ -12,6 +12,8 @@ dist/
 .ruff_cache/
 .mypy_cache/
 .coverage
+coverage.json
+coverage-badge.json
 htmlcov/
 
 # --- Secrets / credentials (NEVER commit) ---

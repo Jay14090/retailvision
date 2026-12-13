@@ -124,3 +124,15 @@ markers = [
 python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_ignores = true
+
+[tool.coverage.run]
+source = ["retailvision"]
+branch = false
+
+[tool.coverage.report]
+# The default suite runs without model weights, footage or a GPU, so the CLI
+# command bodies and the video-processing paths are exercised only by the `slow`
+# tests. 73% at the time this gate was added; it catches a large regression
+# without pretending those paths are covered.
+fail_under = 70
+skip_empty = true

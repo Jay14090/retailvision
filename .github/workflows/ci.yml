@@ -61,7 +61,51 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - run: uv sync --locked --extra dev
-      - run: uv run pytest -m "not slow and not gpu" -p no:cacheprovider -rfE
+      - run: >-
+          uv run pytest -m "not slow and not gpu" -p no:cacheprovider -rfE
+          --cov --cov-report=term --cov-report=json:coverage.json
+      - name: coverage badge data
+        if: matrix.python-version == '3.12'
+        run: |
+          python - <<'PY'
+          import json
+          pct = json.load(open("coverage.json"))["totals"]["percent_covered"]
+          color = "brightgreen" if pct >= 80 else "green" if pct >= 70 else "yellow"
+          json.dump({"schemaVersion": 1, "label": "coverage",
+                     "message": f"{pct:.0f}%", "color": color},
+                    open("coverage-badge.json", "w"))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: coverage
+          path: |
+            coverage.json
+            coverage-badge.json
+
+  publish-badge:
+    name: publish coverage badge
+    # Only for main: the badge describes the default branch, not a PR.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage
+      # The badge JSON lives on an orphan `badges` branch so updating it never
+      # adds commits to main. shields.io reads it from raw.githubusercontent.com.
+      - run: |
+          git init -q badges && cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan badges
+          cp ../coverage-badge.json coverage.json
+          git add coverage.json
+          git commit -q -m "coverage badge for ${GITHUB_SHA::7}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
 
   audit:
     name: dependency audit
